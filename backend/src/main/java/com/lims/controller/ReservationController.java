@@ -58,6 +58,17 @@ public class ReservationController {
             }
         }
 
+        List<Map<String, Object>> memberRows = jdbc.queryForList(
+            "SELECT membership_status FROM members WHERE member_id = ?", memberId);
+        if (memberRows.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Member not found: " + memberId);
+        }
+        String membershipStatus = String.valueOf(memberRows.get(0).get("membership_status"));
+        if (!"ACTIVE".equals(membershipStatus)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                "Membership is " + membershipStatus + "; only ACTIVE members can create reservations");
+        }
+
         Integer pending = jdbc.queryForObject("""
             SELECT COUNT(*) FROM reservations
             WHERE member_id = ? AND book_id = ? AND reservation_status = 'PENDING'
