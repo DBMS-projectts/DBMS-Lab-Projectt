@@ -186,9 +186,16 @@ cannot log in until a real BCrypt hash is set.
      the audit table and the new views at startup)
    - `database/migrations/003_ai_assistant.sql` (required for the AI chat log
      table and intent-usage view; check existing objects before re-running)
-3. Set `DB_URL`, `DB_USERNAME` and `DB_PASSWORD` for your local MySQL
-   account. Do not commit credentials.
-4. From the `backend/` folder run `mvn clean verify`, then
+3. Create the app's own MySQL user (once, connected as root in Workbench).
+   The backend's local defaults use exactly this user, so **no environment
+   variables or terminal setup are needed** to run the project locally:
+   `CREATE USER 'lims'@'localhost' IDENTIFIED BY 'lims123';`
+   `GRANT ALL PRIVILEGES ON lims_db.* TO 'lims'@'localhost';`
+   `FLUSH PRIVILEGES;`
+   (`DB_URL` / `DB_USERNAME` / `DB_PASSWORD` environment variables still
+   override these defaults wherever real credentials are used.)
+4. Run the backend: open the project in IntelliJ IDEA and run
+   `LibraryManagementApplication`, or from the `backend/` folder run
    `mvn spring-boot:run`. The API listens on port 8080.
 5. Serve the `frontend/` folder on port 5500 (for example with VS Code
    Live Server) and open `index.html`. Log in with a demo account to load
