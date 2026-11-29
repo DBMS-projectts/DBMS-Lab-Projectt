@@ -56,8 +56,38 @@ public class ApiExceptionHandler {
         if (signal != null) {
             return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, signal.getMessage());
         }
+        String invalidProperty = findInvalidSortProperty(ex);
+        if (invalidProperty != null) {
+            return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
+                "Invalid sort property: '" + invalidProperty + "'");
+        }
         return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR,
             "A database error occurred. Please try again.");
+    }
+
+    /**
+     * An unknown sort property on a paged endpoint (e.g. /api/books/search)
+     * reaches this handler wrapped inside a DataAccessException: either as a
+     * PropertyReferenceException or as a Hibernate SemanticException
+     * ("Could not resolve attribute 'x' of ..."). Both are client input
+     * errors, so they surface as 400 rather than the generic 500 above.
+     */
+    private String findInvalidSortProperty(Throwable error) {
+        Throwable current = error;
+        while (current != null) {
+            if (current instanceof PropertyReferenceException pre) {
+                return pre.getPropertyName();
+            }
+            String message = current.getMessage();
+            String marker = "Could not resolve attribute '";
+            if (message != null && message.contains(marker)) {
+                int start = message.indexOf(marker) + marker.length();
+                int end = message.indexOf('\'', start);
+                return end > start ? message.substring(start, end) : "";
+            }
+            current = current.getCause();
+        }
+        return null;
     }
 
     private SQLException findSignal(Throwable error) {
