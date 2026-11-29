@@ -116,6 +116,7 @@ const STAT_LABELS = [
   ["overdueBorrowings", "Overdue loans"],
   ["pendingReservations", "Pending reservations"],
   ["totalFineCollected", "Fines collected"],
+  ["totalFineWaived", "Fines waived"],
   ["totalFineOutstanding", "Fines outstanding"]
 ];
 async function loadDashboard() {
