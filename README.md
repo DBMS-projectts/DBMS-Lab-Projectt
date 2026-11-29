@@ -32,7 +32,9 @@ A university DBMS project built with MySQL 8, Java 17, Spring Boot, and a respon
 
 ## Quick start
 
-1. Run the SQL scripts in `database/` in this order: `schema.sql`, `seed.sql`, `views.sql`, `procedures.sql`, `triggers.sql`, then `database/migrations/002_completion_features.sql` and `database/migrations/003_ai_assistant.sql`. (Migration `001` is only for databases created from the older schema; a fresh `schema.sql` already includes it.)
+1. For a fresh database, run the SQL scripts in this order: `schema.sql`, `seed.sql`, `views.sql`, `procedures.sql`, `triggers.sql`, `database/migrations/002_completion_features.sql`, `database/migrations/003_ai_assistant.sql`, then `database/migrations/004_catalog_categories_publishers.sql`. Migration `001` is only for databases created from the older schema; do not run it on a fresh schema unless its own instructions say it is required.
+   - `seed.sql` is repeatable and inserts reference/sample catalogue data only; it does not create users or contain placeholder passwords.
+   - Migration `002` creates the coursework demo accounts listed in `docs/PROJECT_STATUS.md`. Change their passwords before any real use.
 2. Configure `DB_URL`, `DB_USERNAME` and `DB_PASSWORD` in your environment.
 3. Run `mvn clean verify` and `mvn spring-boot:run` from `backend/`.
 4. Serve `frontend/` with a local static server on port 5500 and log in with a demo account (see the status doc).
