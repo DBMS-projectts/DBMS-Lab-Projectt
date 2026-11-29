@@ -173,9 +173,27 @@ public class ReportController {
     }
 
     private static String escape(String value) {
-        if (value.contains(",") || value.contains("\"") || value.contains("\n") || value.contains("\r")) {
-            return "\"" + value.replace("\"", "\"\"") + "\"";
+        String v = neutralizeFormula(value);
+        if (v.contains(",") || v.contains("\"") || v.contains("\n") || v.contains("\r")) {
+            return "\"" + v.replace("\"", "\"\"") + "\"";
         }
-        return value;
+        return v;
+    }
+
+    /**
+     * CSV formula-injection guard. A cell whose text starts with =, +, - or @
+     * (after any leading spaces) is executed as a formula when the export is
+     * opened in Excel or Sheets, so prefix such text with an apostrophe and
+     * the spreadsheet renders it as plain text. Plain numbers are untouched.
+     */
+    private static String neutralizeFormula(String value) {
+        String trimmed = value.stripLeading();
+        if (trimmed.isEmpty() || "=+-@".indexOf(trimmed.charAt(0)) < 0) {
+            return value;
+        }
+        if (trimmed.matches("-?\\d+(\\.\\d+)?")) {
+            return value;
+        }
+        return "'" + value;
     }
 }
