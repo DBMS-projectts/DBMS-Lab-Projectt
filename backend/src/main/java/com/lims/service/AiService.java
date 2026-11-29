@@ -6,13 +6,18 @@ import com.lims.dto.BookResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.net.http.HttpClient;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -27,6 +32,8 @@ import java.util.Map;
  */
 @Service
 public class AiService {
+    private static final Logger log = LoggerFactory.getLogger(AiService.class);
+
     private enum Intent { SEARCH_BOOKS, MY_LOANS, MY_FINES, RECOMMEND, RULES, OVERDUE_SUMMARY, OTHER }
 
     private static final int MAX_QUESTIONS_PER_10_MIN = 15;
@@ -70,8 +77,8 @@ public class AiService {
         this.mapper = mapper;
         this.apiKey = apiKey;
         this.model = model;
-        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(5_000);
+        HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+        JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(client);
         factory.setReadTimeout(30_000);
         this.http = RestClient.builder().requestFactory(factory).build();
     }
@@ -108,7 +115,7 @@ public class AiService {
         } else {
             Object data = fetch(intent, plan, memberId);
             answer = callModel(ANSWER_SYSTEM,
-                "Question: " + question + "\nIntent: " + intent + "\nData (JSON): " + json(data), 400);
+                "Question: " + question + "\nIntent: " + intent + "\nData (JSON): " + json(data), 2048);
         }
 
         jdbc.update("INSERT INTO ai_chat_log(user_id, question, intent, answer) VALUES (?, ?, ?, ?)",
@@ -224,7 +231,7 @@ public class AiService {
     // ---- model calls ----
 
     private JsonNode classify(String question) {
-        String raw = callModel(CLASSIFY_SYSTEM, question, 150);
+        String raw = callModel(CLASSIFY_SYSTEM, question, 800);
         int start = raw.indexOf('{');
         int end = raw.lastIndexOf('}');
         if (start >= 0 && end > start) {
@@ -267,6 +274,12 @@ public class AiService {
             }
             return text.trim();
         } catch (RestClientException ex) {
+            if (ex instanceof HttpStatusCodeException httpEx) {
+                log.error("AI provider returned {}: {}", httpEx.getStatusCode(),
+                    httpEx.getResponseBodyAsString(), httpEx);
+            } else {
+                log.error("AI provider call failed", ex);
+            }
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "AI service is unavailable right now");
         }
     }
