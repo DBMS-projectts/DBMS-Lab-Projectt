@@ -483,9 +483,18 @@ public class StudentImportService {
         if (value == null) {
             return "";
         }
-        if (value.contains(",") || value.contains("\"") || value.contains("\n")) {
-            return "\"" + value.replace("\"", "\"\"") + "\"";
+        // Prevent spreadsheet formula execution when an exported error report is opened.
+        // Check past leading whitespace because spreadsheet applications may ignore it.
+        int first = 0;
+        while (first < value.length() && Character.isWhitespace(value.charAt(first))) {
+            first++;
+        }
+        if (first < value.length() && "=+-@".indexOf(value.charAt(first)) >= 0) {
+            value = "'" + value;
+        }
+        if (value.contains(",") || value.contains("\\\"") || value.contains("\\n") || value.contains("\\r")) {
+            return "\\\"" + value.replace("\\\"", "\\\"\\\"") + "\\\"";
         }
         return value;
     }
-}
+}}
