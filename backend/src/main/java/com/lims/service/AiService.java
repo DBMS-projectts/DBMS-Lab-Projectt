@@ -253,33 +253,56 @@ public class AiService {
             "system_instruction", Map.of("parts", List.of(Map.of("text", system))),
             "contents", List.of(Map.of("role", "user", "parts", List.of(Map.of("text", user)))),
             "generationConfig", Map.of("maxOutputTokens", maxTokens));
-        try {
-            JsonNode response = http.post()
-                .uri("https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", model)
-                .header("x-goog-api-key", apiKey)
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(body)
-                .retrieve()
-                .body(JsonNode.class);
-            String text = "";
-            if (response != null) {
-                StringBuilder sb = new StringBuilder();
-                for (JsonNode part : response.path("candidates").path(0).path("content").path("parts")) {
-                    sb.append(part.path("text").asText(""));
+        // Gemini's free tier often fails transiently (503 high demand, 429 quota,
+        // or a slow answer). Retry those a couple of times before giving up; other
+        // HTTP errors (400/403/404) fail immediately.
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            try {
+                JsonNode response = http.post()
+                    .uri("https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", model)
+                    .header("x-goog-api-key", apiKey)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(body)
+                    .retrieve()
+                    .body(JsonNode.class);
+                String text = "";
+                if (response != null) {
+                    StringBuilder sb = new StringBuilder();
+                    for (JsonNode part : response.path("candidates").path(0).path("content").path("parts")) {
+                        sb.append(part.path("text").asText(""));
+                    }
+                    text = sb.toString();
                 }
-                text = sb.toString();
+                if (text.isBlank()) {
+                    throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "AI returned an empty answer");
+                }
+                return text.trim();
+            } catch (RestClientException ex) {
+                if (ex instanceof HttpStatusCodeException httpEx) {
+                    log.error("AI provider returned {}: {}", httpEx.getStatusCode(),
+                        httpEx.getResponseBodyAsString(), httpEx);
+                } else {
+                    log.error("AI provider call failed", ex);
+                }
+                boolean transientFailure = !(ex instanceof HttpStatusCodeException statusEx)
+                    || statusEx.getStatusCode().value() == 503
+                    || statusEx.getStatusCode().value() == 429;
+                if (!transientFailure || attempt == 3) {
+                    throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "AI service is unavailable right now");
+                }
+                sleepBeforeRetry(attempt);
             }
-            if (text.isBlank()) {
-                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "AI returned an empty answer");
-            }
-            return text.trim();
-        } catch (RestClientException ex) {
-            if (ex instanceof HttpStatusCodeException httpEx) {
-                log.error("AI provider returned {}: {}", httpEx.getStatusCode(),
-                    httpEx.getResponseBodyAsString(), httpEx);
-            } else {
-                log.error("AI provider call failed", ex);
-            }
+        }
+        throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "AI service is unavailable right now");
+    }
+
+    private void sleepBeforeRetry(int attempt) {
+        long delayMillis = attempt == 1 ? 5_000 : 15_000;
+        log.warn("Retrying AI provider call (attempt {} of 3) in {}s", attempt + 1, delayMillis / 1000);
+        try {
+            Thread.sleep(delayMillis);
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "AI service is unavailable right now");
         }
     }
