@@ -5,6 +5,7 @@ import com.lims.dto.StudentRecordResponse;
 import com.lims.entity.Department;
 import com.lims.entity.StudentRecord;
 import com.lims.repository.DepartmentRepository;
+import com.lims.repository.MemberRepository;
 import com.lims.repository.StudentRecordRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,6 +35,7 @@ import static org.mockito.Mockito.*;
 class StudentServiceTest {
     @Mock private StudentRecordRepository students;
     @Mock private DepartmentRepository departments;
+    @Mock private MemberRepository members;
 
     @InjectMocks private StudentService service;
 

@@ -16,6 +16,20 @@ public interface StudentRecordRepository extends JpaRepository<StudentRecord, Lo
 
     long countByDepartmentId(Long departmentId);
 
+    Optional<StudentRecord> findByMemberId(Long memberId);
+
+    long countByMemberIsNotNull();
+
+    long countByMemberIsNull();
+
+    @Query("SELECT s.department.id, s.enrollmentStatus, COUNT(s) FROM StudentRecord s "
+        + "GROUP BY s.department.id, s.enrollmentStatus")
+    java.util.List<Object[]> countGroupedByDepartmentAndStatus();
+
+    @Query("SELECT s.department.id, COUNT(s) FROM StudentRecord s "
+        + "WHERE s.member IS NOT NULL GROUP BY s.department.id")
+    java.util.List<Object[]> countLinkedByDepartment();
+
     @Query("""
         SELECT s FROM StudentRecord s
         WHERE (:departmentId IS NULL OR s.department.id = :departmentId)

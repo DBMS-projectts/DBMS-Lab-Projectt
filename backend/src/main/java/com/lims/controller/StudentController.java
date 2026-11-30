@@ -1,5 +1,6 @@
 package com.lims.controller;
 
+import com.lims.dto.LinkMemberRequest;
 import com.lims.dto.StudentRecordRequest;
 import com.lims.dto.StudentRecordResponse;
 import com.lims.service.StudentService;
@@ -43,5 +44,16 @@ public class StudentController {
     public StudentRecordResponse update(@PathVariable Long id,
                                         @Valid @RequestBody StudentRecordRequest request) {
         return studentService.update(id, request);
+    }
+
+    @PostMapping("/{id}/link-member")
+    public StudentRecordResponse linkMember(@PathVariable Long id,
+                                            @Valid @RequestBody LinkMemberRequest request) {
+        return studentService.linkMember(id, request.memberId());
+    }
+
+    @DeleteMapping("/{id}/link-member")
+    public StudentRecordResponse unlinkMember(@PathVariable Long id) {
+        return studentService.unlinkMember(id);
     }
 }

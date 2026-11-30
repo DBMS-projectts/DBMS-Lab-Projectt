@@ -3,8 +3,10 @@ package com.lims.service;
 import com.lims.dto.StudentRecordRequest;
 import com.lims.dto.StudentRecordResponse;
 import com.lims.entity.Department;
+import com.lims.entity.Member;
 import com.lims.entity.StudentRecord;
 import com.lims.repository.DepartmentRepository;
+import com.lims.repository.MemberRepository;
 import com.lims.repository.StudentRecordRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -29,10 +31,13 @@ public class StudentService {
 
     private final StudentRecordRepository students;
     private final DepartmentRepository departments;
+    private final MemberRepository members;
 
-    public StudentService(StudentRecordRepository students, DepartmentRepository departments) {
+    public StudentService(StudentRecordRepository students, DepartmentRepository departments,
+                          MemberRepository members) {
         this.students = students;
         this.departments = departments;
+        this.members = members;
     }
 
     public StudentRecordResponse create(StudentRecordRequest request) {
@@ -70,6 +75,41 @@ public class StudentService {
                 });
         }
         apply(record, request, studentId);
+        return toResponse(students.save(record));
+    }
+
+    /**
+     * Explicitly connects a directory record to an EXISTING library member.
+     * Linking never creates a user, never sets a password and never changes
+     * roles - account creation stays with the member module, where the
+     * librarian sets the credentials.
+     */
+    public StudentRecordResponse linkMember(Long studentRecordId, Long memberId) {
+        StudentRecord record = getRecord(studentRecordId);
+        if (record.getMember() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Student record is already linked to member " + record.getMember().getId()
+                    + " - unlink it first");
+        }
+        Member member = members.findById(memberId)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                "Member not found: " + memberId));
+        students.findByMemberId(memberId)
+            .ifPresent(other -> {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Member " + memberId + " is already linked to student record " + other.getId());
+            });
+        record.setMember(member);
+        return toResponse(students.save(record));
+    }
+
+    public StudentRecordResponse unlinkMember(Long studentRecordId) {
+        StudentRecord record = getRecord(studentRecordId);
+        if (record.getMember() == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Student record is not linked to any member");
+        }
+        record.setMember(null);
         return toResponse(students.save(record));
     }
 
