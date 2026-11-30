@@ -19,7 +19,7 @@ public class StudentImportRow {
     @JoinColumn(name = "batch_id", nullable = false)
     private StudentImportBatch batch;
 
-    @Column(name = "row_number", nullable = false)
+    @Column(name = "file_row", nullable = false)
     private int rowNumber;
 
     @Column(name = "student_id", nullable = false, length = 30)
