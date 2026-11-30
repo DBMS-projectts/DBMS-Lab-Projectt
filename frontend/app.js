@@ -18,6 +18,11 @@ const statGrid = document.getElementById("stat-grid");
 const authorSearch = document.getElementById("author-search");
 const authorList = document.getElementById("author-list");
 const authorStatus = document.getElementById("author-status");
+const adminPanel = document.querySelector(".admin-panel");
+let isStaff = false;
+
+// Keep administrative controls hidden until /auth/me verifies a staff role.
+adminPanel.hidden = true;
 
 function authToken() { return sessionStorage.getItem("limsAuth"); }
 function authHeader() {
@@ -56,12 +61,14 @@ function renderBooks(books) {
       authors.textContent = "By " + book.authors.map(author => author.name).join(", ");
       card.append(authors);
     }
-    const remove = document.createElement("button");
-    remove.className = "delete-button";
-    remove.type = "button";
-    remove.textContent = "Delete";
-    remove.addEventListener("click", () => deleteBook(book.id));
-    card.append(remove);
+    if (isStaff) {
+      const remove = document.createElement("button");
+      remove.className = "delete-button";
+      remove.type = "button";
+      remove.textContent = "Delete";
+      remove.addEventListener("click", () => deleteBook(book.id));
+      card.append(remove);
+    }
     list.append(card);
   });
 }
@@ -198,7 +205,7 @@ const STAT_LABELS = [
   ["totalFineOutstanding", "Fines outstanding"]
 ];
 async function loadDashboard() {
-  if (!authToken()) { dashboard.hidden = true; return; }
+  if (!authToken() || !isStaff) { dashboard.hidden = true; return; }
   try {
     const stats = await api("/dashboard/stats");
     statGrid.replaceChildren();
@@ -214,10 +221,17 @@ async function loadDashboard() {
     });
     dashboard.hidden = false;
   } catch (error) {
-    dashboard.hidden = true;
+    statGrid.replaceChildren();
+    const note = document.createElement("p");
+    note.className = "message";
+    note.textContent = "Could not load dashboard: " + error.message;
+    statGrid.append(note);
+    dashboard.hidden = false;
   }
 }
 function showLoggedIn(me) {
+  isStaff = ["ADMIN", "LIBRARIAN"].includes(String(me.role || "").toUpperCase());
+  adminPanel.hidden = !isStaff;
   loginBox.hidden = true;
   userBox.hidden = false;
   currentUser.textContent = me.fullName + " (" + me.email + ")";
@@ -225,6 +239,8 @@ function showLoggedIn(me) {
   authMessage.textContent = "";
 }
 function showLoggedOut() {
+  isStaff = false;
+  adminPanel.hidden = true;
   loginBox.hidden = false;
   userBox.hidden = true;
   dashboard.hidden = true;
