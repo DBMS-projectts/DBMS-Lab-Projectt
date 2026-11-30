@@ -16,3 +16,15 @@
 .pager button,.patron-panel button[type="submit"]{cursor:pointer}
 .patron-panel textarea{width:100%;background:#0d1f38;color:#eaf0ff;border:1px solid #2c4a73;border-radius:8px;padding:8px;font-family:inherit}
 .patron-panel details{margin:8px 0}
+
+/* Role panel picker (start screen) */
+#login-form[hidden],#role-picker[hidden]{display:none!important}
+.panel-heading{font-size:26px;margin:6px 0 20px}
+.role-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media (max-width:720px){.role-grid{grid-template-columns:1fr}}
+.role-card{display:grid;gap:8px;text-align:left;background:linear-gradient(145deg,#142944,#101d30);border:1px solid #293e5a;border-radius:13px;padding:20px;cursor:pointer;color:#eaf0ff;font:inherit}
+.role-card:hover{border-color:#6ca8ff}
+.role-card strong{font-size:19px}
+.role-card span{color:#a8b8cf;font-size:12.5px;line-height:1.5}
+.login-head{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.link-button{background:transparent;border:0;color:#79b1ff;font:inherit;font-size:13px;font-weight:700;cursor:pointer;padding:4px 0}
