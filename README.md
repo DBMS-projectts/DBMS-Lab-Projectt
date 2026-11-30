@@ -10,6 +10,9 @@ A university DBMS project built with MySQL 8, Java 17, Spring Boot, and a respon
 - Book copies: inventory by accession number, copy status and condition
 - Members: registration, CSV bulk import from admission data, borrowing
   history and library clearance
+- University patrons: dynamic departments, a university-wide student
+  directory, staged Excel/CSV import with preview and error reports,
+  member linking and department analytics (see `docs/PATRON_MODULE.md`)
 - Borrowing: issue, renewal and return through transactional stored procedures
 - Reservations: create, list, cancel, queue positions, fulfilment, expiry
   and a ready-for-pickup list
@@ -32,7 +35,7 @@ A university DBMS project built with MySQL 8, Java 17, Spring Boot, and a respon
 
 ## Quick start
 
-1. For a fresh database, run the SQL scripts in this order: `schema.sql`, `seed.sql`, `views.sql`, `procedures.sql`, `triggers.sql`, `database/migrations/002_completion_features.sql`, `database/migrations/003_ai_assistant.sql`, `database/migrations/004_catalog_categories_publishers.sql`, then `database/migrations/005_reservation_pending_unique.sql`. Migration `001` is only for databases created from the older schema; do not run it on a fresh schema unless its own instructions say it is required.
+1. For a fresh database, run the SQL scripts in this order: `schema.sql`, `seed.sql`, `views.sql`, `procedures.sql`, `triggers.sql`, `database/migrations/002_completion_features.sql`, `database/migrations/003_ai_assistant.sql`, `database/migrations/004_catalog_categories_publishers.sql`, then `database/migrations/005_reservation_pending_unique.sql`, `database/migrations/006_patron_directory.sql`, then `database/migrations/007_student_import_staging.sql`. Migration `001` is only for databases created from the older schema; do not run it on a fresh schema unless its own instructions say it is required.
    - `seed.sql` is repeatable and inserts reference/sample catalogue data only; it does not create users or contain placeholder passwords.
    - Migration `002` creates the coursework demo accounts listed in `docs/PROJECT_STATUS.md`. Change their passwords before any real use.
 2. Configure `DB_URL`, `DB_USERNAME` and `DB_PASSWORD` in your environment.
