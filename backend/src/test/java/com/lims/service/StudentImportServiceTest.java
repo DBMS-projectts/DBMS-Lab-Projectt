@@ -254,6 +254,21 @@ class StudentImportServiceTest {
     }
 
     @Test
+    void errorsCsvNeutralizesSpreadsheetFormulas() {
+        when(batches.findById(100L)).thenReturn(Optional.of(batchWithStatus("IMPORTED")));
+        StudentImportError error = new StudentImportError();
+        error.setRowNumber(4);
+        error.setFieldName("email");
+        error.setMessage("Invalid email");
+        error.setRowData("=HYPERLINK(\\"https://example.invalid\\",\\"open\\")");
+        when(errors.findByBatchIdOrderByRowNumberAsc(100L)).thenReturn(List.of(error));
+
+        String csv = service.errorsCsv(100L);
+
+        assertTrue(csv.contains(",'=HYPERLINK("));
+    }
+
+    @Test
     void errorsCsvQuotesCellsWithCommas() {
         when(batches.findById(100L)).thenReturn(Optional.of(batchWithStatus("IMPORTED")));
         StudentImportError error = new StudentImportError();
