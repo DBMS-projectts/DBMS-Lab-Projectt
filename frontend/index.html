@@ -15,12 +15,34 @@
   <main class="container">
     <section class="auth-panel">
       <div id="login-box">
-        <form id="login-form" class="login-form">
+        <div id="role-picker">
+          <p class="eyebrow">SIGN IN</p>
+          <h2 class="panel-heading">Choose your panel</h2>
+          <div class="role-grid">
+            <button type="button" class="role-card" data-panel="student">
+              <strong>Student</strong>
+              <span>Borrow books, track your loans, fines and reservations.</span>
+            </button>
+            <button type="button" class="role-card" data-panel="teacher">
+              <strong>Teacher</strong>
+              <span>Faculty borrowing with extended loan periods and renewals.</span>
+            </button>
+            <button type="button" class="role-card" data-panel="admin">
+              <strong>Administrator</strong>
+              <span>Admin and librarian staff: catalogue, members and circulation.</span>
+            </button>
+          </div>
+        </div>
+        <form id="login-form" class="login-form" hidden>
+          <div class="login-head">
+            <h2 id="login-panel-title" class="panel-heading">Sign in</h2>
+            <button id="change-panel" type="button" class="link-button">&larr; Change panel</button>
+          </div>
           <label>Email<input name="email" type="email" autocomplete="username" required></label>
           <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
           <button type="submit">Login</button>
         </form>
-        <p id="auth-message" class="message" role="status">Login to manage the catalogue, members and circulation.</p>
+        <p id="auth-message" class="message" role="status">Choose a panel above, then sign in with the account for that panel.</p>
       </div>
       <div id="user-box" hidden>
         <p>Signed in as <strong id="current-user"></strong> · <span id="current-role"></span></p>
