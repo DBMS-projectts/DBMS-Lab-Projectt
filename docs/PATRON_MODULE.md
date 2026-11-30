@@ -43,7 +43,7 @@ Migration `006_patron_directory.sql` adds:
 | `departments` | Dynamic department registry; `code` is unique; status ACTIVE/INACTIVE |
 | `student_records` | The directory; `student_id` unique; FK to departments; nullable `member_id` link; nullable `import_batch_id` provenance |
 | `student_import_batches` | One row per uploaded file: PREVIEW → IMPORTED / DISCARDED, with total/valid/imported/skipped/duplicate counts |
-| `student_import_errors` | One row per rejected row per problem: file row number, field, message, raw row |
+| `student_import_errors` | One row per rejected row per problem: file row number, field and validation message; no raw source-row data |
 
 Migration `007_student_import_staging.sql` adds `student_import_rows`,
 the staging table a preview writes validated rows to. Confirm moves them
@@ -102,6 +102,10 @@ breakdown with enrollment-status mix.
   the directory, unknown department, email format, admission year
   1950–2100, enrollment-status vocabulary. Empty rows are counted in the
   batch totals, not treated as errors.
+- Rejected-row records store only row number, field and validation message.
+  They never store the raw source row, and validation messages do not echo
+  student IDs or email addresses. The downloadable error CSV follows the
+  same data-minimization rule.
 - File contents are never written to application logs.
 
 ## Sample data
