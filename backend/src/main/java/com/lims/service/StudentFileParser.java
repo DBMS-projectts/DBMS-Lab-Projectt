@@ -63,6 +63,11 @@ public class StudentFileParser {
             return new ParsedFile(List.of(), List.of());
         }
         List<String> headers = trimAll(records.get(0));
+        // Excel-generated CSV files commonly include a UTF-8 BOM before the first header.
+        // Remove it so automatic header matching works for the first column.
+        if (!headers.isEmpty() && headers.get(0).startsWith("\uFEFF")) {
+            headers.set(0, headers.get(0).substring(1));
+        }
         List<List<String>> rows = new ArrayList<>();
         for (int i = 1; i < records.size(); i++) {
             rows.add(normalizeWidth(records.get(i), headers.size()));
