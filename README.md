@@ -19,8 +19,8 @@ A university DBMS project built with MySQL 8, Java 17, Spring Boot, and a respon
   authorization (ADMIN, LIBRARIAN, MEMBER, STUDENT, TEACHER, GENERAL)
 - Audit log of all write operations
 - AI library assistant: chat box that finds books, shows a member's own loans and fines,
-  recommends books and explains library rules (`POST /api/ai/chat`; needs the
-  `AI_API_KEY` environment variable)
+  recommends books and explains library rules (`POST /api/ai/chat`; Gemini
+  `gemini-3.5-flash`, needs the `AI_API_KEY` environment variable)
 
 ## Technology
 
@@ -32,7 +32,7 @@ A university DBMS project built with MySQL 8, Java 17, Spring Boot, and a respon
 
 ## Quick start
 
-1. For a fresh database, run the SQL scripts in this order: `schema.sql`, `seed.sql`, `views.sql`, `procedures.sql`, `triggers.sql`, `database/migrations/002_completion_features.sql`, `database/migrations/003_ai_assistant.sql`, then `database/migrations/004_catalog_categories_publishers.sql`. Migration `001` is only for databases created from the older schema; do not run it on a fresh schema unless its own instructions say it is required.
+1. For a fresh database, run the SQL scripts in this order: `schema.sql`, `seed.sql`, `views.sql`, `procedures.sql`, `triggers.sql`, `database/migrations/002_completion_features.sql`, `database/migrations/003_ai_assistant.sql`, `database/migrations/004_catalog_categories_publishers.sql`, then `database/migrations/005_reservation_pending_unique.sql`. Migration `001` is only for databases created from the older schema; do not run it on a fresh schema unless its own instructions say it is required.
    - `seed.sql` is repeatable and inserts reference/sample catalogue data only; it does not create users or contain placeholder passwords.
    - Migration `002` creates the coursework demo accounts listed in `docs/PROJECT_STATUS.md`. Change their passwords before any real use.
 2. Configure `DB_URL`, `DB_USERNAME` and `DB_PASSWORD` in your environment.
