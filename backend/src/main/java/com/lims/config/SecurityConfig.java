@@ -61,6 +61,7 @@ public class SecurityConfig {
                 // Patron directory: department management is staff-only.
                 .requestMatchers("/api/departments/**").hasAnyRole(STAFF)
                 .requestMatchers("/api/students/**").hasAnyRole(STAFF)
+                .requestMatchers("/api/imports/**").hasAnyRole(STAFF)
 
                 // Catalogue writes are staff work; authenticated users may browse.
                 .requestMatchers(HttpMethod.POST, staffWritePaths).hasAnyRole(STAFF)
