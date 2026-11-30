@@ -38,8 +38,8 @@ A university DBMS project built with MySQL 8, Java 17, Spring Boot, and a respon
 1. For a fresh database, run the SQL scripts in this order: `schema.sql`, `seed.sql`, `views.sql`, `procedures.sql`, `triggers.sql`, `database/migrations/002_completion_features.sql`, `database/migrations/003_ai_assistant.sql`, `database/migrations/004_catalog_categories_publishers.sql`, then `database/migrations/005_reservation_pending_unique.sql`, `database/migrations/006_patron_directory.sql`, then `database/migrations/007_student_import_staging.sql`. Migration `001` is only for databases created from the older schema; do not run it on a fresh schema unless its own instructions say it is required.
    - `seed.sql` is repeatable and inserts reference/sample catalogue data only; it does not create users or contain placeholder passwords.
    - Migration `002` creates the coursework demo accounts listed in `docs/PROJECT_STATUS.md`. Change their passwords before any real use.
-2. Configure `DB_URL`, `DB_USERNAME` and `DB_PASSWORD` in your environment.
-3. Run `mvn clean verify` and `mvn spring-boot:run` from `backend/`.
+2. The local defaults in `backend/src/main/resources/application.properties` use `lims` / `lims123` for the dedicated local MySQL account. Create that account as described in `docs/PROJECT_STATUS.md`. Set `DB_URL`, `DB_USERNAME` and `DB_PASSWORD` only if you need to override those local defaults; never commit real credentials.
+3. From `backend/`, run `mvn clean verify` to verify the backend, then `mvn spring-boot:run` to start it.
 4. Serve `frontend/` with a local static server on port 5500 and log in with a demo account (see the status doc).
 
 See [Project Status and API guide](docs/PROJECT_STATUS.md) for the full endpoint list, demo accounts and limitations.
