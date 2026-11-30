@@ -20,8 +20,9 @@ regression checks have passed.
   (catalogue categories/publishers expansion) and migration `005`
   (pending-reservation unique key).
 - Migration `006` (patron directory: departments, student records,
-  import batches and import errors) and migration `007` (import
-  staging rows).
+  import batches and import errors), migration `007` (import
+  staging rows) and migration `008` (remove raw rejected-row data from
+  import errors).
 - University patron module: dynamic department management, student
   directory with filters and pagination, staged Excel/CSV import
   (preview → confirm, row-level error reports), explicit member
@@ -209,6 +210,9 @@ cannot log in until a real BCrypt hash is set.
      batches/errors, plus the five seeded departments)
    - `database/migrations/007_student_import_staging.sql`
      (staging table for the two-step student import)
+   - `database/migrations/008_remove_import_error_raw_data.sql`
+     (drops the unused raw-row column from import errors; apply to existing
+     databases after backing up the database)
 3. Create the app's own MySQL user (once, connected as root in Workbench).
    The backend's local defaults use exactly this user, so **no environment
    variables or terminal setup are needed** to run the project locally:

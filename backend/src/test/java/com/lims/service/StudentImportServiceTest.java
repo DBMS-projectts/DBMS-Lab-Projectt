@@ -149,6 +149,9 @@ class StudentImportServiceTest {
             .anyMatch(e -> e.rowNumber() == 6 && e.message().contains("Full name is required")));
         assertTrue(response.errors().stream()
             .anyMatch(e -> e.rowNumber() == 7 && e.message().contains("already exists in the directory")));
+        assertTrue(response.errors().stream().noneMatch(e -> e.message().contains("L1")
+            || e.message().contains("L9") || e.message().contains("not-an-email")
+            || e.message().contains("rahim")));
     }
 
     @Test
@@ -259,13 +262,13 @@ class StudentImportServiceTest {
         StudentImportError error = new StudentImportError();
         error.setRowNumber(3);
         error.setFieldName("email");
-        error.setMessage("Invalid email format: bad");
-        error.setRowData("L2,Bad Email,LAW");
+        error.setMessage("Unknown department, check mapping");
         when(errors.findByBatchIdOrderByRowNumberAsc(100L)).thenReturn(List.of(error));
 
         String csv = service.errorsCsv(100L);
 
-        assertTrue(csv.startsWith("row_number,field,message,row_data\n"));
-        assertTrue(csv.contains("3,email,Invalid email format: bad,\"L2,Bad Email,LAW\""));
+        assertTrue(csv.startsWith("row_number,field,message\n"));
+        assertTrue(csv.contains("3,email,\"Unknown department, check mapping\""));
+        assertFalse(csv.contains("row_data"));
     }
 }
