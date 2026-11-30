@@ -23,20 +23,15 @@ public class StudentImportError {
     @Column(nullable = false, length = 500)
     private String message;
 
-    @Column(name = "row_data", length = 1000)
-    private String rowData;
-
     public Long getId() { return id; }
     public StudentImportBatch getBatch() { return batch; }
     public int getRowNumber() { return rowNumber; }
     public String getFieldName() { return fieldName; }
     public String getMessage() { return message; }
-    public String getRowData() { return rowData; }
 
     public void setId(Long id) { this.id = id; }
     public void setBatch(StudentImportBatch batch) { this.batch = batch; }
     public void setRowNumber(int rowNumber) { this.rowNumber = rowNumber; }
     public void setFieldName(String fieldName) { this.fieldName = fieldName; }
     public void setMessage(String message) { this.message = message; }
-    public void setRowData(String rowData) { this.rowData = rowData; }
 }
