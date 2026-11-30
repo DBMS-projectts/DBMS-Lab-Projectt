@@ -63,7 +63,6 @@ CREATE TABLE student_import_errors (
   file_row INT NOT NULL,
   field_name VARCHAR(60),
   message VARCHAR(500) NOT NULL,
-  row_data VARCHAR(1000),
   CONSTRAINT fk_error_batch FOREIGN KEY (batch_id) REFERENCES student_import_batches (batch_id)
 );
 
