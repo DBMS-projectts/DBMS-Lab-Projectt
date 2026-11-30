@@ -156,14 +156,12 @@ public class StudentImportService {
                 duplicates++;
             }
             if (!rowErrors.isEmpty()) {
-                String rowData = truncate(String.join(" | ", row), 1000);
                 for (ImportErrorDto dto : rowErrors) {
                     StudentImportError error = new StudentImportError();
                     error.setBatch(batch);
                     error.setRowNumber(rowNumber);
                     error.setFieldName(dto.field());
                     error.setMessage(dto.message());
-                    error.setRowData(rowData);
                     errorRows.add(error);
                 }
                 continue;
@@ -270,12 +268,11 @@ public class StudentImportService {
     @Transactional(readOnly = true)
     public String errorsCsv(Long batchId) {
         getBatch(batchId);
-        StringBuilder csv = new StringBuilder("row_number,field,message,row_data\n");
+        StringBuilder csv = new StringBuilder("row_number,field,message\n");
         for (StudentImportError error : errors.findByBatchIdOrderByRowNumberAsc(batchId)) {
             csv.append(error.getRowNumber()).append(',')
                 .append(csvCell(error.getFieldName())).append(',')
-                .append(csvCell(error.getMessage())).append(',')
-                .append(csvCell(error.getRowData())).append('\n');
+                .append(csvCell(error.getMessage())).append('\n');
         }
         return csv.toString();
     }
@@ -294,7 +291,7 @@ public class StudentImportService {
         if (studentId == null) {
             rowErrors.add(new ImportErrorDto(rowNumber, "studentId", "Student ID is required"));
         } else if (studentId.length() > 30 || !STUDENT_ID_PATTERN.matcher(studentId).matches()) {
-            rowErrors.add(new ImportErrorDto(rowNumber, "studentId", "Invalid student ID: " + studentId));
+            rowErrors.add(new ImportErrorDto(rowNumber, "studentId", "Invalid student ID format"));
         } else {
             String key = studentId.toUpperCase();
             if (!seenIds.add(key)) {
@@ -306,7 +303,7 @@ public class StudentImportService {
                 if (students.existsByStudentId(studentId)) {
                     duplicate = true;
                     rowErrors.add(new ImportErrorDto(rowNumber, "studentId",
-                        "Student ID already exists in the directory: " + studentId));
+                        "Student ID already exists in the directory"));
                 }
             }
         }
@@ -325,7 +322,7 @@ public class StudentImportService {
         String email = values.get("email");
         if (email != null) {
             if (!EMAIL_PATTERN.matcher(email).matches()) {
-                rowErrors.add(new ImportErrorDto(rowNumber, "email", "Invalid email format: " + email));
+                rowErrors.add(new ImportErrorDto(rowNumber, "email", "Invalid email format"));
             } else {
                 values.put("email", email.toLowerCase());
             }
@@ -473,10 +470,6 @@ public class StudentImportService {
         }
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
-    }
-
-    private static String truncate(String value, int max) {
-        return value.length() <= max ? value : value.substring(0, max);
     }
 
     private static String csvCell(String value) {
