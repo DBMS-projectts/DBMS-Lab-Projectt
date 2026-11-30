@@ -39,8 +39,8 @@ import java.util.regex.Pattern;
  * stages the good rows - nothing reaches the directory until a librarian
  * confirms, and confirm inserts the staged rows in a single transaction,
  * so a failed confirm imports nothing. Every rejected row is kept as an
- * error record with its file row number; nothing is silently discarded.
- * File contents are never written to logs.
+ * error record with its file row number; rejected row contents are not retained.
+ * File contents are never written to logs or copied into error records.
  */
 @Service
 @Transactional
@@ -156,14 +156,13 @@ public class StudentImportService {
                 duplicates++;
             }
             if (!rowErrors.isEmpty()) {
-                String rowData = truncate(String.join(" | ", row), 1000);
                 for (ImportErrorDto dto : rowErrors) {
                     StudentImportError error = new StudentImportError();
                     error.setBatch(batch);
                     error.setRowNumber(rowNumber);
                     error.setFieldName(dto.field());
                     error.setMessage(dto.message());
-                    error.setRowData(rowData);
+                    // Rejected rows can contain student PII; retain only validation metadata.
                     errorRows.add(error);
                 }
                 continue;
@@ -270,12 +269,11 @@ public class StudentImportService {
     @Transactional(readOnly = true)
     public String errorsCsv(Long batchId) {
         getBatch(batchId);
-        StringBuilder csv = new StringBuilder("row_number,field,message,row_data\n");
+        StringBuilder csv = new StringBuilder("row_number,field,message\n");
         for (StudentImportError error : errors.findByBatchIdOrderByRowNumberAsc(batchId)) {
             csv.append(error.getRowNumber()).append(',')
                 .append(csvCell(error.getFieldName())).append(',')
-                .append(csvCell(error.getMessage())).append(',')
-                .append(csvCell(error.getRowData())).append('\n');
+                .append(csvCell(error.getMessage())).append('\n');
         }
         return csv.toString();
     }
@@ -473,10 +471,6 @@ public class StudentImportService {
         }
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
-    }
-
-    private static String truncate(String value, int max) {
-        return value.length() <= max ? value : value.substring(0, max);
     }
 
     private static String csvCell(String value) {
