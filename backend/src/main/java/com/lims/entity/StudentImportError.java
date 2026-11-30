@@ -14,7 +14,7 @@ public class StudentImportError {
     @JoinColumn(name = "batch_id", nullable = false)
     private StudentImportBatch batch;
 
-    @Column(name = "row_number", nullable = false)
+    @Column(name = "file_row", nullable = false)
     private int rowNumber;
 
     @Column(name = "field_name", length = 60)

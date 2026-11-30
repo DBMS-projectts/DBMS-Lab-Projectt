@@ -5,7 +5,7 @@
 CREATE TABLE student_import_rows (
   row_id BIGINT PRIMARY KEY AUTO_INCREMENT,
   batch_id BIGINT NOT NULL,
-  row_number INT NOT NULL,
+  file_row INT NOT NULL,
   student_id VARCHAR(30) NOT NULL,
   full_name VARCHAR(150) NOT NULL,
   department_id BIGINT NOT NULL,
@@ -19,7 +19,7 @@ CREATE TABLE student_import_rows (
     REFERENCES student_import_batches (batch_id) ON DELETE CASCADE,
   CONSTRAINT fk_import_row_department FOREIGN KEY (department_id)
     REFERENCES departments (department_id),
-  CONSTRAINT uq_import_batch_row UNIQUE (batch_id, row_number),
+  CONSTRAINT uq_import_batch_row UNIQUE (batch_id, file_row),
   INDEX idx_import_row_batch (batch_id),
   INDEX idx_import_row_student_id (student_id)
 );
