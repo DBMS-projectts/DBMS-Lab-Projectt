@@ -13,6 +13,9 @@ fines, dashboard, reports and role-based login are all implemented.
 - Migration `001` (borrowing rules + renewals) and migration `002`
   (cover images, `NOT_FOR_LOAN` copies, member roles, audit log,
   reporting views, demo accounts).
+- Migration `003` (AI chat log + intent-usage view), migration `004`
+  (catalogue categories/publishers expansion) and migration `005`
+  (pending-reservation unique key).
 - Spring Boot 3 / Java 17 Maven backend:
   - JPA book CRUD with title/ISBN search, multi-field filters
     (author, ISBN, category, publisher, availability) and a paged
@@ -186,6 +189,11 @@ cannot log in until a real BCrypt hash is set.
      the audit table and the new views at startup)
    - `database/migrations/003_ai_assistant.sql` (required for the AI chat log
      table and intent-usage view; check existing objects before re-running)
+   - `database/migrations/004_catalog_categories_publishers.sql`
+     (catalogue expansion: categories and publishers)
+   - `database/migrations/005_reservation_pending_unique.sql`
+     (required: unique key blocking duplicate PENDING reservations - the
+     database-level guarantee behind the code check from PR #5)
 3. Create the app's own MySQL user (once, connected as root in Workbench).
    The backend's local defaults use exactly this user, so **no environment
    variables or terminal setup are needed** to run the project locally:
