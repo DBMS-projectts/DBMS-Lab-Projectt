@@ -317,7 +317,7 @@ public class StudentImportService {
             rowErrors.add(new ImportErrorDto(rowNumber, "department", "Department is required"));
         } else if (resolveDepartment(departmentValue, byCode, byName) == null) {
             rowErrors.add(new ImportErrorDto(rowNumber, "department",
-                "Unknown department (use a department code or exact name): " + departmentValue));
+                "Unknown department (use a department code or exact name)"));
         }
         String email = values.get("email");
         if (email != null) {
@@ -346,7 +346,7 @@ public class StudentImportService {
                 }
             } catch (NumberFormatException ex) {
                 rowErrors.add(new ImportErrorDto(rowNumber, "admissionYear",
-                    "Invalid admission year: " + year));
+                    "Invalid admission year"));
             }
         }
         String status = values.get("enrollmentStatus");
@@ -354,7 +354,7 @@ public class StudentImportService {
             String normalized = status.toUpperCase();
             if (!ENROLLMENT_STATUSES.contains(normalized)) {
                 rowErrors.add(new ImportErrorDto(rowNumber, "enrollmentStatus",
-                    "Unknown enrollment status: " + status));
+                    "Unknown enrollment status"));
             } else {
                 values.put("enrollmentStatus", normalized);
             }
