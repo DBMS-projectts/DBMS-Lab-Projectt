@@ -32,6 +32,17 @@ class StudentFileParserTest {
     }
 
     @Test
+    void stripsUtf8BomFromFirstCsvHeader() {
+        String csv = "\\uFEFFStudent ID,Full Name,Department\\nL1,Rahim Uddin,LAW\\n";
+        MockMultipartFile file = new MockMultipartFile(
+            "file", "students.csv", "text/csv", csv.getBytes(StandardCharsets.UTF_8));
+
+        StudentFileParser.ParsedFile parsed = parser.parse(file, "CSV");
+
+        assertEquals(List.of("Student ID", "Full Name", "Department"), parsed.headers());
+    }
+
+    @Test
     void parsesXlsxWorkbookWithNumericCells() throws Exception {
         byte[] bytes;
         try (XSSFWorkbook workbook = new XSSFWorkbook();
