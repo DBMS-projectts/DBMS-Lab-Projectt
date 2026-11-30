@@ -65,9 +65,98 @@
       </form>
       <p id="form-message" class="message" role="status"></p>
     </section>
+    <section id="patron" class="patron-panel" hidden>
+      <div class="section-head"><div><p class="eyebrow">UNIVERSITY PATRONS</p><h2>Student directory &amp; departments</h2></div></div>
+      <p id="patron-message" class="message" role="status"></p>
+      <div id="patron-stat-grid" class="stat-grid"></div>
+      <h3>Department analytics</h3>
+      <table class="patron-table">
+        <thead><tr><th>Code</th><th>Department</th><th>Students</th><th>Linked</th><th>Unlinked</th><th>Enrollment mix</th></tr></thead>
+        <tbody id="dept-analytics-body"></tbody>
+      </table>
+
+      <h3>Departments</h3>
+      <form id="dept-search-form" class="search"><span aria-hidden="true">⌕</span><input id="dept-search" type="search" placeholder="Search departments…" aria-label="Search departments"></form>
+      <table class="patron-table">
+        <thead><tr><th>Code</th><th>Name</th><th>Description</th><th>Students</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody id="dept-table-body"></tbody>
+      </table>
+      <h3 id="dept-form-title">Add a department</h3>
+      <form id="dept-form" class="book-form">
+        <label>Department name<input name="name" maxlength="150" required></label>
+        <label>Code<input name="code" maxlength="20" required></label>
+        <label>Description<input name="description" maxlength="255"></label>
+        <button type="submit">Save department</button>
+        <button id="dept-cancel-edit" type="button" hidden>Cancel edit</button>
+      </form>
+
+      <h3>Student directory</h3>
+      <form id="student-filter-form" class="book-form">
+        <label>Search (name or student ID)<input name="q" type="search"></label>
+        <label>Department<select id="student-filter-department" name="departmentId"><option value="">All departments</option></select></label>
+        <label>Batch<input name="batch" maxlength="30"></label>
+        <label>Session<input name="session" maxlength="30"></label>
+        <button type="submit">Search</button>
+      </form>
+      <table class="patron-table">
+        <thead><tr><th data-student-sort="studentId">Student ID ↕</th><th data-student-sort="fullName">Name ↕</th><th>Dept</th><th>Batch</th><th>Session</th><th>Email</th><th>Phone</th><th>Status</th><th>Member</th><th>Actions</th></tr></thead>
+        <tbody id="student-table-body"></tbody>
+      </table>
+      <p class="pager"><button id="student-prev" type="button">← Previous</button> <span id="student-pager-info"></span> <button id="student-next" type="button">Next →</button></p>
+
+      <div id="link-panel" class="patron-subpanel" hidden>
+        <p id="link-text"></p>
+        <label>Member ID<input id="link-member-id" type="number" min="1"></label>
+        <button id="link-confirm" type="button">Link</button>
+        <button id="link-cancel" type="button">Cancel</button>
+      </div>
+      <div id="member-panel" class="patron-subpanel" hidden>
+        <h3 id="member-panel-title">Create member</h3>
+        <form id="member-form" class="book-form">
+          <label>Full name<input name="fullName" maxlength="150" required></label>
+          <label>Email<input name="email" type="email" maxlength="150" required></label>
+          <label>Phone<input name="phone" maxlength="25"></label>
+          <label>Member type<select name="memberTypeName"></select></label>
+          <label>Password (set by librarian)<input name="password" type="password" required></label>
+          <button type="submit">Create member &amp; link</button>
+          <button id="member-cancel" type="button">Cancel</button>
+        </form>
+      </div>
+
+      <h3 id="student-form-title">Add a student record</h3>
+      <form id="student-form" class="book-form">
+        <label>Student ID<input name="studentId" maxlength="30" required></label>
+        <label>Full name<input name="fullName" maxlength="150" required></label>
+        <label>Department<select id="student-department" name="departmentId" required><option value="">Choose department</option></select></label>
+        <label>Batch<input name="batch" maxlength="30"></label>
+        <label>Academic session<input name="academicSession" maxlength="30"></label>
+        <label>Email<input name="email" type="email" maxlength="150"></label>
+        <label>Phone<input name="phone" maxlength="25"></label>
+        <label>Admission year<input name="admissionYear" type="number" min="1950" max="2100"></label>
+        <label>Enrollment status<select name="enrollmentStatus"><option value="">ENROLLED (default)</option><option>ENROLLED</option><option>GRADUATED</option><option>DROPPED</option><option>SUSPENDED</option></select></label>
+        <button type="submit">Save student</button>
+        <button id="student-cancel-edit" type="button" hidden>Cancel edit</button>
+      </form>
+
+      <h3>Import students (Excel / CSV)</h3>
+      <form id="import-form" class="book-form">
+        <label>File (.xlsx, .xls or .csv, max 5 MB)<input id="import-file" type="file" accept=".csv,.xls,.xlsx" required></label>
+        <details><summary>Advanced: column mapping (JSON)</summary>
+          <label>Mapping, e.g. {"studentId":"Reg No","fullName":"Student Name","department":"Dept Code"}<textarea id="import-mapping" rows="3"></textarea></label>
+        </details>
+        <button type="submit">Preview import</button>
+      </form>
+      <div id="import-preview" class="patron-subpanel" hidden></div>
+      <h3>Import history</h3>
+      <table class="patron-table">
+        <thead><tr><th>File</th><th>Type</th><th>Status</th><th>Total</th><th>Valid</th><th>Imported</th><th>Skipped</th><th>Duplicates</th><th>Uploaded by</th><th>When</th><th></th></tr></thead>
+        <tbody id="import-history-body"></tbody>
+      </table>
+    </section>
   </main>
   <footer>Library Information Management System · University DBMS Project</footer>
   <script src="app.js"></script>
   <script src="ai-chat.js"></script>
+  <script src="patron.js"></script>
 </body>
 </html>

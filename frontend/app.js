@@ -235,7 +235,8 @@ async function refreshAll() {
     loadOptions("/categories", "categoryId", "Choose category"),
     loadOptions("/publishers", "publisherId", "No publisher"),
     loadAuthors(),
-    loadDashboard()
+    loadDashboard(),
+    window.loadPatronSection ? window.loadPatronSection() : Promise.resolve()
   ]);
 }
 loginForm.addEventListener("submit", async event => {
