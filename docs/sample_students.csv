@@ -1,0 +1,13 @@
+Student ID,Full Name,Department,Batch,Academic Session,Email,Phone,Admission Year,Enrollment Status
+DEMO-001,Sample Student One,LAW,1,Autumn-2026,student.one@example.edu,01000000001,2026,ENROLLED
+DEMO-002,Sample Student Two,LAW,1,Autumn-2026,student.two@example.edu,01000000002,2026,ENROLLED
+DEMO-003,Sample Student Three,LAW,2,Autumn-2026,,01000000003,2026,ENROLLED
+DEMO-004,Sample Student Four,CSE,1,Autumn-2026,student.four@example.edu,01000000004,2026,ENROLLED
+DEMO-005,Sample Student Five,CSE,1,Autumn-2026,student.five@example.edu,,2026,ENROLLED
+DEMO-006,Sample Student Six,CSE,3,Spring-2025,student.six@example.edu,01000000006,2025,ENROLLED
+DEMO-007,Sample Student Seven,BBA,1,Autumn-2026,student.seven@example.edu,01000000007,2026,ENROLLED
+DEMO-008,Sample Student Eight,BBA,2,Spring-2026,student.eight@example.edu,01000000008,2026,ENROLLED
+DEMO-009,Sample Student Nine,LAW,4,Autumn-2023,student.nine@example.edu,01000000009,2023,GRADUATED
+DEMO-010,Sample Student Ten,CSE,,Autumn-2026,student.ten@example.edu,01000000010,2026,
+DEMO-011,Sample Student Eleven,BBA,1,Autumn-2026,,01000000011,2026,ENROLLED
+DEMO-012,Sample Student Twelve,LAW,1,Autumn-2026,student.twelve@example.edu,01000000012,2026,SUSPENDED
