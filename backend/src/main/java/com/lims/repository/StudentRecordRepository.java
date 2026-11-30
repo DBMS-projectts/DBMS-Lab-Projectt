@@ -1,0 +1,32 @@
+package com.lims.repository;
+
+import com.lims.entity.StudentRecord;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.util.Optional;
+
+public interface StudentRecordRepository extends JpaRepository<StudentRecord, Long> {
+    Optional<StudentRecord> findByStudentId(String studentId);
+
+    boolean existsByStudentId(String studentId);
+
+    long countByDepartmentId(Long departmentId);
+
+    @Query("""
+        SELECT s FROM StudentRecord s
+        WHERE (:departmentId IS NULL OR s.department.id = :departmentId)
+          AND (:batch IS NULL OR s.batch = :batch)
+          AND (:session IS NULL OR s.academicSession = :session)
+          AND (:q IS NULL OR LOWER(s.fullName) LIKE LOWER(CONCAT('%', :q, '%'))
+               OR s.studentId LIKE CONCAT('%', :q, '%'))
+        """)
+    Page<StudentRecord> search(@Param("departmentId") Long departmentId,
+                               @Param("batch") String batch,
+                               @Param("session") String session,
+                               @Param("q") String q,
+                               Pageable pageable);
+}
