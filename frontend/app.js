@@ -13,6 +13,10 @@ const userBox = document.getElementById("user-box");
 const currentUser = document.getElementById("current-user");
 const currentRole = document.getElementById("current-role");
 const logoutButton = document.getElementById("logout-button");
+const rolePicker = document.getElementById("role-picker");
+const loginPanelTitle = document.getElementById("login-panel-title");
+const changePanelButton = document.getElementById("change-panel");
+const roleCards = document.querySelectorAll(".role-card");
 const dashboard = document.getElementById("dashboard");
 const statGrid = document.getElementById("stat-grid");
 const authorSearch = document.getElementById("author-search");
@@ -244,7 +248,47 @@ function showLoggedOut() {
   loginBox.hidden = false;
   userBox.hidden = true;
   dashboard.hidden = true;
+  showRolePicker();
 }
+
+/* ---- Role panels -----------------------------------------------------------
+   The start screen offers three panels (Student / Teacher / Administrator).
+   Picking one reveals the sign-in form for that panel; after the credentials
+   authenticate, /auth/me reports the account's real role and the login only
+   completes when it belongs to the chosen panel - otherwise the user is told
+   which panel to use instead. Roles come from the backend (MemberService
+   assigns STUDENT / TEACHER from the member type; ADMIN and LIBRARIAN are
+   staff), so this is a guide for the user, never a second password check. */
+const PANELS = {
+  student: { label: "Student", roles: ["STUDENT", "GENERAL", "MEMBER"] },
+  teacher: { label: "Teacher", roles: ["TEACHER"] },
+  admin: { label: "Administrator", roles: ["ADMIN", "LIBRARIAN"] }
+};
+let selectedPanel = null;
+function panelForRole(role) {
+  const name = String(role || "").toUpperCase();
+  return Object.keys(PANELS).find(key => PANELS[key].roles.includes(name)) || null;
+}
+function showRolePicker() {
+  selectedPanel = null;
+  rolePicker.hidden = false;
+  loginForm.hidden = true;
+}
+function selectPanel(key) {
+  selectedPanel = key;
+  rolePicker.hidden = true;
+  loginForm.hidden = false;
+  loginPanelTitle.textContent = PANELS[key].label + " sign in";
+  authMessage.textContent = "Sign in with your " + PANELS[key].label.toLowerCase() + " account.";
+  const email = loginForm.elements.email;
+  if (email) email.focus();
+}
+roleCards.forEach(card => card.addEventListener("click", () => selectPanel(card.dataset.panel)));
+changePanelButton.addEventListener("click", () => {
+  loginForm.reset();
+  authMessage.textContent = "Choose a panel above, then sign in with the account for that panel.";
+  showRolePicker();
+});
 async function refreshAll() {
   await Promise.allSettled([
     loadBooks(input.value),
@@ -267,6 +311,14 @@ loginForm.addEventListener("submit", async event => {
     });
     if (!response.ok) throw new Error("Invalid email or password");
     const me = await response.json();
+    const actualPanel = panelForRole(me.role);
+    if (selectedPanel && actualPanel !== selectedPanel) {
+      throw new Error(actualPanel
+        ? "This account belongs to the " + PANELS[actualPanel].label
+          + " panel, not " + PANELS[selectedPanel].label
+          + ". Go back and choose the " + PANELS[actualPanel].label + " panel."
+        : "This account's role (" + me.role + ") has no sign-in panel.");
+    }
     sessionStorage.setItem("limsAuth", token);
     loginForm.reset();
     showLoggedIn(me);
