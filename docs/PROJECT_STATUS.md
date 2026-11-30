@@ -1,8 +1,11 @@
 # Project Status
 
-The Library Information Management System is feature-complete for the
-CSE-2424 DBMS Lab scope: catalogue, members, circulation, reservations,
-fines, dashboard, reports and role-based login are all implemented.
+The backend and database cover the core CSE-2424 DBMS Lab workflows:
+catalogue, members, circulation, reservations, fines, dashboard, reports,
+role-based login and the university patron directory. The browser frontend
+is only partially complete; see the verification notes below. Do not treat
+the project as end-to-end complete until the local database, API and UI
+regression checks have passed.
 
 ## Implemented in repository
 
@@ -229,9 +232,12 @@ cannot log in until a real BCrypt hash is set.
 - SQL scripts still need to be executed in a clean MySQL 8 database and
   tested end-to-end with the backend. Migration 003 must not be blindly
   re-run on a database where its index or view already exists.
-- Bulk import accepts **CSV only** — Excel `.xlsx` files are not parsed
-  (save the admission sheet as CSV first). Quoted CSV fields containing
-  commas are not supported.
+- The legacy `POST /api/members/import` endpoint creates member accounts
+  from CSV and is separate from the university student-directory importer.
+  The Patron importer at `POST /api/imports/students/preview` supports
+  `.csv`, `.xls` and `.xlsx` staging, preview, confirmation and error reports.
+  Test both flows independently; neither should be assumed safe for a
+  production student-data migration without a reviewed backup and consent.
 - Report export is **CSV only**. The file opens in Excel, but no formatted
   spreadsheet or PDF report is generated.
 - Reservation "notify when available" is the ready-for-pickup list
@@ -241,6 +247,13 @@ cannot log in until a real BCrypt hash is set.
   `vw_overdue_books`) from `due_date`; the stored
   `borrowings.borrowing_status` stays `ACTIVE` until the book is returned
   (the return trigger then assesses the fine).
-- The frontend covers login, dashboard, catalogue and book entry. Member,
-  circulation, reservation and fine operations are API-only (Postman).
+- The frontend covers login, catalogue search/book administration and the
+  Patron section (departments, student directory, member linking and staged
+  student import). Member management beyond Patron linking, circulation,
+  reservation, fine/payment and report workflows remain API-only; validate
+  them with Postman or a dedicated UI before claiming full browser coverage.
+- Catalogue administration controls are hidden in the browser unless
+  `/api/auth/me` confirms ADMIN or LIBRARIAN. This is a usability/security
+  layer only: backend endpoint authorization remains the actual access
+  control and must be tested directly.
 - Do not use real personal data in sample records.
