@@ -1,6 +1,6 @@
 Student ID,Full Name,Department,Batch,Academic Session,Email,Phone,Admission Year,Enrollment Status
-DEMO-101,Valid Sample Row,LAW,1,Autumn-2026,valid@example.edu,01000000101,2026,ENROLLED
-DEMO-101,Duplicate Of Previous Row,LAW,1,Autumn-2026,dup@example.edu,01000000102,2026,ENROLLED
+DEMO-101,Valid Sample Row,LLB,1,Autumn-2026,valid@example.edu,01000000101,2026,ENROLLED
+DEMO-101,Duplicate Of Previous Row,LLB,1,Autumn-2026,dup@example.edu,01000000102,2026,ENROLLED
 DEMO-102,Unknown Department Row,XXX,1,Autumn-2026,dept@example.edu,01000000103,2026,ENROLLED
 DEMO-103,Invalid Email Row,CSE,1,Autumn-2026,not-an-email,01000000104,2026,ENROLLED
 DEMO-104,,CSE,1,Autumn-2026,noname@example.edu,01000000105,2026,ENROLLED
