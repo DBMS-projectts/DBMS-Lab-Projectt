@@ -25,7 +25,7 @@ a member only when a librarian explicitly links it. Consequences:
   login accounts and is a different tool for a different job.
 
 **Departments are data, not code.** Departments live in a `departments`
-table (seeded with LAW, CSE, EEE, BBA, ELL) and can be created, renamed
+table (seeded with LLB, CSE, EEE, BBA, ELL) and can be created, renamed
 and deactivated at runtime. Nothing in the schema or code hardcodes a
 department list, so a new department needs no migration or release.
 Departments are never deleted — deactivation preserves history.
@@ -95,7 +95,7 @@ breakdown with enrollment-status mix.
   …) or supplied explicitly. Required mappings: `studentId`, `fullName`,
   `department`. Source columns that map to nothing are reported back,
   never silently dropped.
-- A department cell matches a department **code** (e.g. `LAW`) or an
+- A department cell matches a department **code** (e.g. `LLB`) or an
   exact department **name** (e.g. `Law`).
 - Row validation: required fields, student-ID format, duplicate IDs
   inside the file (the error names the first-seen row), IDs already in
@@ -106,7 +106,7 @@ breakdown with enrollment-status mix.
 
 ## Sample data
 
-`docs/sample_students.csv` — 12 fictional students across LAW, CSE and
+`docs/sample_students.csv` — 12 fictional students across LLB, CSE and
 BBA, including rows with missing optional fields. Safe to import into any
 local database.
 
