@@ -69,7 +69,7 @@ CREATE TABLE student_import_errors (
 
 -- Seed departments known today; departments stay fully dynamic afterwards.
 INSERT INTO departments (department_name, department_code, description) VALUES
-  ('Law', 'LAW', 'Department of Law'),
+  ('Law', 'LLB', 'Department of Law'),
   ('Computer Science and Engineering', 'CSE', 'Department of Computer Science and Engineering'),
   ('Electrical and Electronic Engineering', 'EEE', 'Department of Electrical and Electronic Engineering'),
   ('Business Administration', 'BBA', 'Department of Business Administration'),
