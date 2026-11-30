@@ -79,7 +79,7 @@ public class AiService {
         this.model = model;
         HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(client);
-        factory.setReadTimeout(30_000);
+        factory.setReadTimeout(120_000);
         this.http = RestClient.builder().requestFactory(factory).build();
     }
 
