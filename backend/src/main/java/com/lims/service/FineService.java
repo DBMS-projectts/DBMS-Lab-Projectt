@@ -34,6 +34,11 @@ public class FineService {
     }
 
     public Map<String, Object> waiveFine(Long fineId, BigDecimal amount, String reason) {
+        return waiveFine(fineId, amount, reason, null);
+    }
+
+    public Map<String, Object> waiveFine(Long fineId, BigDecimal amount, String reason, Long receivedBy) {
+        lockFineRow(fineId);
         Map<String, Object> fine = fineBalance(fineId);
         String status = (String) fine.get("fine_status");
         if ("PAID".equals(status) || "WAIVED".equals(status)) {
@@ -51,8 +56,8 @@ public class FineService {
                 "Waiver amount must be greater than zero and no more than the balance " + balance.toPlainString());
         }
         String waiverReason = reason == null || reason.isBlank() ? null : reason.trim();
-        jdbc.update("INSERT INTO payments(fine_id, amount_paid, payment_method, waiver_reason) VALUES (?, ?, 'WAIVER', ?)",
-            fineId, waiveAmount, waiverReason);
+        jdbc.update("INSERT INTO payments(fine_id, amount_paid, payment_method, waiver_reason, received_by) VALUES (?, ?, 'WAIVER', ?, ?)",
+            fineId, waiveAmount, waiverReason, receivedBy);
 
         BigDecimal covered = totalPaid.add(waiveAmount);
         String newStatus;
@@ -77,10 +82,12 @@ public class FineService {
     public List<Map<String, Object>> payments(Long fineId) {
         fineBalance(fineId);
         return jdbc.queryForList("""
-            SELECT payment_id, amount_paid, payment_date, payment_method, waiver_reason
-            FROM payments
-            WHERE fine_id = ?
-            ORDER BY payment_id
+            SELECT p.payment_id, p.amount_paid, p.payment_date, p.payment_method,
+                   p.waiver_reason, p.received_by, u.full_name AS received_by_name
+            FROM payments p
+            LEFT JOIN users u ON u.user_id = p.received_by
+            WHERE p.fine_id = ?
+            ORDER BY p.payment_id
             """, fineId);
     }
 
@@ -105,6 +112,19 @@ public class FineService {
         result.put("totalOutstanding", outstanding);
         result.put("fines", fines);
         return result;
+    }
+
+    /**
+     * Takes the fine's row lock for the rest of the transaction. The pay
+     * path (sp_record_fine_payment) locks the same row, so a payment and a
+     * waiver on one fine can no longer interleave and settle it twice.
+     */
+    private void lockFineRow(Long fineId) {
+        List<Map<String, Object>> rows = jdbc.queryForList(
+            "SELECT fine_id FROM fines WHERE fine_id = ? FOR UPDATE", fineId);
+        if (rows.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Fine not found");
+        }
     }
 
     private Map<String, Object> fineBalance(Long fineId) {

@@ -76,7 +76,9 @@ public class ReportController {
     @GetMapping("/fine-collection/summary")
     public List<Map<String, Object>> fineCollectionSummary() {
         return jdbc.queryForList("""
-            SELECT payment_method, COUNT(*) AS payments, SUM(amount_paid) AS total_collected
+            SELECT payment_method,
+                   CASE WHEN payment_method = 'WAIVER' THEN 'WAIVED' ELSE 'COLLECTED' END AS kind,
+                   COUNT(*) AS payments, SUM(amount_paid) AS total_amount
             FROM payments
             GROUP BY payment_method
             ORDER BY payment_method

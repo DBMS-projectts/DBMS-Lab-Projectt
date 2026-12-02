@@ -233,7 +233,8 @@ END$$
 CREATE PROCEDURE sp_record_fine_payment(
   IN p_fine_id BIGINT,
   IN p_amount DECIMAL(10,2),
-  IN p_method VARCHAR(30)
+  IN p_method VARCHAR(30),
+  IN p_received_by BIGINT
 )
 BEGIN
   DECLARE v_fine_amount DECIMAL(10,2);
@@ -273,6 +274,10 @@ BEGIN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Payment method is required';
   END IF;
 
+  IF UPPER(TRIM(p_method)) = 'WAIVER' THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Waivers are recorded from the waive action, not as a payment method';
+  END IF;
+
   SELECT COALESCE(SUM(amount_paid),0) INTO v_paid
   FROM payments WHERE fine_id = p_fine_id;
 
@@ -282,8 +287,8 @@ BEGIN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Payment amount exceeds the remaining fine';
   END IF;
 
-  INSERT INTO payments(fine_id, amount_paid, payment_method)
-  VALUES (p_fine_id, p_amount, TRIM(p_method));
+  INSERT INTO payments(fine_id, amount_paid, payment_method, received_by)
+  VALUES (p_fine_id, p_amount, TRIM(p_method), p_received_by);
 
   SET v_paid = v_paid + p_amount;
 
