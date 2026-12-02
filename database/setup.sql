@@ -3,7 +3,7 @@
 -- ============================================================================
 -- Run this ONE file on a MySQL 8 server and the complete lims_db database
 -- is created: base schema, seed/demo data, views, stored procedures,
--- triggers, and migrations 002-009, in the correct order.
+-- triggers, and migrations 002-010, in the correct order.
 --
 -- HOW TO RUN (as root):
 --   MySQL Workbench : open this file and Execute
@@ -26,7 +26,7 @@
 
 
 -- ============================================================================
--- PART 1/13 — database/schema.sql (base schema; creates lims_db)
+-- PART 1/14 — database/schema.sql (base schema; creates lims_db)
 -- ============================================================================
 CREATE DATABASE IF NOT EXISTS lims_db
   CHARACTER SET utf8mb4
@@ -183,7 +183,7 @@ CREATE INDEX idx_borrowings_copy_status ON borrowings(copy_id, borrowing_status)
 CREATE INDEX idx_reservations_book_status ON reservations(book_id, reservation_status);
 
 -- ============================================================================
--- PART 2/13 — database/seed.sql (roles, member types, demo users, catalogue)
+-- PART 2/14 — database/seed.sql (roles, member types, demo users, catalogue)
 -- ============================================================================
 USE lims_db;
 
@@ -310,7 +310,7 @@ WHERE b.isbn = '9780000000001'
   );
 
 -- ============================================================================
--- PART 3/13 — database/views.sql
+-- PART 3/14 — database/views.sql
 -- ============================================================================
 USE lims_db;
 
@@ -344,7 +344,7 @@ LEFT JOIN payments p ON p.fine_id = f.fine_id
 GROUP BY f.fine_id, f.borrowing_id, f.fine_amount, f.fine_status;
 
 -- ============================================================================
--- PART 4/13 — database/procedures.sql (stored procedures)
+-- PART 4/14 — database/procedures.sql (stored procedures)
 -- ============================================================================
 USE lims_db;
 
@@ -598,7 +598,7 @@ END$$
 DELIMITER ;
 
 -- ============================================================================
--- PART 5/13 — database/triggers.sql
+-- PART 5/14 — database/triggers.sql
 -- ============================================================================
 USE lims_db;
 
@@ -692,7 +692,7 @@ END$$
 DELIMITER ;
 
 -- ============================================================================
--- PART 6/13 — migration 002: completion features
+-- PART 6/14 — migration 002: completion features
 -- ============================================================================
 USE lims_db;
 
@@ -827,7 +827,7 @@ WHERE u.email = 'student@ugrad.iiuc.ac.bd'
   AND NOT EXISTS (SELECT 1 FROM members m WHERE m.user_id = u.user_id);
 
 -- ============================================================================
--- PART 7/13 — migration 003: AI assistant tables
+-- PART 7/14 — migration 003: AI assistant tables
 -- ============================================================================
 USE lims_db;
 
@@ -854,7 +854,7 @@ FROM ai_chat_log
 GROUP BY intent;
 
 -- ============================================================================
--- PART 8/13 — migration 004: catalogue categories + publishers
+-- PART 8/14 — migration 004: catalogue categories + publishers
 -- ============================================================================
 USE lims_db;
 
@@ -957,7 +957,7 @@ SELECT 'MIT Press'
 WHERE NOT EXISTS (SELECT 1 FROM publishers WHERE publisher_name = 'MIT Press');
 
 -- ============================================================================
--- PART 9/13 — migration 005: one PENDING reservation per member/book
+-- PART 9/14 — migration 005: one PENDING reservation per member/book
 -- ============================================================================
 USE lims_db;
 
@@ -982,7 +982,7 @@ ALTER TABLE reservations
   ADD UNIQUE KEY uq_reservations_pending (pending_key);
 
 -- ============================================================================
--- PART 10/13 — migration 006: patron directory (departments, student records, import batches)
+-- PART 10/14 — migration 006: patron directory (departments, student records, import batches)
 -- ============================================================================
 -- Migration 006: University-wide patron directory.
 -- Adds departments, the student directory (student_records), and the staged
@@ -1062,7 +1062,7 @@ INSERT INTO departments (department_name, department_code, description) VALUES
   ('English Language and Literature', 'ELL', 'Department of English Language and Literature');
 
 -- ============================================================================
--- PART 11/13 — migration 007: student import staging table
+-- PART 11/14 — migration 007: student import staging table
 -- ============================================================================
 -- Migration 007: persistent staging for two-step student directory import.
 -- Run after database/migrations/006_patron_directory.sql.
@@ -1091,7 +1091,7 @@ CREATE TABLE student_import_rows (
 );
 
 -- ============================================================================
--- PART 12/13 — migration 008: drop unused raw-row column from import errors
+-- PART 12/14 — migration 008: drop unused raw-row column from import errors
 -- ============================================================================
 -- Migration 008: remove raw rejected-row data from student import errors.
 -- Error records and downloadable reports retain row number, field and message only.
@@ -1100,7 +1100,7 @@ CREATE TABLE student_import_rows (
 ALTER TABLE student_import_errors DROP COLUMN row_data;
 
 -- ============================================================================
--- PART 13/13 — migration 009: all IIUC departments
+-- PART 13/14 — migration 009: all IIUC departments
 -- ============================================================================
 -- Add the remaining IIUC departments to LIMS (run once in MySQL, after migrations 006-008)
 -- Existing: BBA, CSE, EEE, ELL, LLB. This adds the other 10 from the IIUC program list.
@@ -1115,6 +1115,12 @@ INSERT INTO departments (department_name, department_code, status) VALUES ('Qur'
 INSERT INTO departments (department_name, department_code, status) VALUES ('Da''wah & Islamic Studies', 'DIS', 'ACTIVE');
 INSERT INTO departments (department_name, department_code, status) VALUES ('Sciences of Hadith & Islamic Studies', 'SHIS', 'ACTIVE');
 INSERT INTO departments (department_name, department_code, status) VALUES ('Shariah & Islamic Studies', 'SIS', 'ACTIVE');
+
+-- ============================================================================
+-- PART 14/14 — migration 010: waiver reason on payments
+-- ============================================================================
+ALTER TABLE payments
+  ADD COLUMN waiver_reason VARCHAR(255) NULL AFTER payment_method;
 
 -- ============================================================================
 -- App database user (the backend's local defaults use exactly this user,

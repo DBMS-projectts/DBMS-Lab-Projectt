@@ -217,6 +217,10 @@ cannot log in until a real BCrypt hash is set.
    - `database/migrations/008_remove_import_error_raw_data.sql`
      (drops the unused raw-row column from import errors; apply to existing
      databases after backing up the database)
+   - `database/migrations/009_add_all_iiuc_departments.sql`
+     (adds the remaining IIUC departments, 15 in total)
+   - `database/migrations/010_payment_waiver_reason.sql`
+     (stores the staff member's reason on WAIVER payment rows)
 3. Create the app's own MySQL user (once, connected as root in Workbench).
    The backend's local defaults use exactly this user, so **no environment
    variables or terminal setup are needed** to run the project locally:
