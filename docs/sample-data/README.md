@@ -1,5 +1,12 @@
 # Sample data — all IIUC departments
 
+> **Demo IDs:** every student ID in these files carries a `DEMO-` prefix
+> (and demo emails start with `demo-`), so importing this set can never
+> collide with a real IIUC student ID or email. These files are for
+> demonstrating the import flow only — do not auto-load them into a
+> production database.
+
+
 Synthetic (demo) data for the Patron / Student Directory. **These are not
 real students** — names are invented. The only real dataset in this project
 is the Department of Law field data (kept locally, never committed).
