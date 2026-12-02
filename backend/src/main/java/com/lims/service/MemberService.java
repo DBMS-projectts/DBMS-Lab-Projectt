@@ -90,16 +90,48 @@ public class MemberService {
         if (!MEMBERSHIP_STATUSES.contains(status)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown membership status: " + status);
         }
-        member.setMemberType(getMemberType(request.memberTypeName()));
+        MemberType newType = getMemberType(request.memberTypeName());
+        if (!newType.getId().equals(member.getMemberType().getId())) {
+            // Borrowing limits and due dates were fixed by the current type
+            // when the loans were issued; switching type mid-loan would
+            // rewrite them after the fact.
+            long active = activeLoanCount(id);
+            if (active > 0) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Cannot change member type while " + active + " book(s) are on loan");
+            }
+        }
+        member.setMemberType(newType);
         member.setExpiryDate(request.expiryDate());
         member.setStatus(status);
         member = members.save(member);
+        // Keep the login in step with the membership: reactivating a
+        // membership restores the login that deactivate/clearance disabled,
+        // and a non-ACTIVE membership does not keep a live login.
+        User user = member.getUser();
+        boolean shouldBeActive = "ACTIVE".equals(status);
+        if (user.isActive() != shouldBeActive) {
+            user.setActive(shouldBeActive);
+            users.save(user);
+        }
         return toResponse(member, activeBorrowingCounts());
     }
 
-    /** Soft delete: membership suspended and the login disabled; history is kept. */
+    /**
+     * Soft delete: membership suspended and the login disabled; history is
+     * kept. Blocked while books are still on loan or fines are unpaid —
+     * deactivating first would strand the loan with nobody able to act on
+     * it (the same rule clearance already enforces).
+     */
     public void deactivate(Long id) {
         Member member = getMember(id);
+        long active = activeLoanCount(id);
+        BigDecimal unpaid = unpaidFineBalance(id);
+        if (active > 0 || unpaid.compareTo(BigDecimal.ZERO) > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Deactivation blocked: " + active + " book(s) still on loan, unpaid fine balance "
+                    + unpaid.toPlainString());
+        }
         member.setStatus("SUSPENDED");
         members.save(member);
         User user = member.getUser();
@@ -212,19 +244,27 @@ public class MemberService {
      * only when every book is returned and every fine is settled. Clearance
      * ends the membership and disables the login.
      */
-    public Map<String, Object> clearance(Long memberId) {
-        Member member = getMember(memberId);
+    private long activeLoanCount(Long memberId) {
         Long active = jdbc.queryForObject(
             "SELECT COUNT(*) FROM borrowings WHERE member_id = ? AND return_date IS NULL",
             Long.class, memberId);
+        return active == null ? 0 : active;
+    }
+
+    private BigDecimal unpaidFineBalance(Long memberId) {
         BigDecimal unpaid = jdbc.queryForObject("""
             SELECT COALESCE(SUM(fb.balance_due), 0)
             FROM vw_fine_balances fb
             JOIN borrowings br ON br.borrowing_id = fb.borrowing_id
             WHERE br.member_id = ? AND fb.fine_status IN ('UNPAID','PARTIALLY_PAID')
             """, BigDecimal.class, memberId);
-        long activeCount = active == null ? 0 : active;
-        BigDecimal unpaidBalance = unpaid == null ? BigDecimal.ZERO : unpaid;
+        return unpaid == null ? BigDecimal.ZERO : unpaid;
+    }
+
+    public Map<String, Object> clearance(Long memberId) {
+        Member member = getMember(memberId);
+        long activeCount = activeLoanCount(memberId);
+        BigDecimal unpaidBalance = unpaidFineBalance(memberId);
         if (activeCount > 0 || unpaidBalance.compareTo(BigDecimal.ZERO) > 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                 "Clearance blocked: " + activeCount + " book(s) still on loan, unpaid fine balance "

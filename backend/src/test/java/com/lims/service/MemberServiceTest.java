@@ -185,6 +185,66 @@ class MemberServiceTest {
     }
 
     @Test
+    void updateToActiveReenablesLogin() {
+        Member member = existingMember(9L);
+        member.setStatus("SUSPENDED");
+        member.getUser().setActive(false);
+        when(members.findById(9L)).thenReturn(Optional.of(member));
+        when(memberTypes.findByTypeName("STUDENT")).thenReturn(Optional.of(studentType));
+        when(members.save(member)).thenReturn(member);
+        when(jdbc.queryForList(anyString())).thenReturn(List.of());
+
+        MemberResponse response = service.update(9L, new MemberUpdateRequest(
+            "STUDENT", null, "ACTIVE"));
+
+        assertEquals("ACTIVE", response.status());
+        assertTrue(member.getUser().isActive());
+        verify(users).save(member.getUser());
+    }
+
+    @Test
+    void updateTypeChangeBlockedWhileBooksOnLoan() {
+        Member member = existingMember(9L);
+        when(members.findById(9L)).thenReturn(Optional.of(member));
+        when(memberTypes.findByTypeName("GENERAL")).thenReturn(Optional.of(generalType));
+        when(jdbc.queryForObject(contains("COUNT(*)"), eq(Long.class), eq(9L))).thenReturn(1L);
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+            () -> service.update(9L, new MemberUpdateRequest("GENERAL", null, "ACTIVE")));
+
+        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
+        verify(members, never()).save(any(Member.class));
+    }
+
+    @Test
+    void deactivateBlockedByActiveLoan() {
+        when(members.findById(9L)).thenReturn(Optional.of(existingMember(9L)));
+        when(jdbc.queryForObject(contains("COUNT(*)"), eq(Long.class), eq(9L))).thenReturn(2L);
+        when(jdbc.queryForObject(contains("SUM(fb.balance_due)"), eq(BigDecimal.class), eq(9L)))
+            .thenReturn(BigDecimal.ZERO);
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+            () -> service.deactivate(9L));
+
+        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
+        verify(members, never()).save(any(Member.class));
+    }
+
+    @Test
+    void deactivateBlockedByUnpaidFine() {
+        when(members.findById(9L)).thenReturn(Optional.of(existingMember(9L)));
+        when(jdbc.queryForObject(contains("COUNT(*)"), eq(Long.class), eq(9L))).thenReturn(0L);
+        when(jdbc.queryForObject(contains("SUM(fb.balance_due)"), eq(BigDecimal.class), eq(9L)))
+            .thenReturn(new BigDecimal("5.00"));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+            () -> service.deactivate(9L));
+
+        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
+        verify(members, never()).save(any(Member.class));
+    }
+
+    @Test
     void clearanceBlockedByActiveLoan() {
         when(members.findById(9L)).thenReturn(Optional.of(existingMember(9L)));
         when(jdbc.queryForObject(contains("COUNT(*)"), eq(Long.class), eq(9L))).thenReturn(1L);
