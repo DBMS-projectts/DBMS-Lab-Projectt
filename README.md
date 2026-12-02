@@ -19,7 +19,15 @@ A university DBMS project built with MySQL 8, Java 17, Spring Boot, and a respon
 - Fines and payments: balance view, payment procedure, full/partial waivers
 - Dashboard and reports: library statistics, report endpoints and CSV export
 - Authentication: email/password login with BCrypt hashes and role-based
-  authorization (ADMIN, LIBRARIAN, MEMBER, STUDENT, TEACHER, GENERAL)
+  authorization (ADMIN, LIBRARIAN, MEMBER, STUDENT, TEACHER, GENERAL),
+  email-code self-registration for university domains (students
+  `@ugrad.iiuc.ac.bd`, teachers/staff `@iiuc.ac.bd`), code-based password
+  reset, and a login throttle (5 failed attempts lock an account for
+  10 minutes)
+- Public catalogue and guest AI: anyone can browse/search the collection
+  and ask the assistant about books and rules without an account
+  (strict per-IP limit); members get a personal panel (loans, fines,
+  reservations) and staff get a circulation desk in the frontend
 - Audit log of all write operations
 - AI library assistant: chat box that finds books, shows a member's own loans and fines,
   recommends books and explains library rules (`POST /api/ai/chat`; Gemini
@@ -51,8 +59,11 @@ A university DBMS project built with MySQL 8, Java 17, Spring Boot, and a respon
      (`database/migrations/013_email_verifications.sql`).
    - Migration `001` is only for databases created from the older schema;
      do not run it on a fresh schema (its changes are already included).
-   - `seed.sql` is repeatable and inserts reference/sample catalogue data
-     only; it does not create users or contain placeholder passwords.
+   - `seed.sql` is repeatable and inserts reference data only (roles,
+     member types, categories, publishers); it creates no users, no
+     catalogue rows and contains no placeholder passwords. The sample
+     book and demo scenarios live in `database/demo_data.sql` (demo
+     database only).
    - No migration creates login accounts. The first ADMIN is created at
      backend startup from the `LIMS_ADMIN_EMAIL` / `LIMS_ADMIN_PASSWORD`
      environment variables (see `docs/PROJECT_STATUS.md`).
@@ -60,19 +71,51 @@ A university DBMS project built with MySQL 8, Java 17, Spring Boot, and a respon
 3. From `backend/`, run `mvn clean verify` to verify the backend, then `mvn spring-boot:run` to start it.
 4. Serve `frontend/` with a local static server on port 5500 and log in with the bootstrap admin (see the status doc).
 
-For the viva demo, use a separate database: run the same `setup.sql`
-against `lims_demo`, then run `database/demo_data.sql` (sample book, demo
+For the viva demo, use a separate database (see
+`docs/VIVA_DEMO_SCRIPT.md` for the full walkthrough): build `lims_db`
+with `setup.sql` as above, copy it to `lims_demo`
+(`mysqldump -u root -p lims_db | mysql -u root -p lims_demo` after
+`CREATE DATABASE lims_demo;`), grant the app user access
+(`GRANT ALL PRIVILEGES ON lims_demo.* TO 'lims'@'localhost';`), run
+`database/demo_data.sql` against `lims_demo` (sample book, demo
 accounts, and loan/fine/reservation scenarios dated relative to today),
 and start the backend with `--spring.profiles.active=demo`. Real student
 data is never committed - files named `*.real.csv` / `*.real.xlsx` and
 anything under `data/private/` are git-ignored; import real lists only
 through the UI into `lims_db`.
 
+## Environment variables
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `DB_URL` | local `lims_db` URL | JDBC URL (use an SSL URL outside local development) |
+| `DB_USERNAME` | `lims` | Database user |
+| `DB_PASSWORD` | *(none - required)* | Database password; no committed default since Phase 1 |
+| `AI_API_KEY` | *(empty)* | Gemini key for the AI assistant; without it the chat answers 503 |
+| `AI_MODEL` | `gemini-3.5-flash` | AI model name |
+| `MAIL_HOST` | *(empty)* | SMTP host; empty means dev console mode (codes printed to the server log) |
+| `MAIL_PORT` | `587` | SMTP port |
+| `MAIL_USERNAME` / `MAIL_PASSWORD` | *(empty)* | SMTP credentials |
+| `MAIL_FROM` | `no-reply@lims.local` | Sender address for verification codes |
+| `LIMS_ADMIN_EMAIL` / `LIMS_ADMIN_PASSWORD` | *(empty)* | First-admin bootstrap at startup (unset after use) |
+| `DEMO_DB_URL` | local `lims_demo` URL | Database URL for the `demo` profile |
+| `SHOW_SQL` | `false` | Hibernate SQL logging |
+
+## Testing
+
+`mvn -f backend/pom.xml verify` runs the unit and web-layer suite
+(70+ tests, including the security matrix in `SecurityMatrixTest`).
+The stored-procedure integration tests
+(`StoredProcedureIntegrationTest`) run against a real MySQL database
+and are skipped unless `LIMS_IT_DB_URL` points at a scratch database
+built from `setup.sql`; see the class header for the exact command.
+
 See [Project Status and API guide](docs/PROJECT_STATUS.md) for the full endpoint list, first-admin setup and limitations.
 
 ## Security notice
 
-The backend requires login for every endpoint except the email-code
+The backend requires login for every endpoint except the public
+catalogue (`/api/public/**`), the guest AI chat, and the email-code
 registration and password-reset endpoints,
 and restricts write operations to ADMIN and LIBRARIAN accounts. Passwords
 are stored as BCrypt hashes. No demo accounts with well-known passwords

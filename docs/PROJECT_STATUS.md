@@ -2,10 +2,12 @@
 
 The backend and database cover the core CSE-2424 DBMS Lab workflows:
 catalogue, members, circulation, reservations, fines, dashboard, reports,
-role-based login and the university patron directory. The browser frontend
-is only partially complete; see the verification notes below. Do not treat
-the project as end-to-end complete until the local database, API and UI
-regression checks have passed.
+role-based login and the university patron directory. A seven-phase
+improvement pass (2026-12) added email-code registration, a public
+catalogue with guest AI, member and circulation-desk frontend panels, a
+reference/demo data split, a security test matrix and stored-procedure
+integration tests. See the verification notes below for what is proven
+and what still needs a local end-to-end run.
 
 ## Implemented in repository
 
@@ -56,10 +58,24 @@ regression checks have passed.
 
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
-| POST | /api/auth/register | Public | Register a STUDENT, TEACHER, GENERAL or MEMBER; staff roles cannot be self-assigned |
+| POST | /api/auth/register/request-code | Public | Email a 6-digit registration code (generic answer; max 3 codes/hour) |
+| POST | /api/auth/register/verify | Public | Verify the code and create the account; the role is derived from the email domain (student subdomain -> STUDENT, main domain -> TEACHER) |
+| POST | /api/auth/forgot-password/request-code | Public | Email a 6-digit password-reset code (generic answer) |
+| POST | /api/auth/forgot-password/reset | Public | Reset the password with the code |
+| POST | /api/auth/register | ADMIN, LIBRARIAN | Staff-created account; public self-registration uses the code flow above |
 | GET | /api/auth/me | Logged in | Current user profile (incl. membership) |
 | PUT | /api/auth/profile | Logged in | Update own name and phone |
 | POST | /api/auth/change-password | Logged in | Change own password |
+
+### Public catalogue and AI
+
+| Method | Endpoint | Access | Purpose |
+|---|---|---|---|
+| GET | /api/public/books[/search], /api/public/books/{id} | Public | Browse/search the catalogue without an account |
+| GET | /api/public/categories | Public | Category list for the public page |
+| POST | /api/ai/public-chat | Public | Guest assistant: book search and library rules only, 5 questions / 10 min per IP |
+| POST | /api/ai/chat | Logged in | Full assistant (own loans/fines, recommendations; staff also overdue summary) |
+| GET | /api/member-types | Logged in | Borrowing policies per member type |
 
 ### Books, authors, categories, publishers, copies
 
@@ -100,10 +116,11 @@ regression checks have passed.
 | POST | /api/members/{id}/clearance | ADMIN, LIBRARIAN | Grant library clearance |
 
 CSV import expects a header row `full_name,email,phone,member_type` with an
-optional `join_date` (YYYY-MM-DD) column. Imported accounts receive the
-default password `lims12345`, which members must change after first login
-(via `POST /api/auth/change-password`). Duplicate emails and unknown member
-types are skipped and reported in the response.
+optional `join_date` (YYYY-MM-DD) column. Imported accounts receive a
+random, unknown password (Phase 2 removed the old shared default);
+members set their own password through the email-code forgot-password
+flow. Duplicate emails and unknown member types are skipped and reported
+in the response.
 
 Clearance follows the real library rule confirmed in the field interview:
 it is granted only when the member has no book on loan and no unpaid fine
@@ -114,6 +131,9 @@ balance; the membership then becomes EXPIRED and the login is deactivated.
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
 | GET | /api/borrowings | ADMIN, LIBRARIAN | Active borrowing list |
+| GET | /api/borrowings/my | Logged-in member | Own active loans |
+| GET | /api/fines/my | Logged-in member | Own fine balances |
+| GET | /api/reservations/my | Logged-in member | Own reservations |
 | POST | /api/borrowings/issue | ADMIN, LIBRARIAN | Issue a copy (stored procedure) |
 | POST | /api/borrowings/{id}/renew | ADMIN, LIBRARIAN | Renew a loan (max 2 renewals) |
 | POST | /api/borrowings/{id}/return | ADMIN, LIBRARIAN | Return a book |
@@ -130,9 +150,12 @@ balance; the membership then becomes EXPIRED and the login is deactivated.
 | GET | /api/fines/{id}/payments | ADMIN, LIBRARIAN | Payment history of a fine |
 | GET | /api/fines/member/{memberId} | ADMIN, LIBRARIAN | A member's fines and total outstanding |
 
-Fine waivers are recorded as payment rows with method `WAIVER`, so balances
-remain auditable. A fine settled with waiver help ends in status `WAIVED`;
-a partially waived fine stays `PARTIALLY_PAID`.
+Fine waivers are NOT payments: `POST /api/fines/{id}/waive` requires a
+reason, locks the fine row while it works, and stores the waiver as a
+payment row of kind `WAIVER` with the reason and the staff member who
+granted it (`payments.received_by`); the payment endpoint and the
+payment procedure both refuse `WAIVER` as a payment method. The
+fine-collection summary reports COLLECTED and WAIVED money separately.
 
 ### Dashboard, reports, admin
 
@@ -220,14 +243,12 @@ at all, only reference data (Phase 5 split).
    - `database/migrations/008_remove_import_error_raw_data.sql`
      (drops the unused raw-row column from import errors; apply to existing
      databases after backing up the database)
-3. Create the app's own MySQL user (once, connected as root in Workbench).
-   The backend's local defaults use exactly this user, so **no environment
-   variables or terminal setup are needed** to run the project locally:
-   `CREATE USER 'lims'@'localhost' IDENTIFIED BY 'lims123';`
-   `GRANT ALL PRIVILEGES ON lims_db.* TO 'lims'@'localhost';`
-   `FLUSH PRIVILEGES;`
-   (`DB_URL` / `DB_USERNAME` / `DB_PASSWORD` environment variables still
-   override these defaults wherever real credentials are used.)
+3. The app's MySQL user (`lims` / `lims123`, granted on `lims_db`) is
+   created by `setup.sql` itself. The backend has **no committed password
+   default**, so set the environment variable `DB_PASSWORD=lims123` in
+   the terminal or IDE run configuration that starts the backend
+   (environment variables are per-window in PowerShell). `DB_URL` and
+   `DB_USERNAME` keep local defaults and can also be overridden.
 4. Run the backend: open the project in IntelliJ IDEA and run
    `LibraryManagementApplication`, or from the `backend/` folder run
    `mvn spring-boot:run`. The API listens on port 8080.
@@ -260,11 +281,22 @@ at all, only reference data (Phase 5 split).
   `vw_overdue_books`) from `due_date`; the stored
   `borrowings.borrowing_status` stays `ACTIVE` until the book is returned
   (the return trigger then assesses the fine).
-- The frontend covers login, catalogue search/book administration and the
-  Patron section (departments, student directory, member linking and staged
-  student import). Member management beyond Patron linking, circulation,
-  reservation, fine/payment and report workflows remain API-only; validate
-  them with Postman or a dedicated UI before claiming full browser coverage.
+- The frontend covers role-panel login, email-code registration and
+  password reset, guest catalogue browsing and guest AI, the member
+  panel (loans, fines, reservations with reserve/cancel), the staff
+  circulation desk (issue by accession number, return/renew, fine
+  payment/waiver, reports with CSV download, admin audit log), catalogue
+  administration and the Patron section. Still API-only: standalone
+  member administration beyond Patron linking, copy inventory screens,
+  and author/category/publisher management screens.
+- Login throttling and the guest AI limit are in-memory: they reset when
+  the backend restarts and do not coordinate across multiple instances.
+- Verification email uses real SMTP only when `MAIL_HOST` is set;
+  otherwise codes are printed to the server log (dev console mode) -
+  convenient for the viva, not for production.
+- The stored-procedure integration tests are environment-gated (see
+  README > Testing); the default CI suite proves the web/security layer
+  with mocks, not the live database.
 - Catalogue administration controls are hidden in the browser unless
   `/api/auth/me` confirms ADMIN or LIBRARIAN. This is a usability/security
   layer only: backend endpoint authorization remains the actual access
