@@ -184,6 +184,22 @@ class StudentImportServiceTest {
     }
 
     @Test
+    void previewMapsFistChoiceColumnToDepartment() {
+        stubPreviewBasics();
+        when(students.existsByStudentId(anyString())).thenReturn(false);
+        // The real IIUC admission sheet misspells the column as "Fist Choice"
+        // and carries the department's full name in it.
+        String csv = "ID No,Name,Fist Choice\n"
+            + "DEMO-C233001,Ariful Islam,Computer Science and Engineering\n";
+
+        ImportPreviewResponse response = service.preview(
+            csv("admission.csv", csv), null, "librarian@lims.local");
+
+        assertEquals(1, response.validRows());
+        assertEquals("CSE", response.previewRows().get(0).departmentCode());
+    }
+
+    @Test
     void previewRejectsOversizedFile() {
         byte[] big = new byte[(int) StudentImportService.MAX_FILE_BYTES + 1];
         MockMultipartFile file = new MockMultipartFile("file", "big.csv", "text/csv", big);

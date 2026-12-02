@@ -57,4 +57,76 @@ class StudentFileParserTest {
         assertEquals(1, parsed.rows().size());
         assertEquals("2026", parsed.rows().get(0).get(2));
     }
+
+    @Test
+    void parsesAdmissionWorkbookFromStudentsListSheet() throws Exception {
+        // Mirrors the layout of docs/sample-data/admission/*.xlsx: a cover
+        // sheet first, then "Students List" with six cover rows above the
+        // header row (header is file row 7).
+        byte[] bytes;
+        try (XSSFWorkbook workbook = new XSSFWorkbook();
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Sheet cover = workbook.createSheet("Front Page");
+            cover.createRow(0).createCell(0).setCellValue("International Islamic University Chittagong");
+            cover.createRow(1).createCell(0).setCellValue("Admitted Students List");
+
+            Sheet sheet = workbook.createSheet("Students List");
+            for (int r = 0; r < 6; r++) {
+                sheet.createRow(r).createCell(0).setCellValue("cover row " + (r + 1));
+            }
+            Row header = sheet.createRow(6);
+            header.createCell(0).setCellValue("SL");
+            header.createCell(1).setCellValue("ID No");
+            header.createCell(2).setCellValue("Registration No");
+            header.createCell(3).setCellValue("Name");
+            Row first = sheet.createRow(7);
+            first.createCell(0).setCellValue(1);
+            first.createCell(1).setCellValue("DEMO-C233001");
+            first.createCell(2).setCellValue("0062230008131001");
+            first.createCell(3).setCellValue("Ariful Islam");
+            Row second = sheet.createRow(8);
+            second.createCell(0).setCellValue(2);
+            second.createCell(1).setCellValue("DEMO-C233002");
+            second.createCell(2).setCellValue("0062230008131002");
+            second.createCell(3).setCellValue("Tanvir Ahmed");
+            workbook.write(out);
+            bytes = out.toByteArray();
+        }
+        MockMultipartFile file = new MockMultipartFile(
+            "file", "Admitted_Students_CSE_Sample.xlsx", "application/octet-stream", bytes);
+
+        StudentFileParser.ParsedFile parsed = parser.parse(file, "XLSX");
+
+        assertEquals(List.of("SL", "ID No", "Registration No", "Name"), parsed.headers());
+        assertEquals(2, parsed.rows().size());
+        assertEquals("DEMO-C233001", parsed.rows().get(0).get(1));
+        assertEquals("Tanvir Ahmed", parsed.rows().get(1).get(3));
+    }
+
+    @Test
+    void detectsHeaderBelowTitleRowsWithoutStudentsListSheet() throws Exception {
+        byte[] bytes;
+        try (XSSFWorkbook workbook = new XSSFWorkbook();
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            Sheet sheet = workbook.createSheet("Data");
+            sheet.createRow(0).createCell(0).setCellValue("Some title");
+            sheet.createRow(1).createCell(0).setCellValue("Generated 2026");
+            Row header = sheet.createRow(2);
+            header.createCell(0).setCellValue("ID No");
+            header.createCell(1).setCellValue("Name");
+            Row row = sheet.createRow(3);
+            row.createCell(0).setCellValue("L263001");
+            row.createCell(1).setCellValue("Ayesha Siddika");
+            workbook.write(out);
+            bytes = out.toByteArray();
+        }
+        MockMultipartFile file = new MockMultipartFile(
+            "file", "students.xlsx", "application/octet-stream", bytes);
+
+        StudentFileParser.ParsedFile parsed = parser.parse(file, "XLSX");
+
+        assertEquals(List.of("ID No", "Name"), parsed.headers());
+        assertEquals(1, parsed.rows().size());
+        assertEquals("L263001", parsed.rows().get(0).get(0));
+    }
 }
