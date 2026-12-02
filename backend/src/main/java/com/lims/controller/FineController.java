@@ -6,6 +6,7 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
 
@@ -32,7 +33,7 @@ public class FineController {
 
     public record WaiveRequest(
         @DecimalMin("0.01") BigDecimal amount,
-        String reason
+        @Size(max = 255) String reason
     ) {}
 
     @GetMapping
@@ -51,9 +52,10 @@ public class FineController {
     }
 
     @PostMapping("/{id}/waive")
-    public Map<String, Object> waiveFine(@PathVariable @Positive Long id, @RequestBody(required = false) WaiveRequest request) {
+    public Map<String, Object> waiveFine(@PathVariable @Positive Long id, @Valid @RequestBody(required = false) WaiveRequest request) {
         BigDecimal amount = request == null ? null : request.amount();
-        return fineService.waiveFine(id, amount);
+        String reason = request == null ? null : request.reason();
+        return fineService.waiveFine(id, amount, reason);
     }
 
     @GetMapping("/{id}/payments")
