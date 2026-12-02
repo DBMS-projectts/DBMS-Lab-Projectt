@@ -60,6 +60,14 @@ A university DBMS project built with MySQL 8, Java 17, Spring Boot, and a respon
 3. From `backend/`, run `mvn clean verify` to verify the backend, then `mvn spring-boot:run` to start it.
 4. Serve `frontend/` with a local static server on port 5500 and log in with the bootstrap admin (see the status doc).
 
+For the viva demo, use a separate database: run the same `setup.sql`
+against `lims_demo`, then run `database/demo_data.sql` (sample book, demo
+accounts, and loan/fine/reservation scenarios dated relative to today),
+and start the backend with `--spring.profiles.active=demo`. Real student
+data is never committed - files named `*.real.csv` / `*.real.xlsx` and
+anything under `data/private/` are git-ignored; import real lists only
+through the UI into `lims_db`.
+
 See [Project Status and API guide](docs/PROJECT_STATUS.md) for the full endpoint list, first-admin setup and limitations.
 
 ## Security notice

@@ -1,8 +1,10 @@
 USE lims_db;
 
--- Repeatable sample/reference data.
--- This file intentionally does NOT create login accounts or store password
--- placeholders. Migration 002 creates the documented coursework demo users.
+-- Reference data only (Phase 5 split): roles, borrowing policies,
+-- categories and publishers. This file creates NO login accounts and NO
+-- catalogue rows. The sample book, the demo accounts and the demo loan
+-- scenarios live in database/demo_data.sql and belong in the separate
+-- lims_demo database, never in production data.
 
 -- Roles used by authentication and member registration.
 INSERT INTO roles (role_name)
@@ -77,47 +79,3 @@ FROM (
 WHERE NOT EXISTS (
     SELECT 1 FROM publishers p WHERE p.publisher_name = x.publisher_name
 );
-
--- One harmless sample author and book make a fresh catalogue demonstrable.
-INSERT INTO authors (author_name, country)
-SELECT 'Sample Author', 'Bangladesh'
-WHERE NOT EXISTS (
-    SELECT 1 FROM authors WHERE author_name = 'Sample Author'
-      AND country = 'Bangladesh'
-);
-
-INSERT INTO books
-    (publisher_id, category_id, isbn, title, edition, publication_year)
-SELECT p.publisher_id, c.category_id, '9780000000001',
-       'Introduction to Computer Science', '1st', 2024
-FROM publishers p
-JOIN categories c ON c.category_name = 'Computer Science'
-WHERE p.publisher_name = 'Pearson'
-  AND NOT EXISTS (
-      SELECT 1 FROM books b WHERE b.isbn = '9780000000001'
-  );
-
-INSERT INTO book_authors (book_id, author_id)
-SELECT b.book_id, a.author_id
-FROM books b
-JOIN authors a
-  ON a.author_name = 'Sample Author' AND a.country = 'Bangladesh'
-WHERE b.isbn = '9780000000001'
-  AND NOT EXISTS (
-      SELECT 1 FROM book_authors ba
-      WHERE ba.book_id = b.book_id AND ba.author_id = a.author_id
-  );
-
-INSERT INTO book_copies
-    (book_id, accession_number, copy_status, condition_status)
-SELECT b.book_id, x.accession_number, 'AVAILABLE', 'GOOD'
-FROM books b
-JOIN (
-    SELECT 'ACC-0001' AS accession_number
-    UNION ALL SELECT 'ACC-0002'
-) x
-WHERE b.isbn = '9780000000001'
-  AND NOT EXISTS (
-      SELECT 1 FROM book_copies bc
-      WHERE bc.accession_number = x.accession_number
-  );
