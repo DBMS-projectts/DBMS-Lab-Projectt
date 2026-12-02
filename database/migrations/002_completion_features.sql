@@ -97,35 +97,10 @@ JOIN books b ON b.book_id = bc.book_id
 WHERE br.return_date IS NULL
   AND br.due_date < CURRENT_DATE;
 
--- 8. Demo accounts (SAMPLE DATA for coursework only - change or remove
---    before any real use). Passwords are BCrypt hashes:
---      admin@lims.local     / admin123    (ADMIN)
---      librarian@lims.local / libra123    (LIBRARIAN)
---      student@ugrad.iiuc.ac.bd   / student123  (STUDENT role + STUDENT member)
-INSERT INTO users(role_id, full_name, email, password_hash, phone)
-SELECT r.role_id, 'Demo Administrator', 'admin@lims.local',
-       '$2b$12$KNwcO4CC2qDp0X7NePpPEeW5/qB9vgv.DTXyePPQQ2X2jN4yFrRQ2', '01000000001'
-FROM roles r
-WHERE r.role_name = 'ADMIN'
-  AND NOT EXISTS (SELECT 1 FROM users u WHERE u.email = 'admin@lims.local');
-
-INSERT INTO users(role_id, full_name, email, password_hash, phone)
-SELECT r.role_id, 'Demo Librarian', 'librarian@lims.local',
-       '$2b$12$pGrixFD6Q9DYlxX3Pw.P0uTyNX2.2H7tkBMETIDgKPFSNqEM.1zfK', '01000000002'
-FROM roles r
-WHERE r.role_name = 'LIBRARIAN'
-  AND NOT EXISTS (SELECT 1 FROM users u WHERE u.email = 'librarian@lims.local');
-
-INSERT INTO users(role_id, full_name, email, password_hash, phone)
-SELECT r.role_id, 'Demo Student', 'student@ugrad.iiuc.ac.bd',
-       '$2b$12$MH.dT2CP7AtOd4wVjfvrwO8/v85dga8XraIHlMDQarNCNN4QOONYe', '01000000003'
-FROM roles r
-WHERE r.role_name = 'STUDENT'
-  AND NOT EXISTS (SELECT 1 FROM users u WHERE u.email = 'student@ugrad.iiuc.ac.bd');
-
-INSERT INTO members(user_id, member_type_id, join_date)
-SELECT u.user_id, mt.member_type_id, CURRENT_DATE
-FROM users u, member_types mt
-WHERE u.email = 'student@ugrad.iiuc.ac.bd'
-  AND mt.type_name = 'STUDENT'
-  AND NOT EXISTS (SELECT 1 FROM members m WHERE m.user_id = u.user_id);
+-- 8. Accounts: NONE are created here any more. Earlier revisions seeded
+--    three demo accounts with published passwords; on a real deployment
+--    that is a standing backdoor, so they were removed in Phase 2.
+--    Create the first ADMIN at first startup instead, by setting the
+--    LIMS_ADMIN_EMAIL and LIMS_ADMIN_PASSWORD environment variables
+--    (see AdminBootstrap). Demo accounts live only in the separate demo
+--    database (demo data), never in a production migration.

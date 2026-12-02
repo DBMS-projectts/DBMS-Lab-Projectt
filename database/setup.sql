@@ -3,7 +3,7 @@
 -- ============================================================================
 -- Run this ONE file on a MySQL 8 server and the complete lims_db database
 -- is created: base schema, seed/demo data, views, stored procedures,
--- triggers, and migrations 002-012, in the correct order.
+-- triggers, and migrations 002-013, in the correct order.
 --
 -- HOW TO RUN (as root):
 --   MySQL Workbench : open this file and Execute
@@ -19,14 +19,15 @@
 -- fresh database would fail with duplicate-column errors. 001 remains in
 -- database/migrations/ for databases created from the OLD schema only.
 --
--- After this file: start the backend (it creates nothing itself) and log
--- in with a demo account from seed.sql. Sample students for all IIUC
+-- After this file: set DB_PASSWORD and LIMS_ADMIN_EMAIL /
+-- LIMS_ADMIN_PASSWORD, start the backend (the first ADMIN is created at
+-- startup), and log in with that admin. Sample students for all IIUC
 -- departments can then be imported from docs/sample-data/.
 -- ============================================================================
 
 
 -- ============================================================================
--- PART 1/16 — database/schema.sql (base schema; creates lims_db)
+-- PART 1/17 — database/schema.sql (base schema; creates lims_db)
 -- ============================================================================
 CREATE DATABASE IF NOT EXISTS lims_db
   CHARACTER SET utf8mb4
@@ -183,7 +184,7 @@ CREATE INDEX idx_borrowings_copy_status ON borrowings(copy_id, borrowing_status)
 CREATE INDEX idx_reservations_book_status ON reservations(book_id, reservation_status);
 
 -- ============================================================================
--- PART 2/16 — database/seed.sql (roles, member types, demo users, catalogue)
+-- PART 2/17 — database/seed.sql (roles, member types, demo users, catalogue)
 -- ============================================================================
 USE lims_db;
 
@@ -310,7 +311,7 @@ WHERE b.isbn = '9780000000001'
   );
 
 -- ============================================================================
--- PART 3/16 — database/views.sql
+-- PART 3/17 — database/views.sql
 -- ============================================================================
 USE lims_db;
 
@@ -344,7 +345,7 @@ LEFT JOIN payments p ON p.fine_id = f.fine_id
 GROUP BY f.fine_id, f.borrowing_id, f.fine_amount, f.fine_status;
 
 -- ============================================================================
--- PART 4/16 — database/procedures.sql (stored procedures)
+-- PART 4/17 — database/procedures.sql (stored procedures)
 -- ============================================================================
 
 USE lims_db;
@@ -654,7 +655,7 @@ END$$
 DELIMITER ;
 
 -- ============================================================================
--- PART 5/16 — database/triggers.sql
+-- PART 5/17 — database/triggers.sql
 -- ============================================================================
 USE lims_db;
 
@@ -748,7 +749,7 @@ END$$
 DELIMITER ;
 
 -- ============================================================================
--- PART 6/16 — migration 002: completion features
+-- PART 6/17 — migration 002: completion features
 -- ============================================================================
 USE lims_db;
 
@@ -849,41 +850,16 @@ JOIN books b ON b.book_id = bc.book_id
 WHERE br.return_date IS NULL
   AND br.due_date < CURRENT_DATE;
 
--- 8. Demo accounts (SAMPLE DATA for coursework only - change or remove
---    before any real use). Passwords are BCrypt hashes:
---      admin@lims.local     / admin123    (ADMIN)
---      librarian@lims.local / libra123    (LIBRARIAN)
---      student@ugrad.iiuc.ac.bd   / student123  (STUDENT role + STUDENT member)
-INSERT INTO users(role_id, full_name, email, password_hash, phone)
-SELECT r.role_id, 'Demo Administrator', 'admin@lims.local',
-       '$2b$12$KNwcO4CC2qDp0X7NePpPEeW5/qB9vgv.DTXyePPQQ2X2jN4yFrRQ2', '01000000001'
-FROM roles r
-WHERE r.role_name = 'ADMIN'
-  AND NOT EXISTS (SELECT 1 FROM users u WHERE u.email = 'admin@lims.local');
-
-INSERT INTO users(role_id, full_name, email, password_hash, phone)
-SELECT r.role_id, 'Demo Librarian', 'librarian@lims.local',
-       '$2b$12$pGrixFD6Q9DYlxX3Pw.P0uTyNX2.2H7tkBMETIDgKPFSNqEM.1zfK', '01000000002'
-FROM roles r
-WHERE r.role_name = 'LIBRARIAN'
-  AND NOT EXISTS (SELECT 1 FROM users u WHERE u.email = 'librarian@lims.local');
-
-INSERT INTO users(role_id, full_name, email, password_hash, phone)
-SELECT r.role_id, 'Demo Student', 'student@ugrad.iiuc.ac.bd',
-       '$2b$12$MH.dT2CP7AtOd4wVjfvrwO8/v85dga8XraIHlMDQarNCNN4QOONYe', '01000000003'
-FROM roles r
-WHERE r.role_name = 'STUDENT'
-  AND NOT EXISTS (SELECT 1 FROM users u WHERE u.email = 'student@ugrad.iiuc.ac.bd');
-
-INSERT INTO members(user_id, member_type_id, join_date)
-SELECT u.user_id, mt.member_type_id, CURRENT_DATE
-FROM users u, member_types mt
-WHERE u.email = 'student@ugrad.iiuc.ac.bd'
-  AND mt.type_name = 'STUDENT'
-  AND NOT EXISTS (SELECT 1 FROM members m WHERE m.user_id = u.user_id);
+-- 8. Accounts: NONE are created here any more. Earlier revisions seeded
+--    three demo accounts with published passwords; on a real deployment
+--    that is a standing backdoor, so they were removed in Phase 2.
+--    Create the first ADMIN at first startup instead, by setting the
+--    LIMS_ADMIN_EMAIL and LIMS_ADMIN_PASSWORD environment variables
+--    (see AdminBootstrap). Demo accounts live only in the separate demo
+--    database (demo data), never in a production migration.
 
 -- ============================================================================
--- PART 7/16 — migration 003: AI assistant tables
+-- PART 7/17 — migration 003: AI assistant tables
 -- ============================================================================
 USE lims_db;
 
@@ -910,7 +886,7 @@ FROM ai_chat_log
 GROUP BY intent;
 
 -- ============================================================================
--- PART 8/16 — migration 004: catalogue categories + publishers
+-- PART 8/17 — migration 004: catalogue categories + publishers
 -- ============================================================================
 USE lims_db;
 
@@ -1013,7 +989,7 @@ SELECT 'MIT Press'
 WHERE NOT EXISTS (SELECT 1 FROM publishers WHERE publisher_name = 'MIT Press');
 
 -- ============================================================================
--- PART 9/16 — migration 005: one PENDING reservation per member/book
+-- PART 9/17 — migration 005: one PENDING reservation per member/book
 -- ============================================================================
 USE lims_db;
 
@@ -1038,7 +1014,7 @@ ALTER TABLE reservations
   ADD UNIQUE KEY uq_reservations_pending (pending_key);
 
 -- ============================================================================
--- PART 10/16 — migration 006: patron directory (departments, student records, import batches)
+-- PART 10/17 — migration 006: patron directory (departments, student records, import batches)
 -- ============================================================================
 -- Migration 006: University-wide patron directory.
 -- Adds departments, the student directory (student_records), and the staged
@@ -1118,7 +1094,7 @@ INSERT INTO departments (department_name, department_code, description) VALUES
   ('English Language and Literature', 'ELL', 'Department of English Language and Literature');
 
 -- ============================================================================
--- PART 11/16 — migration 007: student import staging table
+-- PART 11/17 — migration 007: student import staging table
 -- ============================================================================
 -- Migration 007: persistent staging for two-step student directory import.
 -- Run after database/migrations/006_patron_directory.sql.
@@ -1147,7 +1123,7 @@ CREATE TABLE student_import_rows (
 );
 
 -- ============================================================================
--- PART 12/16 — migration 008: drop unused raw-row column from import errors
+-- PART 12/17 — migration 008: drop unused raw-row column from import errors
 -- ============================================================================
 -- Migration 008: remove raw rejected-row data from student import errors.
 -- Error records and downloadable reports retain row number, field and message only.
@@ -1156,7 +1132,7 @@ CREATE TABLE student_import_rows (
 ALTER TABLE student_import_errors DROP COLUMN row_data;
 
 -- ============================================================================
--- PART 13/16 — migration 009: all IIUC departments
+-- PART 13/17 — migration 009: all IIUC departments
 -- ============================================================================
 INSERT INTO departments (department_name, department_code, status)
 SELECT 'Computer & Communication Engineering', 'CCE', 'ACTIVE'
@@ -1193,13 +1169,13 @@ WHERE NOT EXISTS (SELECT 1 FROM departments WHERE department_code = 'SIS');
 
 
 -- ============================================================================
--- PART 14/16 — migration 010: waiver reason on payments
+-- PART 14/17 — migration 010: waiver reason on payments
 -- ============================================================================
 ALTER TABLE payments
   ADD COLUMN waiver_reason VARCHAR(255) NULL AFTER payment_method;
 
 -- ============================================================================
--- PART 15/16 — migration 011: issue/renew rule enforcement in procedures
+-- PART 15/17 — migration 011: issue/renew rule enforcement in procedures
 -- ============================================================================
 DROP PROCEDURE IF EXISTS sp_issue_book;
 DROP PROCEDURE IF EXISTS sp_renew_book;
@@ -1395,13 +1371,30 @@ END$$
 DELIMITER ;
 
 -- ============================================================================
--- PART 16/16 — migration 012: payments.received_by (fine audit)
+-- PART 16/17 — migration 012: payments.received_by (fine audit)
 -- (sp_record_fine_payment's final version already lives in PART 4.)
 -- ============================================================================
 ALTER TABLE payments
   ADD COLUMN received_by BIGINT NULL AFTER waiver_reason,
   ADD CONSTRAINT fk_payments_received_by
     FOREIGN KEY (received_by) REFERENCES users(user_id);
+
+
+-- ============================================================================
+-- PART 17/17 — migration 013: email verification codes
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS email_verifications (
+  verification_id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  email VARCHAR(255) NOT NULL,
+  purpose VARCHAR(20) NOT NULL,
+  code_hash CHAR(64) NOT NULL,
+  attempts INT NOT NULL DEFAULT 0,
+  expires_at TIMESTAMP NOT NULL,
+  consumed_at TIMESTAMP NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT chk_ev_purpose CHECK (purpose IN ('REGISTER', 'PASSWORD_RESET')),
+  INDEX idx_ev_email_purpose (email, purpose, created_at)
+);
 
 -- ============================================================================
 -- App database user (the backend's local defaults use exactly this user,
