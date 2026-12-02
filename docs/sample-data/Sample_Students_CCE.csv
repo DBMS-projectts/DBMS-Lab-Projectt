@@ -1,0 +1,76 @@
+student_id,full_name,department,email,phone,admission_year,session,enrollment_status
+E233001,Naimul Karim,CCE,e233001@ugrad.iiuc.ac.bd,0171309903,2023,Autumn-2023,ENROLLED
+E233002,Fahim Chowdhury,CCE,e233002@ugrad.iiuc.ac.bd,0171309906,2023,Autumn-2023,ENROLLED
+E233003,Arman Hossain,CCE,e233003@ugrad.iiuc.ac.bd,0171309909,2023,Autumn-2023,ENROLLED
+E233004,Sabbir Rahman,CCE,e233004@ugrad.iiuc.ac.bd,0171309912,2023,Autumn-2023,ENROLLED
+E233005,Rifat Hasan,CCE,e233005@ugrad.iiuc.ac.bd,0171309915,2023,Autumn-2023,ENROLLED
+E233006,Tamim Iqbal,CCE,e233006@ugrad.iiuc.ac.bd,0171309918,2023,Autumn-2023,ENROLLED
+E233007,Hasan Mahmud,CCE,e233007@ugrad.iiuc.ac.bd,0171309921,2023,Autumn-2023,ENROLLED
+E233008,Omar Faruk,CCE,e233008@ugrad.iiuc.ac.bd,0171309924,2023,Autumn-2023,ENROLLED
+E233009,Yusuf Ali,CCE,e233009@ugrad.iiuc.ac.bd,0171309927,2023,Autumn-2023,ENROLLED
+E233010,Bilal Hossain,CCE,e233010@ugrad.iiuc.ac.bd,0171309930,2023,Autumn-2023,ENROLLED
+E233201,Zainab Akter,CCE,e233201@ugrad.iiuc.ac.bd,0181309933,2023,Autumn-2023,ENROLLED
+E233202,Ruqayya Islam,CCE,e233202@ugrad.iiuc.ac.bd,0181309936,2023,Autumn-2023,ENROLLED
+E233203,Sharifa Khatun,CCE,e233203@ugrad.iiuc.ac.bd,0181309939,2023,Autumn-2023,ENROLLED
+E233204,Nasrin Sultana,CCE,e233204@ugrad.iiuc.ac.bd,0181309942,2023,Autumn-2023,ENROLLED
+E233205,Beauty Akter,CCE,e233205@ugrad.iiuc.ac.bd,0181309945,2023,Autumn-2023,ENROLLED
+E233206,Shilpi Rani Das,CCE,e233206@ugrad.iiuc.ac.bd,0181309948,2023,Autumn-2023,ENROLLED
+E233207,Anita Barua,CCE,e233207@ugrad.iiuc.ac.bd,0181309951,2023,Autumn-2023,ENROLLED
+E233208,Roksana Parvin,CCE,e233208@ugrad.iiuc.ac.bd,0181309954,2023,Autumn-2023,ENROLLED
+E233209,Dilruba Yasmin,CCE,e233209@ugrad.iiuc.ac.bd,0181309957,2023,Autumn-2023,ENROLLED
+E241001,Sajjad Hossain,CCE,e241001@ugrad.iiuc.ac.bd,0171309960,2024,Spring-2024,ENROLLED
+E241002,Roni Das,CCE,e241002@ugrad.iiuc.ac.bd,0171309963,2024,Spring-2024,ENROLLED
+E241003,Sumon Barua,CCE,e241003@ugrad.iiuc.ac.bd,0171309966,2024,Spring-2024,ENROLLED
+E241004,Palash Chandra Das,CCE,e241004@ugrad.iiuc.ac.bd,0171309969,2024,Spring-2024,ENROLLED
+E241005,Nayan Sarker,CCE,e241005@ugrad.iiuc.ac.bd,0171309972,2024,Spring-2024,ENROLLED
+E241006,Tohidul Islam,CCE,e241006@ugrad.iiuc.ac.bd,0171309975,2024,Spring-2024,ENROLLED
+E241007,Ashraful Alam,CCE,e241007@ugrad.iiuc.ac.bd,0171309978,2024,Spring-2024,ENROLLED
+E241008,Mizanur Rahman,CCE,e241008@ugrad.iiuc.ac.bd,0171309981,2024,Spring-2024,ENROLLED
+E241009,Sirajul Islam,CCE,e241009@ugrad.iiuc.ac.bd,0171309984,2024,Spring-2024,ENROLLED
+E241010,Delwar Hossain,CCE,e241010@ugrad.iiuc.ac.bd,0171309987,2024,Spring-2024,ENROLLED
+E241201,Fatema Begum,CCE,e241201@ugrad.iiuc.ac.bd,0181309990,2024,Spring-2024,ENROLLED
+E241202,Ayesha Siddika,CCE,e241202@ugrad.iiuc.ac.bd,0181309993,2024,Spring-2024,ENROLLED
+E241203,Nusrat Jahan,CCE,e241203@ugrad.iiuc.ac.bd,0181309996,2024,Spring-2024,ENROLLED
+E241204,Sharmin Akter,CCE,e241204@ugrad.iiuc.ac.bd,0181309999,2024,Spring-2024,ENROLLED
+E241205,Tanjina Islam,CCE,e241205@ugrad.iiuc.ac.bd,0181310002,2024,Spring-2024,ENROLLED
+E241206,Mim Chowdhury,CCE,e241206@ugrad.iiuc.ac.bd,0181310005,2024,Spring-2024,ENROLLED
+E241207,Sumaiya Rahman,CCE,e241207@ugrad.iiuc.ac.bd,0181310008,2024,Spring-2024,ENROLLED
+E241208,Farhana Yasmin,CCE,e241208@ugrad.iiuc.ac.bd,0181310011,2024,Spring-2024,ENROLLED
+E241209,Jannatul Ferdous,CCE,e241209@ugrad.iiuc.ac.bd,0181310014,2024,Spring-2024,ENROLLED
+E253001,Shakib Rahman,CCE,e253001@ugrad.iiuc.ac.bd,0171310017,2025,Autumn-2025,ENROLLED
+E253002,Imran Hossain,CCE,e253002@ugrad.iiuc.ac.bd,0171310020,2025,Autumn-2025,ENROLLED
+E253003,Naimul Karim,CCE,e253003@ugrad.iiuc.ac.bd,0171310023,2025,Autumn-2025,ENROLLED
+E253004,Fahim Chowdhury,CCE,e253004@ugrad.iiuc.ac.bd,0171310026,2025,Autumn-2025,ENROLLED
+E253005,Arman Hossain,CCE,e253005@ugrad.iiuc.ac.bd,0171310029,2025,Autumn-2025,ENROLLED
+E253006,Sabbir Rahman,CCE,e253006@ugrad.iiuc.ac.bd,0171310032,2025,Autumn-2025,ENROLLED
+E253007,Rifat Hasan,CCE,e253007@ugrad.iiuc.ac.bd,0171310035,2025,Autumn-2025,ENROLLED
+E253008,Tamim Iqbal,CCE,e253008@ugrad.iiuc.ac.bd,0171310038,2025,Autumn-2025,ENROLLED
+E253009,Hasan Mahmud,CCE,e253009@ugrad.iiuc.ac.bd,0171310041,2025,Autumn-2025,ENROLLED
+E253010,Omar Faruk,CCE,e253010@ugrad.iiuc.ac.bd,0171310044,2025,Autumn-2025,ENROLLED
+E253201,Nasrin Sultana,CCE,e253201@ugrad.iiuc.ac.bd,0181310047,2025,Autumn-2025,ENROLLED
+E253202,Beauty Akter,CCE,e253202@ugrad.iiuc.ac.bd,0181310050,2025,Autumn-2025,ENROLLED
+E253203,Shilpi Rani Das,CCE,e253203@ugrad.iiuc.ac.bd,0181310053,2025,Autumn-2025,ENROLLED
+E253204,Anita Barua,CCE,e253204@ugrad.iiuc.ac.bd,0181310056,2025,Autumn-2025,ENROLLED
+E253205,Roksana Parvin,CCE,e253205@ugrad.iiuc.ac.bd,0181310059,2025,Autumn-2025,ENROLLED
+E253206,Dilruba Yasmin,CCE,e253206@ugrad.iiuc.ac.bd,0181310062,2025,Autumn-2025,ENROLLED
+E253207,Shahanaz Parvin,CCE,e253207@ugrad.iiuc.ac.bd,0181310065,2025,Autumn-2025,ENROLLED
+E253208,Taslima Begum,CCE,e253208@ugrad.iiuc.ac.bd,0181310068,2025,Autumn-2025,ENROLLED
+E253209,Rozina Akter,CCE,e253209@ugrad.iiuc.ac.bd,0181310071,2025,Autumn-2025,ENROLLED
+E261001,Shahidul Islam,CCE,e261001@ugrad.iiuc.ac.bd,0171310074,2026,Spring-2026,ENROLLED
+E261002,Abdul্লাহ Al Mamun,CCE,e261002@ugrad.iiuc.ac.bd,0171310077,2026,Spring-2026,ENROLLED
+E261003,Sajjad Hossain,CCE,e261003@ugrad.iiuc.ac.bd,0171310080,2026,Spring-2026,ENROLLED
+E261004,Roni Das,CCE,e261004@ugrad.iiuc.ac.bd,0171310083,2026,Spring-2026,ENROLLED
+E261005,Sumon Barua,CCE,e261005@ugrad.iiuc.ac.bd,0171310086,2026,Spring-2026,ENROLLED
+E261006,Palash Chandra Das,CCE,e261006@ugrad.iiuc.ac.bd,0171310089,2026,Spring-2026,ENROLLED
+E261007,Nayan Sarker,CCE,e261007@ugrad.iiuc.ac.bd,0171310092,2026,Spring-2026,ENROLLED
+E261008,Tohidul Islam,CCE,e261008@ugrad.iiuc.ac.bd,0171310095,2026,Spring-2026,ENROLLED
+E261009,Ashraful Alam,CCE,e261009@ugrad.iiuc.ac.bd,0171310098,2026,Spring-2026,ENROLLED
+E261010,Mizanur Rahman,CCE,e261010@ugrad.iiuc.ac.bd,0171310101,2026,Spring-2026,ENROLLED
+E261201,Sharmin Akter,CCE,e261201@ugrad.iiuc.ac.bd,0181310104,2026,Spring-2026,ENROLLED
+E261202,Tanjina Islam,CCE,e261202@ugrad.iiuc.ac.bd,0181310107,2026,Spring-2026,ENROLLED
+E261203,Mim Chowdhury,CCE,e261203@ugrad.iiuc.ac.bd,0181310110,2026,Spring-2026,ENROLLED
+E261204,Sumaiya Rahman,CCE,e261204@ugrad.iiuc.ac.bd,0181310113,2026,Spring-2026,ENROLLED
+E261205,Farhana Yasmin,CCE,e261205@ugrad.iiuc.ac.bd,0181310116,2026,Spring-2026,ENROLLED
+E261206,Jannatul Ferdous,CCE,e261206@ugrad.iiuc.ac.bd,0181310119,2026,Spring-2026,ENROLLED
+E261207,Ruma Akter,CCE,e261207@ugrad.iiuc.ac.bd,0181310122,2026,Spring-2026,ENROLLED
+E261208,Priya Das,CCE,e261208@ugrad.iiuc.ac.bd,0181310125,2026,Spring-2026,ENROLLED
