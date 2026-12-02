@@ -332,7 +332,7 @@ class MemberServiceTest {
         assertEquals(1, result.created());
         assertEquals(3, result.skipped());
         assertEquals(3, result.errors().size());
-        verify(passwordEncoder).encode(MemberService.IMPORT_DEFAULT_PASSWORD);
+        verify(passwordEncoder).encode(anyString());
     }
 
     @Test

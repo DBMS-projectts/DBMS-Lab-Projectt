@@ -46,7 +46,10 @@ public class SecurityConfig {
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .httpBasic(Customizer.withDefaults())
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers(HttpMethod.POST, "/api/auth/register").permitAll()
+                .requestMatchers(HttpMethod.POST,
+                    "/api/auth/register/request-code", "/api/auth/register/verify",
+                    "/api/auth/forgot-password/request-code", "/api/auth/forgot-password/reset").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/auth/register").hasAnyRole(STAFF)
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
 
                 // Personal history and profile endpoints resolve the authenticated user.
