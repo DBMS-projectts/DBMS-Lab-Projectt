@@ -3,7 +3,7 @@
 -- ============================================================================
 -- Run this ONE file on a MySQL 8 server and the complete lims_db database
 -- is created: base schema, seed/demo data, views, stored procedures,
--- triggers, and migrations 002-009, in the correct order.
+-- triggers, and migrations 002-011, in the correct order.
 --
 -- HOW TO RUN (as root):
 --   MySQL Workbench : open this file and Execute
@@ -26,7 +26,7 @@
 
 
 -- ============================================================================
--- PART 1/13 — database/schema.sql (base schema; creates lims_db)
+-- PART 1/15 — database/schema.sql (base schema; creates lims_db)
 -- ============================================================================
 CREATE DATABASE IF NOT EXISTS lims_db
   CHARACTER SET utf8mb4
@@ -183,7 +183,7 @@ CREATE INDEX idx_borrowings_copy_status ON borrowings(copy_id, borrowing_status)
 CREATE INDEX idx_reservations_book_status ON reservations(book_id, reservation_status);
 
 -- ============================================================================
--- PART 2/13 — database/seed.sql (roles, member types, demo users, catalogue)
+-- PART 2/15 — database/seed.sql (roles, member types, demo users, catalogue)
 -- ============================================================================
 USE lims_db;
 
@@ -310,7 +310,7 @@ WHERE b.isbn = '9780000000001'
   );
 
 -- ============================================================================
--- PART 3/13 — database/views.sql
+-- PART 3/15 — database/views.sql
 -- ============================================================================
 USE lims_db;
 
@@ -344,8 +344,9 @@ LEFT JOIN payments p ON p.fine_id = f.fine_id
 GROUP BY f.fine_id, f.borrowing_id, f.fine_amount, f.fine_status;
 
 -- ============================================================================
--- PART 4/13 — database/procedures.sql (stored procedures)
+-- PART 4/15 — database/procedures.sql (stored procedures)
 -- ============================================================================
+
 USE lims_db;
 
 DROP PROCEDURE IF EXISTS sp_issue_book;
@@ -362,6 +363,7 @@ CREATE PROCEDURE sp_issue_book(
 )
 BEGIN
   DECLARE v_member_status VARCHAR(20);
+  DECLARE v_expiry_date DATE;
   DECLARE v_max_books INT;
   DECLARE v_loan_days INT;
   DECLARE v_loan_months INT;
@@ -369,6 +371,8 @@ BEGIN
   DECLARE v_copy_status VARCHAR(20);
   DECLARE v_borrowing_id BIGINT;
   DECLARE v_due_date DATE;
+  DECLARE v_unpaid DECIMAL(10,2);
+  DECLARE v_overdue_count INT;
 
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
@@ -384,8 +388,8 @@ BEGIN
 
   START TRANSACTION;
 
-  SELECT m.membership_status, mt.max_books, mt.borrowing_days, mt.borrowing_months
-    INTO v_member_status, v_max_books, v_loan_days, v_loan_months
+  SELECT m.membership_status, m.expiry_date, mt.max_books, mt.borrowing_days, mt.borrowing_months
+    INTO v_member_status, v_expiry_date, v_max_books, v_loan_days, v_loan_months
   FROM members m
   JOIN member_types mt ON mt.member_type_id = m.member_type_id
   WHERE m.member_id = p_member_id
@@ -393,6 +397,10 @@ BEGIN
 
   IF v_member_status <> 'ACTIVE' THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Member is not active';
+  END IF;
+
+  IF v_expiry_date IS NOT NULL AND v_expiry_date < CURRENT_DATE THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Membership has expired';
   END IF;
 
   SELECT copy_status INTO v_copy_status
@@ -411,6 +419,29 @@ BEGIN
 
   IF v_active_count >= v_max_books THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Member has reached the borrowing limit';
+  END IF;
+
+  -- A member who owes the library money must settle it before taking
+  -- another book (the same rule clearance already enforces).
+  SELECT COALESCE(SUM(fb.balance_due), 0) INTO v_unpaid
+  FROM vw_fine_balances fb
+  JOIN borrowings br ON br.borrowing_id = fb.borrowing_id
+  WHERE br.member_id = p_member_id
+    AND fb.fine_status IN ('UNPAID','PARTIALLY_PAID');
+
+  IF v_unpaid > 0 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Member has unpaid fines; issue is blocked until the balance is settled';
+  END IF;
+
+  SELECT COUNT(*) INTO v_overdue_count
+  FROM borrowings
+  WHERE member_id = p_member_id
+    AND borrowing_status = 'ACTIVE'
+    AND return_date IS NULL
+    AND due_date < CURRENT_DATE;
+
+  IF v_overdue_count > 0 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Member has overdue books; return them before borrowing more';
   END IF;
 
   IF v_loan_months > 0 THEN
@@ -438,6 +469,9 @@ BEGIN
   DECLARE v_loan_days INT;
   DECLARE v_loan_months INT;
   DECLARE v_new_due_date DATE;
+  DECLARE v_member_id BIGINT;
+  DECLARE v_book_id BIGINT;
+  DECLARE v_waiting INT;
 
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
@@ -453,9 +487,9 @@ BEGIN
 
   START TRANSACTION;
 
-  SELECT b.borrowing_status, b.due_date, b.renewal_count,
+  SELECT b.borrowing_status, b.due_date, b.renewal_count, b.member_id,
          mt.borrowing_days, mt.borrowing_months
-    INTO v_status, v_due_date, v_renewal_count, v_loan_days, v_loan_months
+    INTO v_status, v_due_date, v_renewal_count, v_member_id, v_loan_days, v_loan_months
   FROM borrowings b
   JOIN members m ON m.member_id = b.member_id
   JOIN member_types mt ON mt.member_type_id = m.member_type_id
@@ -472,6 +506,23 @@ BEGIN
 
   IF v_renewal_count >= 2 THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Maximum two renewals allowed';
+  END IF;
+
+  -- If another member is queued for this book, the current holder cannot
+  -- extend the loan past them.
+  SELECT bc.book_id INTO v_book_id
+  FROM borrowings b
+  JOIN book_copies bc ON bc.copy_id = b.copy_id
+  WHERE b.borrowing_id = p_borrowing_id;
+
+  SELECT COUNT(*) INTO v_waiting
+  FROM reservations
+  WHERE book_id = v_book_id
+    AND reservation_status = 'PENDING'
+    AND member_id <> v_member_id;
+
+  IF v_waiting > 0 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Another member is waiting for this book; renewal is not allowed';
   END IF;
 
   IF v_loan_months > 0 THEN
@@ -598,7 +649,7 @@ END$$
 DELIMITER ;
 
 -- ============================================================================
--- PART 5/13 — database/triggers.sql
+-- PART 5/15 — database/triggers.sql
 -- ============================================================================
 USE lims_db;
 
@@ -692,7 +743,7 @@ END$$
 DELIMITER ;
 
 -- ============================================================================
--- PART 6/13 — migration 002: completion features
+-- PART 6/15 — migration 002: completion features
 -- ============================================================================
 USE lims_db;
 
@@ -827,7 +878,7 @@ WHERE u.email = 'student@ugrad.iiuc.ac.bd'
   AND NOT EXISTS (SELECT 1 FROM members m WHERE m.user_id = u.user_id);
 
 -- ============================================================================
--- PART 7/13 — migration 003: AI assistant tables
+-- PART 7/15 — migration 003: AI assistant tables
 -- ============================================================================
 USE lims_db;
 
@@ -854,7 +905,7 @@ FROM ai_chat_log
 GROUP BY intent;
 
 -- ============================================================================
--- PART 8/13 — migration 004: catalogue categories + publishers
+-- PART 8/15 — migration 004: catalogue categories + publishers
 -- ============================================================================
 USE lims_db;
 
@@ -957,7 +1008,7 @@ SELECT 'MIT Press'
 WHERE NOT EXISTS (SELECT 1 FROM publishers WHERE publisher_name = 'MIT Press');
 
 -- ============================================================================
--- PART 9/13 — migration 005: one PENDING reservation per member/book
+-- PART 9/15 — migration 005: one PENDING reservation per member/book
 -- ============================================================================
 USE lims_db;
 
@@ -982,7 +1033,7 @@ ALTER TABLE reservations
   ADD UNIQUE KEY uq_reservations_pending (pending_key);
 
 -- ============================================================================
--- PART 10/13 — migration 006: patron directory (departments, student records, import batches)
+-- PART 10/15 — migration 006: patron directory (departments, student records, import batches)
 -- ============================================================================
 -- Migration 006: University-wide patron directory.
 -- Adds departments, the student directory (student_records), and the staged
@@ -1062,7 +1113,7 @@ INSERT INTO departments (department_name, department_code, description) VALUES
   ('English Language and Literature', 'ELL', 'Department of English Language and Literature');
 
 -- ============================================================================
--- PART 11/13 — migration 007: student import staging table
+-- PART 11/15 — migration 007: student import staging table
 -- ============================================================================
 -- Migration 007: persistent staging for two-step student directory import.
 -- Run after database/migrations/006_patron_directory.sql.
@@ -1091,7 +1142,7 @@ CREATE TABLE student_import_rows (
 );
 
 -- ============================================================================
--- PART 12/13 — migration 008: drop unused raw-row column from import errors
+-- PART 12/15 — migration 008: drop unused raw-row column from import errors
 -- ============================================================================
 -- Migration 008: remove raw rejected-row data from student import errors.
 -- Error records and downloadable reports retain row number, field and message only.
@@ -1100,7 +1151,7 @@ CREATE TABLE student_import_rows (
 ALTER TABLE student_import_errors DROP COLUMN row_data;
 
 -- ============================================================================
--- PART 13/13 — migration 009: all IIUC departments
+-- PART 13/15 — migration 009: all IIUC departments
 -- ============================================================================
 -- Add the remaining IIUC departments to LIMS (run once in MySQL, after migrations 006-008)
 -- Existing: BBA, CSE, EEE, ELL, LLB. This adds the other 10 from the IIUC program list.
@@ -1115,6 +1166,208 @@ INSERT INTO departments (department_name, department_code, status) VALUES ('Qur'
 INSERT INTO departments (department_name, department_code, status) VALUES ('Da''wah & Islamic Studies', 'DIS', 'ACTIVE');
 INSERT INTO departments (department_name, department_code, status) VALUES ('Sciences of Hadith & Islamic Studies', 'SHIS', 'ACTIVE');
 INSERT INTO departments (department_name, department_code, status) VALUES ('Shariah & Islamic Studies', 'SIS', 'ACTIVE');
+
+-- ============================================================================
+-- PART 14/15 — migration 010: waiver reason on payments
+-- ============================================================================
+ALTER TABLE payments
+  ADD COLUMN waiver_reason VARCHAR(255) NULL AFTER payment_method;
+
+-- ============================================================================
+-- PART 15/15 — migration 011: issue/renew rule enforcement in procedures
+-- ============================================================================
+DROP PROCEDURE IF EXISTS sp_issue_book;
+DROP PROCEDURE IF EXISTS sp_renew_book;
+
+DELIMITER $$
+
+CREATE PROCEDURE sp_issue_book(
+  IN p_member_id BIGINT,
+  IN p_copy_id BIGINT,
+  IN p_issued_by BIGINT
+)
+BEGIN
+  DECLARE v_member_status VARCHAR(20);
+  DECLARE v_expiry_date DATE;
+  DECLARE v_max_books INT;
+  DECLARE v_loan_days INT;
+  DECLARE v_loan_months INT;
+  DECLARE v_active_count INT;
+  DECLARE v_copy_status VARCHAR(20);
+  DECLARE v_borrowing_id BIGINT;
+  DECLARE v_due_date DATE;
+  DECLARE v_unpaid DECIMAL(10,2);
+  DECLARE v_overdue_count INT;
+
+  DECLARE EXIT HANDLER FOR SQLEXCEPTION
+  BEGIN
+    ROLLBACK;
+    RESIGNAL;
+  END;
+
+  DECLARE EXIT HANDLER FOR NOT FOUND
+  BEGIN
+    ROLLBACK;
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Member or book copy not found';
+  END;
+
+  START TRANSACTION;
+
+  SELECT m.membership_status, m.expiry_date, mt.max_books, mt.borrowing_days, mt.borrowing_months
+    INTO v_member_status, v_expiry_date, v_max_books, v_loan_days, v_loan_months
+  FROM members m
+  JOIN member_types mt ON mt.member_type_id = m.member_type_id
+  WHERE m.member_id = p_member_id
+  FOR UPDATE;
+
+  IF v_member_status <> 'ACTIVE' THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Member is not active';
+  END IF;
+
+  IF v_expiry_date IS NOT NULL AND v_expiry_date < CURRENT_DATE THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Membership has expired';
+  END IF;
+
+  SELECT copy_status INTO v_copy_status
+  FROM book_copies
+  WHERE copy_id = p_copy_id
+  FOR UPDATE;
+
+  IF v_copy_status <> 'AVAILABLE' THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Book copy is not available';
+  END IF;
+
+  SELECT COUNT(*) INTO v_active_count
+  FROM borrowings
+  WHERE member_id = p_member_id
+    AND borrowing_status IN ('ACTIVE','OVERDUE');
+
+  IF v_active_count >= v_max_books THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Member has reached the borrowing limit';
+  END IF;
+
+  -- A member who owes the library money must settle it before taking
+  -- another book (the same rule clearance already enforces).
+  SELECT COALESCE(SUM(fb.balance_due), 0) INTO v_unpaid
+  FROM vw_fine_balances fb
+  JOIN borrowings br ON br.borrowing_id = fb.borrowing_id
+  WHERE br.member_id = p_member_id
+    AND fb.fine_status IN ('UNPAID','PARTIALLY_PAID');
+
+  IF v_unpaid > 0 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Member has unpaid fines; issue is blocked until the balance is settled';
+  END IF;
+
+  SELECT COUNT(*) INTO v_overdue_count
+  FROM borrowings
+  WHERE member_id = p_member_id
+    AND borrowing_status = 'ACTIVE'
+    AND return_date IS NULL
+    AND due_date < CURRENT_DATE;
+
+  IF v_overdue_count > 0 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Member has overdue books; return them before borrowing more';
+  END IF;
+
+  IF v_loan_months > 0 THEN
+    SET v_due_date = DATE_ADD(CURRENT_DATE, INTERVAL v_loan_months MONTH);
+  ELSE
+    SET v_due_date = DATE_ADD(CURRENT_DATE, INTERVAL v_loan_days DAY);
+  END IF;
+
+  INSERT INTO borrowings(member_id, copy_id, issued_by, issue_date, due_date, borrowing_status)
+  VALUES (p_member_id, p_copy_id, p_issued_by, CURRENT_DATE, v_due_date, 'ACTIVE');
+
+  SET v_borrowing_id = LAST_INSERT_ID();
+
+  -- trg_borrowings_after_insert updates the physical copy status.
+
+  COMMIT;
+  SELECT v_borrowing_id AS borrowing_id, v_due_date AS due_date;
+END$$
+
+CREATE PROCEDURE sp_renew_book(IN p_borrowing_id BIGINT)
+BEGIN
+  DECLARE v_status VARCHAR(20);
+  DECLARE v_due_date DATE;
+  DECLARE v_renewal_count INT;
+  DECLARE v_loan_days INT;
+  DECLARE v_loan_months INT;
+  DECLARE v_new_due_date DATE;
+  DECLARE v_member_id BIGINT;
+  DECLARE v_book_id BIGINT;
+  DECLARE v_waiting INT;
+
+  DECLARE EXIT HANDLER FOR SQLEXCEPTION
+  BEGIN
+    ROLLBACK;
+    RESIGNAL;
+  END;
+
+  DECLARE EXIT HANDLER FOR NOT FOUND
+  BEGIN
+    ROLLBACK;
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Borrowing record not found';
+  END;
+
+  START TRANSACTION;
+
+  SELECT b.borrowing_status, b.due_date, b.renewal_count, b.member_id,
+         mt.borrowing_days, mt.borrowing_months
+    INTO v_status, v_due_date, v_renewal_count, v_member_id, v_loan_days, v_loan_months
+  FROM borrowings b
+  JOIN members m ON m.member_id = b.member_id
+  JOIN member_types mt ON mt.member_type_id = m.member_type_id
+  WHERE b.borrowing_id = p_borrowing_id
+  FOR UPDATE;
+
+  IF v_status <> 'ACTIVE' THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Only active borrowings can be renewed';
+  END IF;
+
+  IF v_due_date < CURRENT_DATE THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Overdue books cannot be renewed';
+  END IF;
+
+  IF v_renewal_count >= 2 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Maximum two renewals allowed';
+  END IF;
+
+  -- If another member is queued for this book, the current holder cannot
+  -- extend the loan past them.
+  SELECT bc.book_id INTO v_book_id
+  FROM borrowings b
+  JOIN book_copies bc ON bc.copy_id = b.copy_id
+  WHERE b.borrowing_id = p_borrowing_id;
+
+  SELECT COUNT(*) INTO v_waiting
+  FROM reservations
+  WHERE book_id = v_book_id
+    AND reservation_status = 'PENDING'
+    AND member_id <> v_member_id;
+
+  IF v_waiting > 0 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Another member is waiting for this book; renewal is not allowed';
+  END IF;
+
+  IF v_loan_months > 0 THEN
+    SET v_new_due_date = DATE_ADD(v_due_date, INTERVAL v_loan_months MONTH);
+  ELSE
+    SET v_new_due_date = DATE_ADD(v_due_date, INTERVAL v_loan_days DAY);
+  END IF;
+
+  UPDATE borrowings
+  SET due_date = v_new_due_date,
+      renewal_count = renewal_count + 1
+  WHERE borrowing_id = p_borrowing_id;
+
+  COMMIT;
+  SELECT p_borrowing_id AS borrowing_id,
+         v_new_due_date AS due_date,
+         v_renewal_count + 1 AS renewal_count;
+END$$
+
+DELIMITER ;
 
 -- ============================================================================
 -- App database user (the backend's local defaults use exactly this user,
