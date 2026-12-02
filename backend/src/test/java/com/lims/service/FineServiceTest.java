@@ -48,8 +48,19 @@ class FineServiceTest {
 
         assertEquals(new BigDecimal("3.00"), result.get("waivedAmount"));
         assertEquals("WAIVED", result.get("fineStatus"));
-        verify(jdbc).update(contains("INSERT INTO payments"), eq(7L), eq(new BigDecimal("3.00")));
+        verify(jdbc).update(contains("INSERT INTO payments"), eq(7L), eq(new BigDecimal("3.00")), isNull());
         verify(jdbc).update(contains("UPDATE fines"), eq("WAIVED"), eq(7L));
+    }
+
+    @Test
+    void waiveWithReasonStoresTheReasonOnThePaymentRow() {
+        stubFine(fineRow("UNPAID", "3.00", "0.00", "3.00"));
+
+        Map<String, Object> result = service.waiveFine(7L, null, "Book returned damaged by flood");
+
+        assertEquals("WAIVED", result.get("fineStatus"));
+        verify(jdbc).update(contains("INSERT INTO payments"), eq(7L), eq(new BigDecimal("3.00")),
+            eq("Book returned damaged by flood"));
     }
 
     @Test

@@ -15,7 +15,10 @@ import java.util.Map;
  * Fine operations that go beyond sp_record_fine_payment: full or partial
  * waivers (the librarian confirmed fines are sometimes partly waived),
  * payment history and per-member balances. Waivers are recorded as payment
- * rows with method WAIVER so every balance stays auditable.
+ * rows with method WAIVER so every balance stays auditable. The staff
+ * member's waiver reason is stored on the payment row (migration 010,
+ * payments.waiver_reason) so a waiver can be explained later, not just
+ * totalled.
  */
 @Service
 @Transactional
@@ -27,6 +30,10 @@ public class FineService {
     }
 
     public Map<String, Object> waiveFine(Long fineId, BigDecimal amount) {
+        return waiveFine(fineId, amount, null);
+    }
+
+    public Map<String, Object> waiveFine(Long fineId, BigDecimal amount, String reason) {
         Map<String, Object> fine = fineBalance(fineId);
         String status = (String) fine.get("fine_status");
         if ("PAID".equals(status) || "WAIVED".equals(status)) {
@@ -43,8 +50,9 @@ public class FineService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                 "Waiver amount must be greater than zero and no more than the balance " + balance.toPlainString());
         }
-        jdbc.update("INSERT INTO payments(fine_id, amount_paid, payment_method) VALUES (?, ?, 'WAIVER')",
-            fineId, waiveAmount);
+        String waiverReason = reason == null || reason.isBlank() ? null : reason.trim();
+        jdbc.update("INSERT INTO payments(fine_id, amount_paid, payment_method, waiver_reason) VALUES (?, ?, 'WAIVER', ?)",
+            fineId, waiveAmount, waiverReason);
 
         BigDecimal covered = totalPaid.add(waiveAmount);
         String newStatus;
@@ -69,7 +77,7 @@ public class FineService {
     public List<Map<String, Object>> payments(Long fineId) {
         fineBalance(fineId);
         return jdbc.queryForList("""
-            SELECT payment_id, amount_paid, payment_date, payment_method
+            SELECT payment_id, amount_paid, payment_date, payment_method, waiver_reason
             FROM payments
             WHERE fine_id = ?
             ORDER BY payment_id

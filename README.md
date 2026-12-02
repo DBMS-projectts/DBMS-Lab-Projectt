@@ -35,9 +35,23 @@ A university DBMS project built with MySQL 8, Java 17, Spring Boot, and a respon
 
 ## Quick start
 
-1. For a fresh database, run the SQL scripts in this order: `schema.sql`, `seed.sql`, `views.sql`, `procedures.sql`, `triggers.sql`, `database/migrations/002_completion_features.sql`, `database/migrations/003_ai_assistant.sql`, `database/migrations/004_catalog_categories_publishers.sql`, then `database/migrations/005_reservation_pending_unique.sql`, `database/migrations/006_patron_directory.sql`, then `database/migrations/007_student_import_staging.sql`. Migration `001` is only for databases created from the older schema; do not run it on a fresh schema unless its own instructions say it is required.
-   - `seed.sql` is repeatable and inserts reference/sample catalogue data only; it does not create users or contain placeholder passwords.
-   - Migration `002` creates the coursework demo accounts listed in `docs/PROJECT_STATUS.md`. Change their passwords before any real use.
+1. For a fresh database, run **`database/setup.sql`** (as root, in MySQL
+   Workbench or with `mysql -u root -p < database/setup.sql`). It builds the
+   complete `lims_db` in one file — schema, seed, views, stored procedures,
+   triggers and migrations 002-010 in order — and creates the `lims` app
+   user. Nothing else is needed; skip to step 2.
+   - To run the scripts manually instead, use this order: `schema.sql`,
+     `seed.sql`, `views.sql`, `procedures.sql`, `triggers.sql`, then
+     migrations `002`, `003`, `004`, `005`, `006`, `007`, `008`
+     (`database/migrations/008_remove_import_error_raw_data.sql`), `009`
+     (`database/migrations/009_add_all_iiuc_departments.sql`) and `010`
+     (`database/migrations/010_payment_waiver_reason.sql`).
+   - Migration `001` is only for databases created from the older schema;
+     do not run it on a fresh schema (its changes are already included).
+   - `seed.sql` is repeatable and inserts reference/sample catalogue data
+     only; it does not create users or contain placeholder passwords.
+   - Migration `002` creates the coursework demo accounts listed in
+     `docs/PROJECT_STATUS.md`. Change their passwords before any real use.
 2. The local defaults in `backend/src/main/resources/application.properties` use `lims` / `lims123` for the dedicated local MySQL account. Create that account as described in `docs/PROJECT_STATUS.md`. Set `DB_URL`, `DB_USERNAME` and `DB_PASSWORD` only if you need to override those local defaults; never commit real credentials.
 3. From `backend/`, run `mvn clean verify` to verify the backend, then `mvn spring-boot:run` to start it.
 4. Serve `frontend/` with a local static server on port 5500 and log in with a demo account (see the status doc).

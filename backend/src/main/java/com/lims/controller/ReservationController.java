@@ -2,6 +2,7 @@ package com.lims.controller;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import com.lims.service.ReservationExpiryService;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -21,9 +22,11 @@ import java.util.Map;
 @CrossOrigin(origins = {"http://localhost:5500", "http://127.0.0.1:5500"})
 public class ReservationController {
     private final JdbcTemplate jdbc;
+    private final ReservationExpiryService expiryService;
 
-    public ReservationController(JdbcTemplate jdbc) {
+    public ReservationController(JdbcTemplate jdbc, ReservationExpiryService expiryService) {
         this.jdbc = jdbc;
+        this.expiryService = expiryService;
     }
 
     public record ReservationRequest(Long memberId, @NotNull Long bookId) {}
@@ -175,14 +178,14 @@ public class ReservationController {
         }
     }
 
-    /** Pending requests older than seven days expire automatically. */
+    /**
+     * Pending requests older than seven days are expired. A scheduled job
+     * runs the same service every night; this endpoint remains so staff can
+     * trigger the sweep on demand.
+     */
     @PostMapping("/expire")
     public Map<String, Object> expireOldReservations() {
-        int changed = jdbc.update("""
-            UPDATE reservations SET reservation_status = 'EXPIRED'
-            WHERE reservation_status = 'PENDING'
-              AND reservation_date < NOW() - INTERVAL 7 DAY
-            """);
+        int changed = expiryService.expireOldReservations();
         return Map.of("expired", changed, "message", "Expired stale pending reservations");
     }
 
