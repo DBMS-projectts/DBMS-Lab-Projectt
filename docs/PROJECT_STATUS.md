@@ -186,7 +186,11 @@ cannot log in until a real BCrypt hash is set.
 ## Local setup
 
 1. Install MySQL 8 and Java 17.
-2. In MySQL Workbench, execute these files **in this order**:
+2. **Easiest — one file:** execute `database/setup.sql` (as root). It runs
+   everything below in the right order, creates the `lims` app user from
+   step 3, and has been verified end-to-end on a clean MySQL 8 database.
+   Then skip to step 4. Otherwise, in MySQL Workbench, execute these
+   files **in this order**:
    - `database/schema.sql`
    - `database/seed.sql`
    - `database/views.sql`
@@ -233,8 +237,10 @@ cannot log in until a real BCrypt hash is set.
 - GitHub Actions is configured to compile and verify the backend on every
   push to `main`; inspect its run status before treating the build as
   passed.
-- SQL scripts still need to be executed in a clean MySQL 8 database and
-  tested end-to-end with the backend. Migration 003 must not be blindly
+- `database/setup.sql` has been executed end-to-end on a clean MySQL 8.0
+  database (21 tables, 7 views, 4 stored procedures, 3 triggers and 15
+  departments verified). A full backend run against a from-scratch
+  database is still to be done. Migration 003 must not be blindly
   re-run on a database where its index or view already exists.
 - The legacy `POST /api/members/import` endpoint creates member accounts
   from CSV and is separate from the university student-directory importer.
