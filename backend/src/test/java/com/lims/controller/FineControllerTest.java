@@ -1,0 +1,76 @@
+package com.lims.controller;
+
+import com.lims.service.FineService;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+/**
+ * The payment endpoint must never accept WAIVER as a method: a waiver is
+ * not money received, and the payment path would record it without the
+ * reason and staff member the waive action captures.
+ */
+@ExtendWith(MockitoExtension.class)
+class FineControllerTest {
+    @Mock private JdbcTemplate jdbc;
+    @Mock private FineService fineService;
+    @Mock private Authentication authentication;
+
+    private FineController controller() {
+        return new FineController(jdbc, fineService);
+    }
+
+    @Test
+    void recordPaymentRejectsWaiverMethod() {
+        FineController.PaymentRequest request =
+            new FineController.PaymentRequest(new BigDecimal("3.00"), "WAIVER");
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+            () -> controller().recordPayment(7L, request, authentication));
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        verifyNoInteractions(jdbc);
+    }
+
+    @Test
+    void recordPaymentRejectsWaiverMethodInAnyCase() {
+        FineController.PaymentRequest request =
+            new FineController.PaymentRequest(new BigDecimal("3.00"), " waiver ");
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+            () -> controller().recordPayment(7L, request, authentication));
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+    }
+
+    @Test
+    void recordPaymentPassesTheRecordingStaffMember() {
+        when(authentication.getName()).thenReturn("librarian@lims.local");
+        when(jdbc.queryForList(anyString(), anyString()))
+            .thenReturn(List.of(Map.of("user_id", 5L)));
+        FineController.PaymentRequest request =
+            new FineController.PaymentRequest(new BigDecimal("3.00"), "CASH");
+
+        Map<String, String> result = controller().recordPayment(7L, request, authentication);
+
+        assertEquals("Payment recorded", result.get("message"));
+        verify(jdbc).update("CALL sp_record_fine_payment(?, ?, ?, ?)",
+            7L, new BigDecimal("3.00"), "CASH", 5L);
+    }
+}

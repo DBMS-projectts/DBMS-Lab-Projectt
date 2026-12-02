@@ -38,6 +38,8 @@ class FineServiceTest {
 
     private void stubFine(Map<String, Object> row) {
         when(jdbc.queryForList(contains("vw_fine_balances"), eq(7L))).thenReturn(List.of(row));
+        when(jdbc.queryForList(contains("FOR UPDATE"), eq(7L)))
+            .thenReturn(List.of(Map.of("fine_id", 7L)));
     }
 
     @Test
@@ -48,7 +50,7 @@ class FineServiceTest {
 
         assertEquals(new BigDecimal("3.00"), result.get("waivedAmount"));
         assertEquals("WAIVED", result.get("fineStatus"));
-        verify(jdbc).update(contains("INSERT INTO payments"), eq(7L), eq(new BigDecimal("3.00")), isNull());
+        verify(jdbc).update(contains("INSERT INTO payments"), eq(7L), eq(new BigDecimal("3.00")), isNull(), isNull());
         verify(jdbc).update(contains("UPDATE fines"), eq("WAIVED"), eq(7L));
     }
 
@@ -60,7 +62,7 @@ class FineServiceTest {
 
         assertEquals("WAIVED", result.get("fineStatus"));
         verify(jdbc).update(contains("INSERT INTO payments"), eq(7L), eq(new BigDecimal("3.00")),
-            eq("Book returned damaged by flood"));
+            eq("Book returned damaged by flood"), isNull());
     }
 
     @Test
@@ -132,6 +134,28 @@ class FineServiceTest {
             () -> service.waiveFine(7L, BigDecimal.ZERO));
 
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+    }
+
+    @Test
+    void waiveLocksTheFineRowAndRecordsWhoWaived() {
+        stubFine(fineRow("UNPAID", "3.00", "0.00", "3.00"));
+
+        Map<String, Object> result = service.waiveFine(7L, null, "Goodwill", 42L);
+
+        assertEquals("WAIVED", result.get("fineStatus"));
+        verify(jdbc).queryForList(contains("FOR UPDATE"), eq(7L));
+        verify(jdbc).update(contains("INSERT INTO payments"), eq(7L), eq(new BigDecimal("3.00")),
+            eq("Goodwill"), eq(42L));
+    }
+
+    @Test
+    void waiveRejectsUnknownFine() {
+        when(jdbc.queryForList(contains("FOR UPDATE"), eq(99L))).thenReturn(List.of());
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+            () -> service.waiveFine(99L, null));
+
+        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
     }
 
     @Test
