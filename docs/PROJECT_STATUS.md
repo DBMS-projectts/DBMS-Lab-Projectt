@@ -178,9 +178,13 @@ To create the **first ADMIN**, set the environment variables
 start; the account is created at startup only when no ADMIN exists yet,
 and the variables can be unset afterwards.
 
-Demo accounts for the viva live only in the demo database (demo data,
-Phase 5), never in `lims_db`. `seed.sql` creates no login accounts at
-all - only reference data and the sample catalogue.
+Demo accounts for the viva live only in the demo database: run
+`database/setup.sql` against `lims_demo`, then `database/demo_data.sql`,
+and start the backend with the `demo` profile. The demo accounts are
+`admin@lims.local` / `admin123`, `librarian@lims.local` / `libra123` and
+`student@ugrad.iiuc.ac.bd` / `student123` - coursework-only credentials
+that must never exist in `lims_db`. `seed.sql` creates no login accounts
+at all, only reference data (Phase 5 split).
 
 ## Local setup
 

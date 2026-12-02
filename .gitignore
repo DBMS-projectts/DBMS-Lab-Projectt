@@ -4,3 +4,10 @@ target/
 *.iml
 .env
 .DS_Store
+
+# Real student data must never be committed (Phase 5 rule): keep it in
+# data/private/ or with a .real suffix, and import it through the UI only.
+*.real.csv
+*.real.xlsx
+*.real.xls
+data/private/
