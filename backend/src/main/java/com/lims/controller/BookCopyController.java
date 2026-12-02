@@ -10,6 +10,7 @@ import com.lims.repository.BookCopyRepository;
 import com.lims.repository.BookRepository;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -26,10 +27,12 @@ public class BookCopyController {
 
     private final BookCopyRepository copies;
     private final BookRepository books;
+    private final JdbcTemplate jdbc;
 
-    public BookCopyController(BookCopyRepository copies, BookRepository books) {
+    public BookCopyController(BookCopyRepository copies, BookRepository books, JdbcTemplate jdbc) {
         this.copies = copies;
         this.books = books;
+        this.jdbc = jdbc;
     }
 
     @GetMapping
@@ -84,6 +87,19 @@ public class BookCopyController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown copy status: " + status);
         }
         BookCopy copy = findCopy(id);
+        Integer onLoan = jdbc.queryForObject("""
+            SELECT COUNT(*) FROM borrowings
+            WHERE copy_id = ? AND return_date IS NULL
+              AND borrowing_status IN ('ACTIVE', 'OVERDUE')
+            """, Integer.class, id);
+        if (onLoan != null && onLoan > 0) {
+            // Flipping a loaned copy to AVAILABLE would let the issue
+            // procedure hand it to a second member; LOST/DAMAGED while on
+            // loan would corrupt the return flow. The return flow owns the
+            // status until the book comes back.
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Copy is currently on loan; its status is managed by the return flow");
+        }
         copy.setCopyStatus(status);
         return toResponse(copies.save(copy));
     }

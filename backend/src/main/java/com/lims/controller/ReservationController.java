@@ -59,7 +59,7 @@ public class ReservationController {
         }
 
         List<Map<String, Object>> memberRows = jdbc.queryForList(
-            "SELECT membership_status FROM members WHERE member_id = ?", memberId);
+            "SELECT membership_status, expiry_date FROM members WHERE member_id = ?", memberId);
         if (memberRows.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Member not found: " + memberId);
         }
@@ -67,6 +67,29 @@ public class ReservationController {
         if (!"ACTIVE".equals(membershipStatus)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                 "Membership is " + membershipStatus + "; only ACTIVE members can create reservations");
+        }
+        Object expiryRaw = memberRows.get(0).get("expiry_date");
+        if (expiryRaw != null) {
+            java.time.LocalDate expiry = expiryRaw instanceof java.sql.Date sqlDate
+                ? sqlDate.toLocalDate()
+                : java.time.LocalDate.parse(expiryRaw.toString().substring(0, 10));
+            if (expiry.isBefore(java.time.LocalDate.now())) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Membership expired on " + expiry + "; renew the membership before reserving");
+            }
+        }
+
+        Integer bookExists = jdbc.queryForObject(
+            "SELECT COUNT(*) FROM books WHERE book_id = ?", Integer.class, request.bookId());
+        if (bookExists == null || bookExists == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Book not found: " + request.bookId());
+        }
+        List<Map<String, Object>> availability = jdbc.queryForList(
+            "SELECT available_copies FROM vw_available_books WHERE book_id = ?", request.bookId());
+        if (!availability.isEmpty()
+            && ((Number) availability.get(0).get("available_copies")).longValue() > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Copies of this book are available; reservations are only for books currently on loan");
         }
 
         Integer pending = jdbc.queryForObject("""
