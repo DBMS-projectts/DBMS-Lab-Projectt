@@ -41,6 +41,39 @@
           <label>Email<input name="email" type="email" autocomplete="username" required></label>
           <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
           <button type="submit">Login</button>
+          <p class="auth-links">
+            <button id="show-register" type="button" class="link-button">Create an account</button> ·
+            <button id="show-forgot" type="button" class="link-button">Forgot password?</button>
+          </p>
+        </form>
+        <form id="register-form" class="login-form" hidden>
+          <div class="login-head">
+            <h2 class="panel-heading">Create account</h2>
+            <button id="register-back" type="button" class="link-button">&larr; Back to sign in</button>
+          </div>
+          <p class="message">Use your university email. Students: <em>@ugrad.iiuc.ac.bd</em> · Teachers and staff: <em>@iiuc.ac.bd</em>. We email a 6-digit code to verify it is yours.</p>
+          <label>Email<input name="email" type="email" autocomplete="email" required></label>
+          <button id="register-send-code" type="button">Email me a code</button>
+          <div id="register-step2" hidden>
+            <label>6-digit code<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>
+            <label>Full name<input name="fullName" maxlength="150" required></label>
+            <label>Phone<input name="phone" maxlength="25"></label>
+            <label>Password<input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+            <button type="submit">Verify &amp; create account</button>
+          </div>
+        </form>
+        <form id="forgot-form" class="login-form" hidden>
+          <div class="login-head">
+            <h2 class="panel-heading">Reset password</h2>
+            <button id="forgot-back" type="button" class="link-button">&larr; Back to sign in</button>
+          </div>
+          <label>Email<input name="email" type="email" autocomplete="email" required></label>
+          <button id="forgot-send-code" type="button">Email me a code</button>
+          <div id="forgot-step2" hidden>
+            <label>6-digit code<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>
+            <label>New password<input name="newPassword" type="password" autocomplete="new-password" minlength="8" required></label>
+            <button type="submit">Reset password</button>
+          </div>
         </form>
         <p id="auth-message" class="message" role="status">Choose a panel above, then sign in with the account for that panel.</p>
       </div>
@@ -86,6 +119,68 @@
         <button type="submit">Save book</button>
       </form>
       <p id="form-message" class="message" role="status"></p>
+    </section>
+    <section id="my-library" class="patron-panel" hidden>
+      <div class="section-head"><div><p class="eyebrow">MY LIBRARY</p><h2>My loans, fines &amp; reservations</h2></div></div>
+      <p id="my-message" class="message" role="status"></p>
+      <h3>My loans</h3>
+      <table class="patron-table">
+        <thead><tr><th>Book</th><th>Accession</th><th>Issued</th><th>Due</th><th>Status</th></tr></thead>
+        <tbody id="my-loans-body"></tbody>
+      </table>
+      <h3>My fines</h3>
+      <table class="patron-table">
+        <thead><tr><th>Book</th><th>Fine</th><th>Paid</th><th>Balance due</th><th>Status</th></tr></thead>
+        <tbody id="my-fines-body"></tbody>
+      </table>
+      <h3>My reservations</h3>
+      <table class="patron-table">
+        <thead><tr><th>Book</th><th>Reserved on</th><th>Status</th><th></th></tr></thead>
+        <tbody id="my-reservations-body"></tbody>
+      </table>
+    </section>
+    <section id="circulation" class="patron-panel" hidden>
+      <div class="section-head"><div><p class="eyebrow">CIRCULATION DESK</p><h2>Issue, return &amp; fines</h2></div></div>
+      <p id="circ-message" class="message" role="status"></p>
+      <h3>Issue a book</h3>
+      <form id="issue-form" class="book-form">
+        <label>Member ID<input name="memberId" type="number" min="1" required></label>
+        <label>Accession number<input name="accession" maxlength="50" required></label>
+        <button type="submit">Issue</button>
+      </form>
+      <h3>Active loans</h3>
+      <table class="patron-table">
+        <thead><tr><th>Member</th><th>Book</th><th>Accession</th><th>Due</th><th>Status</th><th></th></tr></thead>
+        <tbody id="active-loans-body"></tbody>
+      </table>
+      <h3>Member fines</h3>
+      <form id="fine-lookup-form" class="book-form">
+        <label>Member ID<input name="memberId" type="number" min="1" required></label>
+        <button type="submit">Look up fines</button>
+      </form>
+      <div id="fine-lookup-result"></div>
+      <h3>Reports</h3>
+      <form id="report-form" class="book-form">
+        <label>Report<select name="report">
+          <option value="inventory">Inventory</option>
+          <option value="borrowing-history">Borrowing history</option>
+          <option value="overdue">Overdue loans</option>
+          <option value="member-activity">Member activity</option>
+          <option value="fine-collection">Fine collection</option>
+          <option value="most-borrowed">Most borrowed</option>
+          <option value="reservations">Reservations</option>
+        </select></label>
+        <button type="submit">View report</button>
+        <button id="report-download" type="button">Download CSV</button>
+      </form>
+      <div id="report-result"></div>
+      <div id="audit-wrap" hidden>
+        <h3>Audit log (admin)</h3>
+        <table class="patron-table">
+          <thead><tr><th>When</th><th>User</th><th>Action</th><th>Path</th><th>Status</th></tr></thead>
+          <tbody id="audit-body"></tbody>
+        </table>
+      </div>
     </section>
     <section id="patron" class="patron-panel" hidden>
       <div class="section-head"><div><p class="eyebrow">UNIVERSITY PATRONS</p><h2>Student directory &amp; departments</h2></div></div>
@@ -178,6 +273,7 @@
   </main>
   <footer>Library Information Management System · University DBMS Project</footer>
   <script src="app.js"></script>
+  <script src="panels.js"></script>
   <script src="ai-chat.js"></script>
   <script src="patron.js"></script>
 </body>

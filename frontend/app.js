@@ -65,6 +65,13 @@ function renderBooks(books) {
       authors.textContent = "By " + book.authors.map(author => author.name).join(", ");
       card.append(authors);
     }
+    if (window.currentMe && window.currentMe.memberId && !isStaff) {
+      const reserve = document.createElement("button");
+      reserve.type = "button";
+      reserve.textContent = "Reserve";
+      reserve.addEventListener("click", () => reserveBook(book.id, reserve));
+      card.append(reserve);
+    }
     if (isStaff) {
       const remove = document.createElement("button");
       remove.className = "delete-button";
@@ -95,7 +102,9 @@ async function loadBooks(search = "") {
   try {
     const params = new URLSearchParams();
     if (search.trim()) params.set("search", search.trim());
-    const books = await api("/books" + (params.size ? "?" + params : ""));
+    // Guests browse the public catalogue; signed-in users use the full one.
+    const base = authToken() ? "/books" : "/public/books";
+    const books = await api(base + (params.size ? "?" + params : ""));
     if (!Array.isArray(books)) throw new Error("Unexpected API response");
     renderBooks(books);
   } catch (error) {
@@ -189,6 +198,17 @@ async function loadAuthors() {
 authorSearch.addEventListener("input", renderAuthorList);
 /* ---- end authors picker -------------------------------------------------- */
 
+async function reserveBook(bookId, button) {
+  button.disabled = true;
+  try {
+    await api("/reservations", { method: "POST", body: JSON.stringify({ bookId }) });
+    button.textContent = "Reserved ✓";
+    if (window.loadMemberPanels) await window.loadMemberPanels();
+  } catch (error) {
+    button.disabled = false;
+    showMessage("Could not reserve: " + error.message);
+  }
+}
 async function deleteBook(id) {
   if (!window.confirm("Delete this book? Books with copies or borrowing history cannot be deleted.")) return;
   try { await api("/books/" + encodeURIComponent(id), { method: "DELETE" }); await loadBooks(input.value); }
@@ -234,6 +254,7 @@ async function loadDashboard() {
   }
 }
 function showLoggedIn(me) {
+  window.currentMe = me;
   isStaff = ["ADMIN", "LIBRARIAN"].includes(String(me.role || "").toUpperCase());
   adminPanel.hidden = !isStaff;
   loginBox.hidden = true;
@@ -243,6 +264,7 @@ function showLoggedIn(me) {
   authMessage.textContent = "";
 }
 function showLoggedOut() {
+  window.currentMe = null;
   isStaff = false;
   adminPanel.hidden = true;
   loginBox.hidden = false;
@@ -290,14 +312,15 @@ changePanelButton.addEventListener("click", () => {
   showRolePicker();
 });
 async function refreshAll() {
-  await Promise.allSettled([
-    loadBooks(input.value),
-    loadOptions("/categories", "categoryId", "Choose category"),
-    loadOptions("/publishers", "publisherId", "No publisher"),
-    loadAuthors(),
-    loadDashboard(),
-    window.loadPatronSection ? window.loadPatronSection() : Promise.resolve()
-  ]);
+  const jobs = [loadBooks(input.value), loadDashboard(),
+    window.loadPatronSection ? window.loadPatronSection() : Promise.resolve(),
+    window.loadMemberPanels ? window.loadMemberPanels() : Promise.resolve(),
+    window.loadStaffPanels ? window.loadStaffPanels() : Promise.resolve()];
+  if (isStaff) {
+    jobs.push(loadOptions("/categories", "categoryId", "Choose category"),
+      loadOptions("/publishers", "publisherId", "No publisher"), loadAuthors());
+  }
+  await Promise.allSettled(jobs);
 }
 loginForm.addEventListener("submit", async event => {
   event.preventDefault();
@@ -362,6 +385,73 @@ bookForm.addEventListener("submit", async event => {
     await loadBooks(input.value);
   } catch (error) { formMessage.textContent = "Could not save book: " + error.message; }
 });
+/* ---- Email-code registration and password reset (Phase 2 endpoints) ------
+   Both flows are two steps in one form: request a code, then submit it.
+   The request endpoints answer generically, so the step-2 fields are shown
+   whenever the request did not fail outright - the code itself is the
+   proof, checked by the verify/reset call. */
+const registerForm = document.getElementById("register-form");
+const forgotForm = document.getElementById("forgot-form");
+function showAuthForm(which) {
+  loginForm.hidden = which !== "login";
+  registerForm.hidden = which !== "register";
+  forgotForm.hidden = which !== "forgot";
+  rolePicker.hidden = true;
+  if (which === "login") showRolePicker();
+}
+document.getElementById("show-register").addEventListener("click", () => { showAuthForm("register"); authMessage.textContent = ""; });
+document.getElementById("show-forgot").addEventListener("click", () => { showAuthForm("forgot"); authMessage.textContent = ""; });
+document.getElementById("register-back").addEventListener("click", () => showAuthForm("login"));
+document.getElementById("forgot-back").addEventListener("click", () => showAuthForm("login"));
+async function requestCode(form, path, stepId) {
+  const email = new FormData(form).get("email").trim();
+  authMessage.textContent = "Sending code…";
+  try {
+    await api(path, { method: "POST", body: JSON.stringify({ email }) });
+    document.getElementById(stepId).hidden = false;
+    authMessage.textContent = "If the address can use this, a 6-digit code is on its way. In local development without mail settings, the code is printed in the backend console.";
+  } catch (error) {
+    authMessage.textContent = "Could not send a code: " + error.message;
+  }
+}
+document.getElementById("register-send-code").addEventListener("click", () => requestCode(registerForm, "/auth/register/request-code", "register-step2"));
+document.getElementById("forgot-send-code").addEventListener("click", () => requestCode(forgotForm, "/auth/forgot-password/request-code", "forgot-step2"));
+registerForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  const data = new FormData(registerForm);
+  authMessage.textContent = "Creating account…";
+  try {
+    await api("/auth/register/verify", { method: "POST", body: JSON.stringify({
+      email: data.get("email").trim(), code: data.get("code").trim(),
+      fullName: data.get("fullName").trim(), phone: data.get("phone").trim() || null,
+      password: data.get("password")
+    }) });
+    registerForm.reset();
+    document.getElementById("register-step2").hidden = true;
+    showAuthForm("login");
+    authMessage.textContent = "Account created. Choose your panel and sign in.";
+  } catch (error) {
+    authMessage.textContent = "Registration failed: " + error.message;
+  }
+});
+forgotForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  const data = new FormData(forgotForm);
+  authMessage.textContent = "Resetting password…";
+  try {
+    await api("/auth/forgot-password/reset", { method: "POST", body: JSON.stringify({
+      email: data.get("email").trim(), code: data.get("code").trim(),
+      newPassword: data.get("newPassword")
+    }) });
+    forgotForm.reset();
+    document.getElementById("forgot-step2").hidden = true;
+    showAuthForm("login");
+    authMessage.textContent = "Password reset. Sign in with the new password.";
+  } catch (error) {
+    authMessage.textContent = "Reset failed: " + error.message;
+  }
+});
+
 (async function init() {
   if (authToken()) {
     try {
