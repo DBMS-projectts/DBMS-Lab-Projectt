@@ -69,11 +69,12 @@
     if (!question) return;
     add("user", question);
     input.value = "";
-    if (!authToken()) { add("bot", "Please login first."); return; }
     const pending = add("bot", "Thinking…");
     send.disabled = true;
     try {
-      const result = await api("/ai/chat", { method: "POST", body: JSON.stringify({ question }) });
+      // Guests get the limited public chat (book search + rules only).
+      const path = authToken() ? "/ai/chat" : "/ai/public-chat";
+      const result = await api(path, { method: "POST", body: JSON.stringify({ question }) });
       pending.textContent = result.answer;
     } catch (error) {
       pending.textContent = "Sorry, could not answer: " + error.message;

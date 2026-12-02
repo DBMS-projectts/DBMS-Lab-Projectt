@@ -39,6 +39,27 @@ public class FineController {
         @Size(max = 255) String reason
     ) {}
 
+    /** The signed-in member's own fine balances, with book titles. */
+    @GetMapping("/my")
+    public List<Map<String, Object>> getMyFines(Authentication authentication) {
+        List<Long> ids = jdbc.query(
+            "SELECT member_id FROM members m JOIN users u ON u.user_id = m.user_id WHERE u.email = ?",
+            (rs, rowNum) -> rs.getLong("member_id"), authentication.getName());
+        if (ids.isEmpty()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.FORBIDDEN, "This account has no library membership");
+        }
+        return jdbc.queryForList("""
+            SELECT fb.fine_id, b.title, fb.fine_amount, fb.total_paid, fb.balance_due, fb.fine_status
+            FROM vw_fine_balances fb
+            JOIN borrowings br ON br.borrowing_id = fb.borrowing_id
+            JOIN book_copies bc ON bc.copy_id = br.copy_id
+            JOIN books b ON b.book_id = bc.book_id
+            WHERE br.member_id = ?
+            ORDER BY fb.fine_id DESC
+            """, ids.get(0));
+    }
+
     @GetMapping
     public List<Map<String, Object>> getFineBalances() {
         return jdbc.queryForList("SELECT * FROM vw_fine_balances ORDER BY fine_id DESC");
