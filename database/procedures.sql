@@ -14,6 +14,7 @@ CREATE PROCEDURE sp_issue_book(
 )
 BEGIN
   DECLARE v_member_status VARCHAR(20);
+  DECLARE v_expiry_date DATE;
   DECLARE v_max_books INT;
   DECLARE v_loan_days INT;
   DECLARE v_loan_months INT;
@@ -21,6 +22,8 @@ BEGIN
   DECLARE v_copy_status VARCHAR(20);
   DECLARE v_borrowing_id BIGINT;
   DECLARE v_due_date DATE;
+  DECLARE v_unpaid DECIMAL(10,2);
+  DECLARE v_overdue_count INT;
 
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
@@ -36,8 +39,8 @@ BEGIN
 
   START TRANSACTION;
 
-  SELECT m.membership_status, mt.max_books, mt.borrowing_days, mt.borrowing_months
-    INTO v_member_status, v_max_books, v_loan_days, v_loan_months
+  SELECT m.membership_status, m.expiry_date, mt.max_books, mt.borrowing_days, mt.borrowing_months
+    INTO v_member_status, v_expiry_date, v_max_books, v_loan_days, v_loan_months
   FROM members m
   JOIN member_types mt ON mt.member_type_id = m.member_type_id
   WHERE m.member_id = p_member_id
@@ -45,6 +48,10 @@ BEGIN
 
   IF v_member_status <> 'ACTIVE' THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Member is not active';
+  END IF;
+
+  IF v_expiry_date IS NOT NULL AND v_expiry_date < CURRENT_DATE THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Membership has expired';
   END IF;
 
   SELECT copy_status INTO v_copy_status
@@ -63,6 +70,29 @@ BEGIN
 
   IF v_active_count >= v_max_books THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Member has reached the borrowing limit';
+  END IF;
+
+  -- A member who owes the library money must settle it before taking
+  -- another book (the same rule clearance already enforces).
+  SELECT COALESCE(SUM(fb.balance_due), 0) INTO v_unpaid
+  FROM vw_fine_balances fb
+  JOIN borrowings br ON br.borrowing_id = fb.borrowing_id
+  WHERE br.member_id = p_member_id
+    AND fb.fine_status IN ('UNPAID','PARTIALLY_PAID');
+
+  IF v_unpaid > 0 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Member has unpaid fines; issue is blocked until the balance is settled';
+  END IF;
+
+  SELECT COUNT(*) INTO v_overdue_count
+  FROM borrowings
+  WHERE member_id = p_member_id
+    AND borrowing_status = 'ACTIVE'
+    AND return_date IS NULL
+    AND due_date < CURRENT_DATE;
+
+  IF v_overdue_count > 0 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Member has overdue books; return them before borrowing more';
   END IF;
 
   IF v_loan_months > 0 THEN
@@ -90,6 +120,9 @@ BEGIN
   DECLARE v_loan_days INT;
   DECLARE v_loan_months INT;
   DECLARE v_new_due_date DATE;
+  DECLARE v_member_id BIGINT;
+  DECLARE v_book_id BIGINT;
+  DECLARE v_waiting INT;
 
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
@@ -105,9 +138,9 @@ BEGIN
 
   START TRANSACTION;
 
-  SELECT b.borrowing_status, b.due_date, b.renewal_count,
+  SELECT b.borrowing_status, b.due_date, b.renewal_count, b.member_id,
          mt.borrowing_days, mt.borrowing_months
-    INTO v_status, v_due_date, v_renewal_count, v_loan_days, v_loan_months
+    INTO v_status, v_due_date, v_renewal_count, v_member_id, v_loan_days, v_loan_months
   FROM borrowings b
   JOIN members m ON m.member_id = b.member_id
   JOIN member_types mt ON mt.member_type_id = m.member_type_id
@@ -124,6 +157,23 @@ BEGIN
 
   IF v_renewal_count >= 2 THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Maximum two renewals allowed';
+  END IF;
+
+  -- If another member is queued for this book, the current holder cannot
+  -- extend the loan past them.
+  SELECT bc.book_id INTO v_book_id
+  FROM borrowings b
+  JOIN book_copies bc ON bc.copy_id = b.copy_id
+  WHERE b.borrowing_id = p_borrowing_id;
+
+  SELECT COUNT(*) INTO v_waiting
+  FROM reservations
+  WHERE book_id = v_book_id
+    AND reservation_status = 'PENDING'
+    AND member_id <> v_member_id;
+
+  IF v_waiting > 0 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Another member is waiting for this book; renewal is not allowed';
   END IF;
 
   IF v_loan_months > 0 THEN
