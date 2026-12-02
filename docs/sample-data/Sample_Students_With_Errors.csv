@@ -1,0 +1,7 @@
+student_id,full_name,department,email,phone,admission_year,session,enrollment_status
+DEMO-C259001,Valid Sample Row,CSE,demo-c259001@demo.local,01710000901,2025,Autumn-2025,ENROLLED
+DEMO-C259001,Duplicate Of Previous Row,CSE,demo-c259002@demo.local,01710000902,2025,Autumn-2025,ENROLLED
+DEMO-C259003,Unknown Department Row,XXX,demo-c259003@demo.local,01710000903,2025,Autumn-2025,ENROLLED
+DEMO-C259004,Invalid Email Row,CSE,not-an-email,01710000904,2025,Autumn-2025,ENROLLED
+DEMO-C259005,,CSE,demo-c259005@demo.local,01710000905,2025,Autumn-2025,ENROLLED
+DEMO-C259006,Invalid Year Row,BBA,demo-b259006@demo.local,01710000906,1800,Autumn-2025,ENROLLED

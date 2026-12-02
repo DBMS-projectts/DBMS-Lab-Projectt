@@ -39,3 +39,16 @@ Emails follow `<id>@ugrad.iiuc.ac.bd`.
 
 Per department: 75 students (40 male / 35 female), matching the size of
 the real Law Autumn-2026 dataset (75 patrons).
+
+## Updates (2026-12-03)
+
+- All demo emails now use the `demo.local` domain (`<id lowercase>@demo.local`),
+  so demo data never touches a real IIUC mailbox. `demo.local` is accepted as a
+  student domain only under the `demo` Spring profile.
+- A few rows per department carry non-ENROLLED statuses (GRADUATED, SUSPENDED)
+  so status filters have something to show.
+- `Sample_Students_With_Errors.csv` holds six designed rows (one valid, plus
+  duplicate ID, unknown department, invalid email, missing name and invalid
+  year) for demonstrating the import error report.
+- The Arabic Language & Literature file is `Sample_Students_Arabic.csv`
+  (department code ALL).
