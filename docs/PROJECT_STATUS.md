@@ -15,7 +15,7 @@ regression checks have passed.
 - Seed data plus SQL views, stored procedures and triggers.
 - Migration `001` (borrowing rules + renewals) and migration `002`
   (cover images, `NOT_FOR_LOAN` copies, member roles, audit log,
-  reporting views, demo accounts).
+  reporting views).
 - Migration `003` (AI chat log + intent-usage view), migration `004`
   (catalogue categories/publishers expansion) and migration `005`
   (pending-reservation unique key).
@@ -169,19 +169,18 @@ a partially waived fine stays `PARTIALLY_PAID`.
 - Sessions are stateless; the demo frontend stores the Basic token in
   `sessionStorage` only.
 
-## Demo accounts (sample data — coursework only)
+## First admin and demo accounts
 
-Created by `database/migrations/002_completion_features.sql`:
+No accounts with published passwords ship in the migrations any more
+(the Phase 2 change removed the demo accounts from migration `002`).
+To create the **first ADMIN**, set the environment variables
+`LIMS_ADMIN_EMAIL` and `LIMS_ADMIN_PASSWORD` before the first backend
+start; the account is created at startup only when no ADMIN exists yet,
+and the variables can be unset afterwards.
 
-| Email | Password | Role | Notes |
-|---|---|---|---|
-| admin@lims.local | admin123 | ADMIN | Full access incl. audit log |
-| librarian@lims.local | libra123 | LIBRARIAN | Staff operations |
-| student@ugrad.iiuc.ac.bd | student123 | STUDENT | Has a STUDENT membership |
-
-Change or delete these accounts before any real use. The older seed user
-`admin@example.com` still has the placeholder hash from `seed.sql` and
-cannot log in until a real BCrypt hash is set.
+Demo accounts for the viva live only in the demo database (demo data,
+Phase 5), never in `lims_db`. `seed.sql` creates no login accounts at
+all - only reference data and the sample catalogue.
 
 ## Local setup
 
@@ -229,8 +228,8 @@ cannot log in until a real BCrypt hash is set.
    `LibraryManagementApplication`, or from the `backend/` folder run
    `mvn spring-boot:run`. The API listens on port 8080.
 5. Serve the `frontend/` folder on port 5500 (for example with VS Code
-   Live Server) and open `index.html`. Log in with a demo account to load
-   the catalogue and dashboard.
+   Live Server) and open `index.html`. Log in with the bootstrap admin
+   (or a registered account) to load the catalogue and dashboard.
 
 ## Important limitations / verification
 
