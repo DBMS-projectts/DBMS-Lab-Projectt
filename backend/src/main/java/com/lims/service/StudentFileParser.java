@@ -123,23 +123,29 @@ public class StudentFileParser {
     private ParsedFile parseExcel(MultipartFile file) throws IOException {
         try (InputStream input = file.getInputStream();
              Workbook workbook = WorkbookFactory.create(input)) {
-            Sheet sheet = workbook.getSheetAt(0);
+            Sheet sheet = pickSheet(workbook);
             DataFormatter formatter = new DataFormatter();
-            List<String> headers = List.of();
-            List<List<String>> rows = new ArrayList<>();
-            boolean headerRead = false;
+            List<List<String>> allRows = new ArrayList<>();
             for (Row row : sheet) {
                 List<String> values = new ArrayList<>();
-                int width = headerRead ? headers.size() : row.getLastCellNum();
+                int width = Math.max(row.getLastCellNum(), 0);
                 for (int c = 0; c < width; c++) {
                     values.add(formatter.formatCellValue(row.getCell(c)).trim());
                 }
-                if (!headerRead) {
-                    headers = values;
-                    headerRead = true;
-                } else {
-                    rows.add(values);
+                allRows.add(values);
+            }
+            int headerIndex = detectHeaderRow(allRows);
+            if (headerIndex < 0) {
+                return new ParsedFile(List.of(), List.of());
+            }
+            List<String> headers = allRows.get(headerIndex);
+            List<List<String>> rows = new ArrayList<>();
+            for (int i = headerIndex + 1; i < allRows.size(); i++) {
+                List<String> values = normalizeWidth(allRows.get(i), headers.size());
+                if (values.stream().allMatch(String::isBlank)) {
+                    continue; // trailing blank lines in real admission sheets
                 }
+                rows.add(values);
             }
             return new ParsedFile(headers, rows);
         } catch (ParseException ex) {
@@ -147,6 +153,44 @@ public class StudentFileParser {
         } catch (Exception ex) {
             throw new ParseException("Could not read the uploaded file as an Excel workbook");
         }
+    }
+
+    /**
+     * Admission workbooks (like the IIUC lists in docs/sample-data) carry a
+     * cover sheet first; the students live on the sheet named
+     * "Students List". Fall back to the first sheet that has any rows.
+     */
+    private static Sheet pickSheet(Workbook workbook) {
+        Sheet named = workbook.getSheet("Students List");
+        if (named != null) {
+            return named;
+        }
+        for (int i = 0; i < workbook.getNumberOfSheets(); i++) {
+            Sheet candidate = workbook.getSheetAt(i);
+            if (candidate.getPhysicalNumberOfRows() > 0) {
+                return candidate;
+            }
+        }
+        return workbook.getSheetAt(0);
+    }
+
+    /**
+     * Finds the header row by scanning the first 15 rows for a cell that is
+     * "ID No" or "Name" (the admission sheets put six cover rows above the
+     * header). Falls back to the first row, the previous behaviour, so
+     * simple one-sheet files keep working.
+     */
+    private static int detectHeaderRow(List<List<String>> rows) {
+        int limit = Math.min(rows.size(), 15);
+        for (int i = 0; i < limit; i++) {
+            for (String cell : rows.get(i)) {
+                String value = cell == null ? "" : cell.trim().toLowerCase();
+                if (value.equals("id no") || value.equals("name")) {
+                    return i;
+                }
+            }
+        }
+        return rows.isEmpty() ? -1 : 0;
     }
 
     private static List<String> trimAll(List<String> values) {

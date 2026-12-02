@@ -60,7 +60,8 @@ public class StudentImportService {
     private static final Map<String, Set<String>> HEADER_ALIASES = Map.of(
         "studentId", Set.of("studentid", "id", "idno", "studentno", "cardnumber"),
         "fullName", Set.of("fullname", "name", "studentname"),
-        "department", Set.of("department", "departmentcode", "dept", "departmentname"),
+        "department", Set.of("department", "departmentcode", "dept", "departmentname",
+            "fistchoice", "firstchoice"),
         "batch", Set.of("batch"),
         "academicSession", Set.of("academicsession", "session", "semester"),
         "email", Set.of("email", "emailaddress"),
