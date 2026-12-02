@@ -12,7 +12,13 @@ import com.lims.repository.MemberRepository;
 import com.lims.repository.MemberTypeRepository;
 import com.lims.repository.RoleRepository;
 import com.lims.repository.UserRepository;
+import com.lims.security.LoginAttemptService;
+import com.lims.service.VerificationService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -21,6 +27,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -38,29 +45,144 @@ public class AuthController {
     private final MemberTypeRepository memberTypes;
     private final MemberRepository members;
     private final PasswordEncoder passwordEncoder;
+    private final VerificationService verifications;
+    private final LoginAttemptService loginAttempts;
+    private final List<String> studentDomains;
+    private final List<String> teacherDomains;
 
     public AuthController(UserRepository users, RoleRepository roles,
                           MemberTypeRepository memberTypes, MemberRepository members,
-                          PasswordEncoder passwordEncoder) {
+                          PasswordEncoder passwordEncoder,
+                          VerificationService verifications,
+                          LoginAttemptService loginAttempts,
+                          @Value("${lims.auth.student-domains}") List<String> studentDomains,
+                          @Value("${lims.auth.teacher-domains}") List<String> teacherDomains) {
         this.users = users;
         this.roles = roles;
         this.memberTypes = memberTypes;
         this.members = members;
         this.passwordEncoder = passwordEncoder;
+        this.verifications = verifications;
+        this.loginAttempts = loginAttempts;
+        this.studentDomains = studentDomains;
+        this.teacherDomains = teacherDomains;
     }
 
+    public record CodeRequest(@NotBlank @Email String email) {
+    }
+
+    public record RegisterVerifyRequest(
+        @NotBlank @Size(max = 120) String fullName,
+        @NotBlank @Email @Size(max = 150) String email,
+        @NotBlank @Size(min = 8, max = 100) String password,
+        @Size(max = 25) String phone,
+        @NotBlank String code
+    ) {
+    }
+
+    public record ResetPasswordRequest(
+        @NotBlank @Email String email,
+        @NotBlank String code,
+        @NotBlank @Size(min = 8, max = 100) String newPassword
+    ) {
+    }
+
+    /**
+     * Staff-side account creation (the endpoint itself is staff-only since
+     * Phase 2): self-registration goes through the email-code flow below,
+     * which derives the role from the verified domain instead of trusting
+     * a caller-supplied role.
+     */
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
     public ProfileResponse register(@Valid @RequestBody RegisterRequest request) {
-        String email = request.email().trim().toLowerCase();
-        if (users.existsByEmail(email)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email is already registered");
-        }
         String roleName = request.roleName().trim().toUpperCase();
         if (!PUBLIC_REGISTRATION_ROLES.contains(roleName)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                 "This role cannot be assigned through public registration");
+        }
+        return createAccount(request.fullName(), request.email(), request.password(),
+            request.phone(), roleName);
+    }
+
+    @PostMapping("/register/request-code")
+    public Map<String, String> registerRequestCode(@Valid @RequestBody CodeRequest request) {
+        String email = request.email().trim().toLowerCase();
+        if (roleForDomain(email) == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "This email domain cannot self-register. Students use their IIUC student "
+                    + "email; anyone else can ask the library staff to create an account.");
+        }
+        // Generic answer either way, so the endpoint cannot be used to
+        // probe which emails already have accounts.
+        if (!users.existsByEmail(email)) {
+            verifications.requestCode(email, VerificationService.PURPOSE_REGISTER);
+        }
+        return Map.of("message", "If this email can be registered, a verification code has been sent.");
+    }
+
+    @PostMapping("/register/verify")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
+    public ProfileResponse registerVerify(@Valid @RequestBody RegisterVerifyRequest request) {
+        String email = request.email().trim().toLowerCase();
+        String roleName = roleForDomain(email);
+        if (roleName == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "This email domain cannot self-register.");
+        }
+        if (users.existsByEmail(email)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email is already registered");
+        }
+        verifications.verifyCode(email, VerificationService.PURPOSE_REGISTER, request.code());
+        return createAccount(request.fullName(), email, request.password(), request.phone(), roleName);
+    }
+
+    @PostMapping("/forgot-password/request-code")
+    public Map<String, String> forgotPasswordRequestCode(@Valid @RequestBody CodeRequest request) {
+        String email = request.email().trim().toLowerCase();
+        if (users.existsByEmail(email)) {
+            verifications.requestCode(email, VerificationService.PURPOSE_PASSWORD_RESET);
+        }
+        return Map.of("message", "If an account exists for this email, a verification code has been sent.");
+    }
+
+    @PostMapping("/forgot-password/reset")
+    @Transactional
+    public Map<String, String> forgotPasswordReset(@Valid @RequestBody ResetPasswordRequest request) {
+        String email = request.email().trim().toLowerCase();
+        verifications.verifyCode(email, VerificationService.PURPOSE_PASSWORD_RESET, request.code());
+        User user = users.findByEmail(email)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Invalid or expired verification code"));
+        user.setPasswordHash(passwordEncoder.encode(request.newPassword()));
+        users.save(user);
+        loginAttempts.recordSuccess(email);
+        return Map.of("message", "Password has been reset. You can log in now.");
+    }
+
+    /** The role a verified email domain maps to, or null when it may not self-register. */
+    private String roleForDomain(String email) {
+        int at = email.lastIndexOf('@');
+        if (at < 0) {
+            return null;
+        }
+        String domain = email.substring(at + 1);
+        if (studentDomains.stream().anyMatch(domain::equalsIgnoreCase)) {
+            return "STUDENT";
+        }
+        if (teacherDomains.stream().anyMatch(domain::equalsIgnoreCase)) {
+            return "TEACHER";
+        }
+        return null;
+    }
+
+    private ProfileResponse createAccount(String fullName, String emailValue, String rawPassword,
+                                          String phone, String roleName) {
+        String email = emailValue.trim().toLowerCase();
+        if (users.existsByEmail(email)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email is already registered");
         }
         Role role = roles.findByName(roleName)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown role: " + roleName));
@@ -82,10 +204,10 @@ public class AuthController {
 
         User user = new User();
         user.setRole(role);
-        user.setFullName(request.fullName().trim());
+        user.setFullName(fullName.trim());
         user.setEmail(email);
-        user.setPasswordHash(passwordEncoder.encode(request.password()));
-        user.setPhone(request.phone() == null ? null : request.phone().trim());
+        user.setPasswordHash(passwordEncoder.encode(rawPassword));
+        user.setPhone(phone == null ? null : phone.trim());
         user.setActive(true);
         user = users.save(user);
 

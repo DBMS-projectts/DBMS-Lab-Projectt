@@ -37,8 +37,7 @@ import java.util.Set;
 @Service
 @Transactional
 public class MemberService {
-    /** Default password assigned by CSV bulk import; members must change it after first login. */
-    public static final String IMPORT_DEFAULT_PASSWORD = "lims12345";
+    /** Bulk-imported members get a random, unknown password (see importCsv). */
 
     private static final Set<String> MEMBERSHIP_STATUSES = Set.of("ACTIVE", "EXPIRED", "SUSPENDED");
     private static final Set<String> ROLE_PER_TYPE = Set.of("STUDENT", "TEACHER", "GENERAL");
@@ -231,7 +230,7 @@ public class MemberService {
                     continue;
                 }
             }
-            User user = newUser(fullName, normalizedEmail, IMPORT_DEFAULT_PASSWORD, phone,
+            User user = newUser(fullName, normalizedEmail, randomInitialPassword(), phone,
                 roleFor(memberType.getTypeName()));
             newMember(user, memberType, joinDate);
             created++;
@@ -304,6 +303,15 @@ public class MemberService {
                 ((Number) row.get("member_id")).longValue(),
                 ((Number) row.get("active_count")).longValue()));
         return counts;
+    }
+
+    /**
+     * Imported members receive a random password nobody knows - there is
+     * no shared default left to leak. A member sets their own password
+     * through the email-code forgot-password flow (or staff reset it).
+     */
+    private static String randomInitialPassword() {
+        return java.util.UUID.randomUUID().toString();
     }
 
     private User newUser(String fullName, String email, String rawPassword, String phone, Role role) {
