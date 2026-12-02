@@ -38,7 +38,7 @@ A university DBMS project built with MySQL 8, Java 17, Spring Boot, and a respon
 1. For a fresh database, run **`database/setup.sql`** (as root, in MySQL
    Workbench or with `mysql -u root -p < database/setup.sql`). It builds the
    complete `lims_db` in one file — schema, seed, views, stored procedures,
-   triggers and migrations 002-011 in order — and creates the `lims` app
+   triggers and migrations 002-012 in order — and creates the `lims` app
    user. Nothing else is needed; skip to step 2.
    - To run the scripts manually instead, use this order: `schema.sql`,
      `seed.sql`, `views.sql`, `procedures.sql`, `triggers.sql`, then
@@ -46,14 +46,15 @@ A university DBMS project built with MySQL 8, Java 17, Spring Boot, and a respon
      (`database/migrations/008_remove_import_error_raw_data.sql`), `009`
      (`database/migrations/009_add_all_iiuc_departments.sql`) and `010`
      (`database/migrations/010_payment_waiver_reason.sql`), then `011`
-     (`database/migrations/011_issue_renew_rule_enforcement.sql`).
+     (`database/migrations/011_issue_renew_rule_enforcement.sql`), then `012`
+     (`database/migrations/012_fine_payment_audit.sql`).
    - Migration `001` is only for databases created from the older schema;
      do not run it on a fresh schema (its changes are already included).
    - `seed.sql` is repeatable and inserts reference/sample catalogue data
      only; it does not create users or contain placeholder passwords.
    - Migration `002` creates the coursework demo accounts listed in
      `docs/PROJECT_STATUS.md`. Change their passwords before any real use.
-2. The local defaults in `backend/src/main/resources/application.properties` use `lims` / `lims123` for the dedicated local MySQL account. Create that account as described in `docs/PROJECT_STATUS.md`. Set `DB_URL`, `DB_USERNAME` and `DB_PASSWORD` only if you need to override those local defaults; never commit real credentials.
+2. Set the `DB_PASSWORD` environment variable before starting the backend: the committed configuration has no password default (for local development, use the password of the `lims` MySQL account created by `database/setup.sql`). `DB_URL` and `DB_USERNAME` keep local defaults and can also be overridden; never commit real credentials.
 3. From `backend/`, run `mvn clean verify` to verify the backend, then `mvn spring-boot:run` to start it.
 4. Serve `frontend/` with a local static server on port 5500 and log in with a demo account (see the status doc).
 
