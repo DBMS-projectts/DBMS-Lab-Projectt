@@ -37,7 +37,8 @@ class AiServiceRateLimitTest {
     private AiService service() {
         // No API key: any provider call fails fast with 503, which is the
         // failure mode these tests exercise.
-        return new AiService(jdbc, books, new ObjectMapper(), "", "gemini-3.5-flash");
+        return new AiService(jdbc, books, new ObjectMapper(), "", "gemini-3.5-flash",
+            new com.lims.security.GuestRateLimiter());
     }
 
     private void stubUser() {
