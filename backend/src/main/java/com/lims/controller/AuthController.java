@@ -67,11 +67,14 @@ public class AuthController {
 
         MemberType memberType = null;
         if (MEMBER_ROLES.contains(roleName)) {
-            if (request.memberTypeName() == null || request.memberTypeName().isBlank()) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "memberTypeName is required for role " + roleName);
-            }
-            String typeName = request.memberTypeName().trim().toUpperCase();
+            // The member type is DERIVED from the role, never taken from the
+            // request: accepting a caller-supplied type let a STUDENT-role
+            // signup claim ADMIN_STAFF borrowing privileges. MEMBER is the
+            // generic login role and maps to the GENERAL borrowing policy.
+            // (Phase 2 derives the role itself from the verified email
+            // domain; any memberTypeName still sent by old clients is
+            // ignored.)
+            String typeName = "MEMBER".equals(roleName) ? "GENERAL" : roleName;
             memberType = memberTypes.findByTypeName(typeName)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Unknown member type: " + typeName));
