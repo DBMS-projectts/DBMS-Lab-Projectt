@@ -1359,8 +1359,8 @@ CREATE TABLE IF NOT EXISTS email_verifications (
 );
 
 -- ============================================================================
--- App database user (the backend's local defaults use exactly this user,
--- so no environment variables are needed to run the project locally)
+-- App database user. The backend has NO committed password default, so
+-- set DB_PASSWORD=lims123 (this user's password) before starting it.
 -- ============================================================================
 CREATE USER IF NOT EXISTS 'lims'@'localhost' IDENTIFIED BY 'lims123';
 GRANT ALL PRIVILEGES ON lims_db.* TO 'lims'@'localhost';
