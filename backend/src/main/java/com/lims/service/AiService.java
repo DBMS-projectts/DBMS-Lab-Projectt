@@ -10,6 +10,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
+import com.lims.security.GuestRateLimiter;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Service;
@@ -76,12 +77,15 @@ public class AiService {
     private final RestClient http;
     private final String apiKey;
     private final String model;
+    private final GuestRateLimiter guestRateLimiter;
 
     public AiService(JdbcTemplate jdbc, BookService books, ObjectMapper mapper,
                      @Value("${ai.api-key:}") String apiKey,
-                     @Value("${ai.model:gemini-3.5-flash}") String model) {
+                     @Value("${ai.model:gemini-3.5-flash}") String model,
+                     GuestRateLimiter guestRateLimiter) {
         this.jdbc = jdbc;
         this.books = books;
+        this.guestRateLimiter = guestRateLimiter;
         this.mapper = mapper;
         this.apiKey = apiKey;
         this.model = model;
@@ -156,6 +160,36 @@ public class AiService {
         } else {
             jdbc.update("INSERT INTO ai_chat_log(user_id, question, intent, answer) VALUES (?, ?, ?, ?)",
                 userId, question, intent.name(), answer);
+        }
+        return Map.of("answer", answer, "intent", intent.name());
+    }
+
+    /**
+     * Guest chat for the public catalogue: only book search and library
+     * rules are answered - anything personal (loans, fines, recommendations,
+     * overdue lists) needs a login. Guests are rate-limited by IP and are
+     * NOT written to ai_chat_log (its user_id is a non-null FK); the
+     * in-memory limiter is the only record of a guest attempt.
+     */
+    public Map<String, Object> publicChat(String question, String ipAddress) {
+        guestRateLimiter.checkAndRecord(ipAddress == null ? "unknown" : ipAddress);
+
+        JsonNode plan = classify(question);
+        Intent intent = parseIntent(plan.path("intent").asText());
+        String answer;
+        if (intent == Intent.SEARCH_BOOKS || intent == Intent.RULES) {
+            Object data = fetch(intent, plan, null);
+            answer = callModel(ANSWER_SYSTEM,
+                "Question: " + question + "\nIntent: " + intent + "\nData (JSON): " + json(data), 2048);
+        } else if (intent == Intent.OTHER) {
+            answer = "I can help guests with finding books and the library rules. "
+                + "Log in for your loans, fines and recommendations. / "
+                + "Ami guest hishebe boi khuje dite ar library niyom bolte pari; loan, fine ar "
+                + "recommendation er jonno login korun.";
+        } else {
+            answer = "That needs a library account. Guests can search the catalogue and ask "
+                + "about the rules; please log in for loans, fines, recommendations and "
+                + "overdue information.";
         }
         return Map.of("answer", answer, "intent", intent.name());
     }

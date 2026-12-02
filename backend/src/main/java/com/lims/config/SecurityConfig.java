@@ -49,6 +49,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST,
                     "/api/auth/register/request-code", "/api/auth/register/verify",
                     "/api/auth/forgot-password/request-code", "/api/auth/forgot-password/reset").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/public/**").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/ai/public-chat").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/register").hasAnyRole(STAFF)
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
 
