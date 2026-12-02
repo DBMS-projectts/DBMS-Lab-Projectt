@@ -1,0 +1,74 @@
+package com.lims.service;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.PreparedStatementCreator;
+import org.springframework.jdbc.support.KeyHolder;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * The rate limit must count ATTEMPTS, not only successful chats: the log
+ * row is written before the provider is called, so a failing provider
+ * cannot be retried forever for free.
+ */
+@ExtendWith(MockitoExtension.class)
+class AiServiceRateLimitTest {
+    @Mock private JdbcTemplate jdbc;
+    @Mock private BookService books;
+
+    private AiService service() {
+        // No API key: any provider call fails fast with 503, which is the
+        // failure mode these tests exercise.
+        return new AiService(jdbc, books, new ObjectMapper(), "", "gemini-3.5-flash");
+    }
+
+    private void stubUser() {
+        when(jdbc.queryForList(anyString(), anyString()))
+            .thenReturn(List.of(Map.<String, Object>of("user_id", 9L)));
+    }
+
+    @Test
+    void failedProviderCallStillRecordsTheAttempt() {
+        stubUser();
+        when(jdbc.queryForObject(contains("FROM ai_chat_log"), eq(Integer.class), eq(9L)))
+            .thenReturn(0);
+        when(jdbc.update(any(PreparedStatementCreator.class), any(KeyHolder.class))).thenReturn(1);
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+            () -> service().chat("student@ugrad.iiuc.ac.bd", false, "Any book on databases?"));
+
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, ex.getStatusCode());
+        verify(jdbc).update(any(PreparedStatementCreator.class), any(KeyHolder.class));
+    }
+
+    @Test
+    void limitReachedRejectsBeforeAnyAttemptIsRecorded() {
+        stubUser();
+        when(jdbc.queryForObject(contains("FROM ai_chat_log"), eq(Integer.class), eq(9L)))
+            .thenReturn(15);
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+            () -> service().chat("student@ugrad.iiuc.ac.bd", false, "Any book on databases?"));
+
+        assertEquals(HttpStatus.TOO_MANY_REQUESTS, ex.getStatusCode());
+        verify(jdbc, never()).update(any(PreparedStatementCreator.class), any(KeyHolder.class));
+    }
+}

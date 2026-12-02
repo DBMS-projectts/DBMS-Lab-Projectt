@@ -10,6 +10,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestClient;
@@ -17,11 +19,14 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.net.http.HttpClient;
+import java.sql.PreparedStatement;
+import java.sql.Statement;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Library assistant.
@@ -63,6 +68,9 @@ public class AiService {
         """;
 
     private final JdbcTemplate jdbc;
+    /** Serializes the rate-limit check + attempt insert per user. */
+    private final Map<Long, Object> chatLocks = new ConcurrentHashMap<>();
+
     private final BookService books;
     private final ObjectMapper mapper;
     private final RestClient http;
@@ -79,7 +87,9 @@ public class AiService {
         this.model = model;
         HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(client);
-        factory.setReadTimeout(120_000);
+        // 60s is generous for one Gemini answer; the old 120s let a stuck
+        // provider call block a request thread for two full minutes.
+        factory.setReadTimeout(60_000);
         this.http = RestClient.builder().requestFactory(factory).build();
     }
 
@@ -94,12 +104,34 @@ public class AiService {
         Object memberValue = who.get(0).get("member_id");
         Long memberId = memberValue == null ? null : ((Number) memberValue).longValue();
 
-        Integer recent = jdbc.queryForObject(
-            "SELECT COUNT(*) FROM ai_chat_log WHERE user_id = ? AND created_at > NOW() - INTERVAL 10 MINUTE",
-            Integer.class, userId);
-        if (recent != null && recent >= MAX_QUESTIONS_PER_10_MIN) {
-            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
-                "Too many questions. Please wait a few minutes.");
+        // Record the attempt BEFORE calling the provider, inside a per-user
+        // lock: failed or slow provider calls count against the limit too,
+        // and two parallel requests can no longer slip past the count
+        // together (previously only successful chats were logged, after the
+        // fact). The row starts as intent OTHER with an empty answer and is
+        // completed at the end of the call; a failed call leaves the attempt
+        // marker behind, which is exactly what the limit should count.
+        long logId;
+        Object lock = chatLocks.computeIfAbsent(userId, id -> new Object());
+        synchronized (lock) {
+            Integer recent = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM ai_chat_log WHERE user_id = ? AND created_at > NOW() - INTERVAL 10 MINUTE",
+                Integer.class, userId);
+            if (recent != null && recent >= MAX_QUESTIONS_PER_10_MIN) {
+                throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                    "Too many questions. Please wait a few minutes.");
+            }
+            KeyHolder keys = new GeneratedKeyHolder();
+            jdbc.update(connection -> {
+                PreparedStatement ps = connection.prepareStatement(
+                    "INSERT INTO ai_chat_log(user_id, question, intent, answer) VALUES (?, ?, 'OTHER', '')",
+                    Statement.RETURN_GENERATED_KEYS);
+                ps.setLong(1, userId);
+                ps.setString(2, question);
+                return ps;
+            }, keys);
+            Number key = keys.getKey();
+            logId = key == null ? -1 : key.longValue();
         }
 
         JsonNode plan = classify(question);
@@ -118,8 +150,13 @@ public class AiService {
                 "Question: " + question + "\nIntent: " + intent + "\nData (JSON): " + json(data), 2048);
         }
 
-        jdbc.update("INSERT INTO ai_chat_log(user_id, question, intent, answer) VALUES (?, ?, ?, ?)",
-            userId, question, intent.name(), answer);
+        if (logId > 0) {
+            jdbc.update("UPDATE ai_chat_log SET intent = ?, answer = ? WHERE log_id = ?",
+                intent.name(), answer, logId);
+        } else {
+            jdbc.update("INSERT INTO ai_chat_log(user_id, question, intent, answer) VALUES (?, ?, ?, ?)",
+                userId, question, intent.name(), answer);
+        }
         return Map.of("answer", answer, "intent", intent.name());
     }
 
@@ -256,7 +293,7 @@ public class AiService {
         // Gemini's free tier often fails transiently (503 high demand, 429 quota,
         // or a slow answer). Retry those a couple of times before giving up; other
         // HTTP errors (400/403/404) fail immediately.
-        for (int attempt = 1; attempt <= 3; attempt++) {
+        for (int attempt = 1; attempt <= 2; attempt++) {
             try {
                 JsonNode response = http.post()
                     .uri("https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", model)
@@ -287,7 +324,7 @@ public class AiService {
                 boolean transientFailure = !(ex instanceof HttpStatusCodeException statusEx)
                     || statusEx.getStatusCode().value() == 503
                     || statusEx.getStatusCode().value() == 429;
-                if (!transientFailure || attempt == 3) {
+                if (!transientFailure || attempt == 2) {
                     throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "AI service is unavailable right now");
                 }
                 sleepBeforeRetry(attempt);
@@ -297,8 +334,8 @@ public class AiService {
     }
 
     private void sleepBeforeRetry(int attempt) {
-        long delayMillis = attempt == 1 ? 5_000 : 15_000;
-        log.warn("Retrying AI provider call (attempt {} of 3) in {}s", attempt + 1, delayMillis / 1000);
+        long delayMillis = 3_000;
+        log.warn("Retrying AI provider call (attempt {} of 2) in {}s", attempt + 1, delayMillis / 1000);
         try {
             Thread.sleep(delayMillis);
         } catch (InterruptedException ie) {
