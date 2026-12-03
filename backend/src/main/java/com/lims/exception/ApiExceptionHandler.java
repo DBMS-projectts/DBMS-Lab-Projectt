@@ -9,12 +9,31 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ResponseStatusException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.mail.MailException;
 
 import java.sql.SQLException;
 import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
+    private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
+
+    /**
+     * An SMTP failure (server unreachable, authentication rejected, the
+     * message refused) is an upstream problem, not a client error: answer
+     * 502 with one safe detail. The technical cause is logged server-side
+     * only; the exception message never contains the verification code or
+     * the SMTP credentials, so logging it is safe.
+     */
+    @ExceptionHandler(MailException.class)
+    public ProblemDetail handleMail(MailException ex) {
+        log.error("Mail delivery failed: {}", ex.getMessage(), ex);
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY,
+            "The verification email could not be sent. Please try again later.");
+    }
+
     @ExceptionHandler(ResponseStatusException.class)
     public ProblemDetail handleStatus(ResponseStatusException ex) {
         return ProblemDetail.forStatusAndDetail(ex.getStatusCode(), ex.getReason() == null ? "Request failed" : ex.getReason());

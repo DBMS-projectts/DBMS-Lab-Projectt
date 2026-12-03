@@ -68,7 +68,17 @@ public class AuthController {
         this.teacherDomains = teacherDomains;
     }
 
-    public record CodeRequest(@NotBlank @Email String email) {
+    /**
+     * A request for a verification code. {@code fullName} is optional and
+     * only personalises the email greeting; older clients that send just an
+     * email keep working (Jackson leaves the field null).
+     */
+    public record CodeRequest(@NotBlank @Email String email,
+                              @Size(max = 120) String fullName) {
+        /** Email-only shape, kept for existing clients and tests. */
+        public CodeRequest(String email) {
+            this(email, null);
+        }
     }
 
     public record RegisterVerifyRequest(
@@ -117,7 +127,7 @@ public class AuthController {
         // Generic answer either way, so the endpoint cannot be used to
         // probe which emails already have accounts.
         if (!users.existsByEmail(email)) {
-            verifications.requestCode(email, VerificationService.PURPOSE_REGISTER);
+            verifications.requestCode(email, VerificationService.PURPOSE_REGISTER, request.fullName());
         }
         return Map.of("message", "If this email can be registered, a verification code has been sent.");
     }
@@ -143,7 +153,8 @@ public class AuthController {
     public Map<String, String> forgotPasswordRequestCode(@Valid @RequestBody CodeRequest request) {
         String email = request.email().trim().toLowerCase();
         if (users.existsByEmail(email)) {
-            verifications.requestCode(email, VerificationService.PURPOSE_PASSWORD_RESET);
+            String displayName = users.findByEmail(email).map(User::getFullName).orElse(null);
+            verifications.requestCode(email, VerificationService.PURPOSE_PASSWORD_RESET, displayName);
         }
         return Map.of("message", "If an account exists for this email, a verification code has been sent.");
     }

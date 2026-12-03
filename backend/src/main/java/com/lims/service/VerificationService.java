@@ -39,7 +39,13 @@ public class VerificationService {
         this.mail = mail;
     }
 
-    public void requestCode(String email, String purpose) {
+    /**
+     * Creates and emails a fresh code. {@code displayName} only personalises
+     * the email greeting; it may be null (older clients, unknown accounts).
+     * If the email cannot be sent, the mail layer throws and this
+     * transaction rolls back, so no unusable code row is left behind.
+     */
+    public void requestCode(String email, String purpose, String displayName) {
         String normalized = email.trim().toLowerCase();
         Integer sent = jdbc.queryForObject(
             "SELECT COUNT(*) FROM email_verifications "
@@ -54,7 +60,7 @@ public class VerificationService {
             + "WHERE email = ? AND purpose = ? AND consumed_at IS NULL", normalized, purpose);
         jdbc.update("INSERT INTO email_verifications(email, purpose, code_hash, expires_at) "
             + "VALUES (?, ?, ?, NOW() + INTERVAL 10 MINUTE)", normalized, purpose, sha256(code));
-        mail.sendVerificationCode(normalized, code, purpose);
+        mail.sendVerificationCode(normalized, code, purpose, displayName);
     }
 
     public void verifyCode(String email, String purpose, String code) {
@@ -89,8 +95,7 @@ public class VerificationService {
     }
 
     private void consume(long verificationId) {
-        jdbc.update("UPDATE email_verifications SET consumed_at = NOW() WHERE verification_id = ?",
-            verificationId);
+        jdbc.update("UPDATE email_verifications SET consumed_at = NOW() WHERE verification_id = ?", verificationId);
     }
 
     private static ResponseStatusException invalidCode() {

@@ -4,9 +4,11 @@
    credentials authenticate, /auth/me reports the real role, and the login only
    completes when that role belongs to the chosen panel. The backend enforces
    permissions on every request regardless of what this page shows.
-   Create account is a 3-step stepper (IIUC email -> code -> set password) and,
-   like Forgot password, is never offered on the Administrator tab: staff
-   accounts are created by an administrator, not self-registered. */
+   Create account is a 2-step stepper (your details -> verify email): the
+   details are collected first, a 6-digit code is emailed, and the account
+   is created only when the code verifies. Like Forgot password, it is
+   never offered on the Administrator tab: staff accounts are created by
+   an administrator, not self-registered. */
 import { api, probeLogin, toBasicToken, setToken, clearToken, hasToken, ApiError } from "./api.js";
 import { emit, on } from "./events.js";
 import { state } from "./state.js";
@@ -46,6 +48,7 @@ function hideAccountForms() {
    email-code forms instead. The account links only exist outside the
    Administrator tab (enforced again in selectPanel). */
 function showAuthForm(name) {
+  stopCodeCountdown();
   $("login-form").hidden = name !== "login";
   $("auth-links").hidden = name !== "login" || selectedPanel === "admin";
   hideAccountForms();
@@ -73,13 +76,14 @@ function openAuthDialog() {
   $("login-form").elements.email?.focus();
 }
 
-/* --- Create-account stepper: 1 email -> 2 code -> 3 name + password. ------
-   The verify endpoint still receives one payload; the email and code from
-   steps 1-2 ride along in hidden fields of the step-3 form. */
+/* --- Create-account stepper: 1 your details -> 2 verify email. ----------
+   The details from step 1 are kept in memory (pendingRegistration) and in
+   the still-filled form, and are posted once - with the code - when the
+   user verifies. The endpoint payloads are unchanged; request-code may
+   additionally carry the full name so the email can greet the user. */
 function setRegisterStep(step) {
   $("register-request-form").hidden = step !== 1;
   $("register-code-form").hidden = step !== 2;
-  $("register-verify-form").hidden = step !== 3;
   document.querySelectorAll("#register-stepper li").forEach(item => {
     const n = Number(item.dataset.step);
     item.classList.toggle("active", n === step);
@@ -138,10 +142,45 @@ async function submitLogin(event) {
   }
 }
 
-async function requestCode(path, email, messageId) {
+/* --- 10-minute code countdown, shared by the register and forgot flows.
+   One countdown runs at a time: starting one stops the previous. -------- */
+let countdownTimer = null;
+
+function stopCodeCountdown() {
+  if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+}
+
+function startCodeCountdown(elementId) {
+  stopCodeCountdown();
+  const node = $(elementId);
+  let remaining = 600;
+  const render = () => {
+    if (remaining <= 0) {
+      stopCodeCountdown();
+      setText(node, "Code expired — resend a new code.");
+      return;
+    }
+    const mm = String(Math.floor(remaining / 60)).padStart(2, "0");
+    const ss = String(remaining % 60).padStart(2, "0");
+    setText(node, "Code expires in " + mm + ":" + ss);
+    remaining -= 1;
+  };
+  render();
+  countdownTimer = setInterval(render, 1000);
+  // In Node-based test runs the timer is a Timeout object: unref it so a
+  // pending countdown never keeps a test process alive. Browsers return a
+  // number here and are unaffected.
+  if (countdownTimer && typeof countdownTimer.unref === "function") countdownTimer.unref();
+}
+
+/* The full name is sent only when the caller has one (registration); the
+   backend treats it as an optional greeting personalisation. */
+async function requestCode(path, email, messageId, fullName = null) {
   setText($(messageId), "Sending code…");
   try {
-    const result = await api(path, { method: "POST", body: JSON.stringify({ email }) });
+    const payload = { email };
+    if (fullName) payload.fullName = fullName;
+    const result = await api(path, { method: "POST", body: JSON.stringify(payload) });
     setText($(messageId), result.message || "If the email is eligible, a code has been sent.");
     return true;
   } catch (error) {
@@ -150,36 +189,51 @@ async function requestCode(path, email, messageId) {
   }
 }
 
+/* Details captured at step 1; posted once, with the code, at verify time. */
+let pendingRegistration = null;
+
 async function submitRegisterRequest(event) {
   event.preventDefault();
-  const email = String(new FormData(event.currentTarget).get("email")).trim();
-  if (await requestCode("/auth/register/request-code", email, "register-message")) {
-    $("register-verify-form").elements.email.value = email;
+  const data = new FormData(event.currentTarget);
+  const details = {
+    fullName: String(data.get("fullName")).trim(),
+    email: String(data.get("email")).trim(),
+    phone: String(data.get("phone") || "").trim(),
+    password: String(data.get("password"))
+  };
+  if (details.password.length < 8) {
+    setText($("register-message"), "Password must be at least 8 characters.");
+    return;
+  }
+  if (details.password !== String(data.get("confirmPassword"))) {
+    setText($("register-message"), "Passwords do not match.");
+    return;
+  }
+  if (await requestCode("/auth/register/request-code", details.email, "register-message", details.fullName)) {
+    pendingRegistration = details;
     setRegisterStep(2);
+    startCodeCountdown("register-countdown");
     $("register-code-form").elements.code?.focus();
   }
 }
 
-function submitRegisterCode(event) {
-  event.preventDefault();
-  const code = String(new FormData(event.currentTarget).get("code")).trim();
-  if (!code) return;
-  $("register-verify-form").elements.code.value = code;
-  setRegisterStep(3);
-  $("register-verify-form").elements.fullName?.focus();
-}
-
 async function submitRegisterVerify(event) {
   event.preventDefault();
-  const data = new FormData(event.currentTarget);
+  if (!pendingRegistration) { setRegisterStep(1); return; }
+  const code = String(new FormData(event.currentTarget).get("code")).trim();
   try {
     const result = await api("/auth/register/verify", {
       method: "POST",
       body: JSON.stringify({
-        email: String(data.get("email")).trim(), code: String(data.get("code")).trim(),
-        fullName: String(data.get("fullName")).trim(), password: String(data.get("password"))
+        fullName: pendingRegistration.fullName,
+        email: pendingRegistration.email,
+        phone: pendingRegistration.phone || null,
+        password: pendingRegistration.password,
+        code
       })
     });
+    stopCodeCountdown();
+    pendingRegistration = null;
     showToast("Account created as " + result.role + ". You can sign in now.");
     setText($("auth-message"), "Account created as " + result.role + ". You can sign in now.");
     showAuthForm("login");
@@ -188,12 +242,35 @@ async function submitRegisterVerify(event) {
   }
 }
 
+async function resendRegisterCode() {
+  if (!pendingRegistration) return;
+  if (await requestCode("/auth/register/request-code", pendingRegistration.email,
+      "register-message", pendingRegistration.fullName)) {
+    startCodeCountdown("register-countdown");
+  }
+}
+
+function changeRegisterEmail() {
+  stopCodeCountdown();
+  setRegisterStep(1);
+  $("register-request-form").elements.email?.focus();
+}
+
 async function submitForgotRequest(event) {
   event.preventDefault();
   const email = String(new FormData(event.currentTarget).get("email")).trim();
   if (await requestCode("/auth/forgot-password/request-code", email, "forgot-message")) {
     $("forgot-reset-form").hidden = false;
     $("forgot-reset-form").elements.email.value = email;
+    startCodeCountdown("forgot-countdown");
+  }
+}
+
+async function resendForgotCode() {
+  const email = $("forgot-reset-form").elements.email.value.trim();
+  if (!email) return;
+  if (await requestCode("/auth/forgot-password/request-code", email, "forgot-message")) {
+    startCodeCountdown("forgot-countdown");
   }
 }
 
@@ -208,6 +285,7 @@ async function submitForgotReset(event) {
         newPassword: String(data.get("newPassword"))
       })
     });
+    stopCodeCountdown();
     showToast(result.message || "Password updated. You can sign in now.");
     setText($("auth-message"), result.message || "Password updated. You can sign in now.");
     showAuthForm("login");
@@ -216,9 +294,7 @@ async function submitForgotReset(event) {
   }
 }
 
-function wirePasswordTools() {
-  const input = $("login-password");
-  const toggle = $("toggle-password");
+function wireShowToggle(input, toggle) {
   toggle.addEventListener("click", () => {
     const show = input.type === "password";
     input.type = show ? "text" : "password";
@@ -226,6 +302,12 @@ function wirePasswordTools() {
     toggle.setAttribute("aria-pressed", String(show));
     input.focus();
   });
+}
+
+function wirePasswordTools() {
+  const input = $("login-password");
+  wireShowToggle(input, $("toggle-password"));
+  wireShowToggle($("register-password"), $("toggle-register-password"));
   const caps = event => {
     const on = typeof event.getModifierState === "function" && event.getModifierState("CapsLock");
     $("caps-warning").hidden = !on;
@@ -248,10 +330,16 @@ export async function initAuth() {
   document.querySelectorAll(".back-to-login").forEach(button =>
     button.addEventListener("click", () => showAuthForm("login")));
   $("register-request-form").addEventListener("submit", submitRegisterRequest);
-  $("register-code-form").addEventListener("submit", submitRegisterCode);
-  $("register-verify-form").addEventListener("submit", submitRegisterVerify);
+  $("register-code-form").addEventListener("submit", submitRegisterVerify);
+  $("register-resend").addEventListener("click", resendRegisterCode);
+  $("register-change-email").addEventListener("click", changeRegisterEmail);
+  const registerCodeInput = $("register-code-form").elements.code;
+  registerCodeInput.addEventListener("input", () => {
+    $("register-verify-button").disabled = !/^\d{6}$/.test(registerCodeInput.value.trim());
+  });
   $("forgot-request-form").addEventListener("submit", submitForgotRequest);
   $("forgot-reset-form").addEventListener("submit", submitForgotReset);
+  $("forgot-resend").addEventListener("click", resendForgotCode);
   $("logout-button").addEventListener("click", () => { clearToken(); showLoggedOut(); });
   wirePasswordTools();
   selectPanel(storedPanel());
