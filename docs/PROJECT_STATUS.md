@@ -204,7 +204,7 @@ and the variables can be unset afterwards.
 Demo accounts for the viva live only in the demo database: run
 `database/setup.sql` against `lims_demo`, then `database/demo_data.sql`,
 and start the backend with the `demo` profile. The demo accounts are
-`admin@lims.local` / `admin123`, `librarian@lims.local` / `libra123` and
+`admin@iiuc.ac.bd` / `admin123`, `librarian@iiuc.ac.bd` / `libra123` and
 `student@ugrad.iiuc.ac.bd` / `student123` - coursework-only credentials
 that must never exist in `lims_db`. `seed.sql` creates no login accounts
 at all, only reference data (Phase 5 split).

@@ -16,18 +16,18 @@
 
 -- ---- Demo accounts (coursework only; passwords are BCrypt hashes) --------
 INSERT INTO users(role_id, full_name, email, password_hash, phone)
-SELECT r.role_id, 'Demo Administrator', 'admin@lims.local',
+SELECT r.role_id, 'Demo Administrator', 'admin@iiuc.ac.bd',
        '$2b$12$KNwcO4CC2qDp0X7NePpPEeW5/qB9vgv.DTXyePPQQ2X2jN4yFrRQ2', '01000000001'
 FROM roles r
 WHERE r.role_name = 'ADMIN'
-  AND NOT EXISTS (SELECT 1 FROM users u WHERE u.email = 'admin@lims.local');
+  AND NOT EXISTS (SELECT 1 FROM users u WHERE u.email = 'admin@iiuc.ac.bd');
 
 INSERT INTO users(role_id, full_name, email, password_hash, phone)
-SELECT r.role_id, 'Demo Librarian', 'librarian@lims.local',
+SELECT r.role_id, 'Demo Librarian', 'librarian@iiuc.ac.bd',
        '$2b$12$pGrixFD6Q9DYlxX3Pw.P0uTyNX2.2H7tkBMETIDgKPFSNqEM.1zfK', '01000000002'
 FROM roles r
 WHERE r.role_name = 'LIBRARIAN'
-  AND NOT EXISTS (SELECT 1 FROM users u WHERE u.email = 'librarian@lims.local');
+  AND NOT EXISTS (SELECT 1 FROM users u WHERE u.email = 'librarian@iiuc.ac.bd');
 
 INSERT INTO users(role_id, full_name, email, password_hash, phone)
 SELECT r.role_id, 'Demo Student', 'student@ugrad.iiuc.ac.bd',
@@ -95,7 +95,7 @@ WHERE b.isbn = '9780000000001'
 SET @member_id := (SELECT m.member_id FROM members m
                    JOIN users u ON u.user_id = m.user_id
                    WHERE u.email = 'student@ugrad.iiuc.ac.bd');
-SET @issuer_id := (SELECT user_id FROM users WHERE email = 'librarian@lims.local');
+SET @issuer_id := (SELECT user_id FROM users WHERE email = 'librarian@iiuc.ac.bd');
 SET @book_id   := (SELECT book_id FROM books WHERE isbn = '9780000000001');
 SET @copy1_id  := (SELECT copy_id FROM book_copies WHERE accession_number = 'ACC-0001');
 SET @copy2_id  := (SELECT copy_id FROM book_copies WHERE accession_number = 'ACC-0002');
