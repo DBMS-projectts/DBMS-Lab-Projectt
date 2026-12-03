@@ -4,16 +4,26 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Library Information Management System catalogue">
+  <!-- Content-Security-Policy: scripts and styles only from this origin; the API
+       origin must be listed in connect-src (change it if LIMS_API_BASE changes). -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' http: https: data:; connect-src 'self' http://localhost:8080 http://127.0.0.1:8080; base-uri 'none'; form-action 'self'; object-src 'none'">
   <title>LIMS | Library Management</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236ca8ff'/%3E%3Ctext x='16' y='23' font-size='20' font-weight='900' text-anchor='middle' fill='%23071426' font-family='Arial'%3EL%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/ai-chat.css">
 </head>
 <body>
+  <a class="skip-link" href="#main">Skip to content</a>
   <header class="topbar">
-    <div class="brand"><span class="brand-mark">L</span><div><strong>LIMS</strong><small>Library Information Management</small></div></div>
-    <span class="status"><i></i> Local development</span>
+    <div class="brand"><span class="brand-mark" aria-hidden="true">L</span><div><strong>LIMS</strong><small>Library Information Management</small></div></div>
+    <span id="env-badge" class="status"></span>
   </header>
-  <main class="container">
-    <section class="auth-panel">
+  <noscript><p class="message">LIMS needs JavaScript to load the catalogue.</p></noscript>
+  <main id="main" class="container">
+    <section class="auth-panel" aria-label="Sign in">
       <div id="login-box">
         <div id="role-picker">
           <p class="eyebrow">SIGN IN</p>
@@ -36,71 +46,83 @@
         <form id="login-form" class="login-form" hidden>
           <div class="login-head">
             <h2 id="login-panel-title" class="panel-heading">Sign in</h2>
-            <button id="change-panel" type="button" class="link-button">&larr; Change panel</button>
+            <button id="change-panel" type="button" class="btn-link">&larr; Change panel</button>
           </div>
           <label>Email<input name="email" type="email" autocomplete="username" required></label>
           <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
-          <button type="submit">Login</button>
-          <p class="auth-links">
-            <button id="show-register" type="button" class="link-button">Create an account</button> ·
-            <button id="show-forgot" type="button" class="link-button">Forgot password?</button>
-          </p>
+          <button type="submit" class="btn">Login</button>
         </form>
-        <form id="register-form" class="login-form" hidden>
+        <p class="auth-links">
+          <button id="show-register" type="button" class="btn-link">Create account</button> ·
+          <button id="show-forgot" type="button" class="btn-link">Forgot password?</button>
+        </p>
+        <div id="register-form" hidden>
           <div class="login-head">
             <h2 class="panel-heading">Create account</h2>
-            <button id="register-back" type="button" class="link-button">&larr; Back to sign in</button>
+            <button type="button" class="btn-link back-to-login">&larr; Back to sign in</button>
           </div>
-          <p class="message">Use your university email. Students: <em>@ugrad.iiuc.ac.bd</em> · Teachers and staff: <em>@iiuc.ac.bd</em>. We email a 6-digit code to verify it is yours.</p>
-          <label>Email<input name="email" type="email" autocomplete="email" required></label>
-          <button id="register-send-code" type="button">Email me a code</button>
-          <div id="register-step2" hidden>
-            <label>6-digit code<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>
-            <label>Full name<input name="fullName" maxlength="150" required></label>
-            <label>Phone<input name="phone" maxlength="25"></label>
-            <label>Password<input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
-            <button type="submit">Verify &amp; create account</button>
-          </div>
-        </form>
-        <form id="forgot-form" class="login-form" hidden>
+          <p class="message">Use your IIUC email. Students: @ugrad.iiuc.ac.bd · Teachers: @iiuc.ac.bd. We email a 6-digit code (10 minutes valid).</p>
+          <form id="register-request-form" class="login-form">
+            <label>Email<input name="email" type="email" autocomplete="email" required></label>
+            <button type="submit" class="btn">Send code</button>
+          </form>
+          <form id="register-verify-form" class="login-form" hidden>
+            <label>Email<input name="email" type="email" required readonly></label>
+            <label>Code<input name="code" inputmode="numeric" autocomplete="one-time-code" required></label>
+            <label>Full name<input name="fullName" autocomplete="name" required></label>
+            <label>Password (min 8 characters)<input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+            <button type="submit" class="btn">Create account</button>
+          </form>
+          <p id="register-message" class="message" role="status"></p>
+        </div>
+        <div id="forgot-form" hidden>
           <div class="login-head">
             <h2 class="panel-heading">Reset password</h2>
-            <button id="forgot-back" type="button" class="link-button">&larr; Back to sign in</button>
+            <button type="button" class="btn-link back-to-login">&larr; Back to sign in</button>
           </div>
-          <label>Email<input name="email" type="email" autocomplete="email" required></label>
-          <button id="forgot-send-code" type="button">Email me a code</button>
-          <div id="forgot-step2" hidden>
-            <label>6-digit code<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>
-            <label>New password<input name="newPassword" type="password" autocomplete="new-password" minlength="8" required></label>
-            <button type="submit">Reset password</button>
-          </div>
-        </form>
+          <form id="forgot-request-form" class="login-form">
+            <label>Email<input name="email" type="email" autocomplete="email" required></label>
+            <button type="submit" class="btn">Send code</button>
+          </form>
+          <form id="forgot-reset-form" class="login-form" hidden>
+            <label>Email<input name="email" type="email" required readonly></label>
+            <label>Code<input name="code" inputmode="numeric" autocomplete="one-time-code" required></label>
+            <label>New password (min 8 characters)<input name="newPassword" type="password" autocomplete="new-password" minlength="8" required></label>
+            <button type="submit" class="btn">Set new password</button>
+          </form>
+          <p id="forgot-message" class="message" role="status"></p>
+        </div>
         <p id="auth-message" class="message" role="status">Choose a panel above, then sign in with the account for that panel.</p>
       </div>
       <div id="user-box" hidden>
         <p>Signed in as <strong id="current-user"></strong> · <span id="current-role"></span></p>
-        <button id="logout-button" type="button">Logout</button>
+        <button id="logout-button" type="button" class="btn">Logout</button>
       </div>
     </section>
+
     <section class="hero">
       <div><p class="eyebrow">LIBRARY OPERATIONS</p><h1>Find your next<br><span>great read.</span></h1><p class="sub">Search and manage the library catalogue.</p></div>
       <div class="hero-icon" aria-hidden="true">▤</div>
     </section>
-    <section id="dashboard" class="dashboard" hidden>
-      <div class="section-head"><div><p class="eyebrow">OVERVIEW</p><h2>Dashboard</h2></div></div>
+
+    <section id="dashboard" class="dashboard" hidden aria-labelledby="dashboard-title">
+      <div class="section-head"><div><p class="eyebrow">OVERVIEW</p><h2 id="dashboard-title">Dashboard</h2></div></div>
       <div id="stat-grid" class="stat-grid"></div>
     </section>
-    <section class="catalogue">
-      <div class="section-head"><div><p class="eyebrow">COLLECTION</p><h2>Book catalogue</h2></div><span id="result-count" class="count">Loading…</span></div>
-      <form id="search-form" class="search">
-        <span aria-hidden="true">⌕</span><input id="search-input" type="search" placeholder="Search by book title or ISBN…" aria-label="Search books"><button>Search</button>
+
+    <section class="catalogue" aria-labelledby="catalogue-title">
+      <div class="section-head"><div><p class="eyebrow">COLLECTION</p><h2 id="catalogue-title">Book catalogue</h2></div><span id="result-count" class="count" role="status">Loading…</span></div>
+      <form id="search-form" class="search" role="search">
+        <span aria-hidden="true">⌕</span><input id="search-input" type="search" placeholder="Search by book title or ISBN…" aria-label="Search books"><button class="btn">Search</button>
       </form>
       <p id="message" class="message" role="status">Connecting to the library API…</p>
       <div id="book-list" class="book-grid"></div>
+      <button id="catalogue-more" type="button" class="btn btn-secondary load-more" hidden></button>
     </section>
-    <section class="admin-panel">
-      <p class="eyebrow">CATALOGUE ADMINISTRATION</p><h2>Add a book</h2>
-      <form id="book-form" class="book-form">
+
+    <section id="admin-panel" class="admin-panel" hidden aria-labelledby="admin-title">
+      <p class="eyebrow">CATALOGUE ADMINISTRATION</p><h2 id="admin-title">Add a book</h2>
+      <form id="book-form" class="form-grid">
         <label>ISBN<input name="isbn" maxlength="20" required></label>
         <label>Book title<input name="title" maxlength="255" required></label>
         <label>Edition<input name="edition" maxlength="50"></label>
@@ -116,132 +138,123 @@
           </div>
         </div>
         <label>Cover image URL<input name="coverImageUrl" type="url" maxlength="500" placeholder="https://…"></label>
-        <button type="submit">Save book</button>
+        <button type="submit" class="btn">Save book</button>
       </form>
       <p id="form-message" class="message" role="status"></p>
     </section>
-    <section id="my-library" class="patron-panel" hidden>
-      <div class="section-head"><div><p class="eyebrow">MY LIBRARY</p><h2>My loans, fines &amp; reservations</h2></div></div>
-      <p id="my-message" class="message" role="status"></p>
-      <h3>My loans</h3>
-      <table class="patron-table">
-        <thead><tr><th>Book</th><th>Accession</th><th>Issued</th><th>Due</th><th>Status</th></tr></thead>
-        <tbody id="my-loans-body"></tbody>
-      </table>
-      <h3>My fines</h3>
-      <table class="patron-table">
-        <thead><tr><th>Book</th><th>Fine</th><th>Paid</th><th>Balance due</th><th>Status</th></tr></thead>
-        <tbody id="my-fines-body"></tbody>
-      </table>
-      <h3>My reservations</h3>
-      <table class="patron-table">
-        <thead><tr><th>Book</th><th>Reserved on</th><th>Status</th><th></th></tr></thead>
-        <tbody id="my-reservations-body"></tbody>
-      </table>
+
+    <section id="my-library" class="catalogue" hidden aria-labelledby="my-library-title">
+      <div class="section-head"><div><p class="eyebrow">MY LIBRARY</p><h2 id="my-library-title">My loans, fines &amp; reservations</h2></div><span id="my-fine-total" class="count" role="status"></span></div>
+      <p id="my-library-message" class="message" role="status"></p>
+      <h3>Active loans</h3>
+      <div class="table-scroll"><table><thead><tr><th scope="col">Book</th><th scope="col">Accession</th><th scope="col">Issued</th><th scope="col">Due</th><th scope="col">Status</th><th scope="col">Renewals</th></tr></thead><tbody id="my-loans-body"></tbody></table></div>
+      <h3>Fines</h3>
+      <div class="table-scroll"><table><thead><tr><th scope="col">Loan</th><th scope="col">Amount</th><th scope="col">Paid</th><th scope="col">Status</th><th scope="col">Created</th></tr></thead><tbody id="my-fines-body"></tbody></table></div>
+      <h3>Reservations</h3>
+      <div class="table-scroll"><table><thead><tr><th scope="col">Book</th><th scope="col">Reserved on</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody id="my-reservations-body"></tbody></table></div>
     </section>
-    <section id="circulation" class="patron-panel" hidden>
-      <div class="section-head"><div><p class="eyebrow">CIRCULATION DESK</p><h2>Issue, return &amp; fines</h2></div></div>
-      <p id="circ-message" class="message" role="status"></p>
+
+    <section id="circulation" class="catalogue" hidden aria-labelledby="circulation-title">
+      <div class="section-head"><div><p class="eyebrow">STAFF DESK</p><h2 id="circulation-title">Circulation desk</h2></div></div>
+      <p id="circulation-message" class="message" role="status"></p>
       <h3>Issue a book</h3>
-      <form id="issue-form" class="book-form">
+      <form id="issue-form" class="form-grid">
         <label>Member ID<input name="memberId" type="number" min="1" required></label>
-        <label>Accession number<input name="accession" maxlength="50" required></label>
-        <button type="submit">Issue</button>
+        <label>Accession number<input name="accession" required placeholder="e.g. ACC-0001"></label>
+        <button type="submit" class="btn">Issue</button>
       </form>
       <h3>Active loans</h3>
-      <table class="patron-table">
-        <thead><tr><th>Member</th><th>Book</th><th>Accession</th><th>Due</th><th>Status</th><th></th></tr></thead>
-        <tbody id="active-loans-body"></tbody>
-      </table>
+      <div class="table-scroll"><table><thead><tr><th scope="col">Member</th><th scope="col">Book</th><th scope="col">Accession</th><th scope="col">Issued</th><th scope="col">Due</th><th scope="col">Renewals</th><th scope="col">Actions</th></tr></thead><tbody id="desk-loans-body"></tbody></table></div>
       <h3>Member fines</h3>
-      <form id="fine-lookup-form" class="book-form">
+      <form id="fine-lookup-form" class="form-grid">
         <label>Member ID<input name="memberId" type="number" min="1" required></label>
-        <button type="submit">Look up fines</button>
+        <button type="submit" class="btn">Look up fines</button>
       </form>
-      <div id="fine-lookup-result"></div>
+      <p id="desk-fine-total" class="message" role="status"></p>
+      <div class="table-scroll"><table><thead><tr><th scope="col">Fine</th><th scope="col">Loan</th><th scope="col">Amount</th><th scope="col">Paid</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody id="desk-fines-body"></tbody></table></div>
       <h3>Reports</h3>
-      <form id="report-form" class="book-form">
-        <label>Report<select name="report">
-          <option value="inventory">Inventory</option>
-          <option value="borrowing-history">Borrowing history</option>
-          <option value="overdue">Overdue loans</option>
-          <option value="member-activity">Member activity</option>
-          <option value="fine-collection">Fine collection</option>
-          <option value="most-borrowed">Most borrowed</option>
-          <option value="reservations">Reservations</option>
-        </select></label>
-        <button type="submit">View report</button>
-        <button id="report-download" type="button">Download CSV</button>
-      </form>
-      <div id="report-result"></div>
-      <div id="audit-wrap" hidden>
-        <h3>Audit log (admin)</h3>
-        <table class="patron-table">
-          <thead><tr><th>When</th><th>User</th><th>Action</th><th>Path</th><th>Status</th></tr></thead>
-          <tbody id="audit-body"></tbody>
-        </table>
+      <div class="form-grid">
+        <label>Report<select id="report-type"></select></label>
+        <button id="report-view" type="button" class="btn">View</button>
+        <button id="report-download" type="button" class="btn btn-secondary">Download CSV</button>
       </div>
+      <div class="table-scroll"><table><thead id="report-head"></thead><tbody id="report-body"></tbody></table></div>
     </section>
-    <section id="patron" class="patron-panel" hidden>
-      <div class="section-head"><div><p class="eyebrow">UNIVERSITY PATRONS</p><h2>Student directory &amp; departments</h2></div></div>
+
+    <section id="patron" class="patron-panel" hidden aria-labelledby="patron-title">
+      <div class="section-head"><div><p class="eyebrow">UNIVERSITY PATRONS</p><h2 id="patron-title">Student directory &amp; departments</h2></div></div>
       <p id="patron-message" class="message" role="status"></p>
       <div id="patron-stat-grid" class="stat-grid"></div>
+
       <h3>Department analytics</h3>
-      <table class="patron-table">
-        <thead><tr><th>Code</th><th>Department</th><th>Students</th><th>Linked</th><th>Unlinked</th><th>Enrollment mix</th></tr></thead>
-        <tbody id="dept-analytics-body"></tbody>
-      </table>
+      <div class="table-scroll">
+        <table class="data-table">
+          <caption class="sr-only">Students per department</caption>
+          <thead><tr><th scope="col">Code</th><th scope="col">Department</th><th scope="col">Students</th><th scope="col">Linked</th><th scope="col">Unlinked</th><th scope="col">Enrollment mix</th></tr></thead>
+          <tbody id="dept-analytics-body"></tbody>
+        </table>
+      </div>
 
       <h3>Departments</h3>
-      <form id="dept-search-form" class="search"><span aria-hidden="true">⌕</span><input id="dept-search" type="search" placeholder="Search departments…" aria-label="Search departments"></form>
-      <table class="patron-table">
-        <thead><tr><th>Code</th><th>Name</th><th>Description</th><th>Students</th><th>Status</th><th>Actions</th></tr></thead>
-        <tbody id="dept-table-body"></tbody>
-      </table>
+      <form id="dept-search-form" class="search" role="search"><span aria-hidden="true">⌕</span><input id="dept-search" type="search" placeholder="Search departments…" aria-label="Search departments"></form>
+      <div class="table-scroll">
+        <table class="data-table">
+          <caption class="sr-only">Departments</caption>
+          <thead><tr><th scope="col">Code</th><th scope="col">Name</th><th scope="col">Description</th><th scope="col">Students</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+          <tbody id="dept-table-body"></tbody>
+        </table>
+      </div>
       <h3 id="dept-form-title">Add a department</h3>
-      <form id="dept-form" class="book-form">
+      <form id="dept-form" class="form-grid">
         <label>Department name<input name="name" maxlength="150" required></label>
         <label>Code<input name="code" maxlength="20" required></label>
         <label>Description<input name="description" maxlength="255"></label>
-        <button type="submit">Save department</button>
-        <button id="dept-cancel-edit" type="button" hidden>Cancel edit</button>
+        <button type="submit" class="btn">Save department</button>
+        <button id="dept-cancel-edit" type="button" class="btn btn-secondary" hidden>Cancel edit</button>
       </form>
 
       <h3>Student directory</h3>
-      <form id="student-filter-form" class="book-form">
+      <form id="student-filter-form" class="form-grid">
         <label>Search (name or student ID)<input name="q" type="search"></label>
         <label>Department<select id="student-filter-department" name="departmentId"><option value="">All departments</option></select></label>
         <label>Batch<input name="batch" maxlength="30"></label>
         <label>Session<input name="session" maxlength="30"></label>
-        <button type="submit">Search</button>
+        <button type="submit" class="btn">Search</button>
       </form>
-      <table class="patron-table">
-        <thead><tr><th data-student-sort="studentId">Student ID ↕</th><th data-student-sort="fullName">Name ↕</th><th>Dept</th><th>Batch</th><th>Session</th><th>Email</th><th>Phone</th><th>Status</th><th>Member</th><th>Actions</th></tr></thead>
-        <tbody id="student-table-body"></tbody>
-      </table>
-      <p class="pager"><button id="student-prev" type="button">← Previous</button> <span id="student-pager-info"></span> <button id="student-next" type="button">Next →</button></p>
+      <div class="table-scroll">
+        <table class="data-table">
+          <caption class="sr-only">Student directory</caption>
+          <thead><tr>
+            <th scope="col" aria-sort="ascending"><button type="button" class="th-sort" data-student-sort="studentId">Student ID ↕</button></th>
+            <th scope="col" aria-sort="none"><button type="button" class="th-sort" data-student-sort="fullName">Name ↕</button></th>
+            <th scope="col">Dept</th><th scope="col">Batch</th><th scope="col">Session</th><th scope="col">Email</th><th scope="col">Phone</th><th scope="col">Status</th><th scope="col">Member</th><th scope="col">Actions</th>
+          </tr></thead>
+          <tbody id="student-table-body"></tbody>
+        </table>
+      </div>
+      <p class="pager"><button id="student-prev" type="button" class="btn btn-secondary btn-sm">← Previous</button> <span id="student-pager-info" role="status"></span> <button id="student-next" type="button" class="btn btn-secondary btn-sm">Next →</button></p>
 
-      <div id="link-panel" class="patron-subpanel" hidden>
+      <div id="link-panel" class="subpanel" hidden>
         <p id="link-text"></p>
         <label>Member ID<input id="link-member-id" type="number" min="1"></label>
-        <button id="link-confirm" type="button">Link</button>
-        <button id="link-cancel" type="button">Cancel</button>
+        <button id="link-confirm" type="button" class="btn">Link</button>
+        <button id="link-cancel" type="button" class="btn btn-secondary">Cancel</button>
       </div>
-      <div id="member-panel" class="patron-subpanel" hidden>
+      <div id="member-panel" class="subpanel" hidden>
         <h3 id="member-panel-title">Create member</h3>
-        <form id="member-form" class="book-form">
+        <form id="member-form" class="form-grid">
           <label>Full name<input name="fullName" maxlength="150" required></label>
           <label>Email<input name="email" type="email" maxlength="150" required></label>
           <label>Phone<input name="phone" maxlength="25"></label>
           <label>Member type<select name="memberTypeName"></select></label>
-          <label>Password (set by librarian)<input name="password" type="password" required></label>
-          <button type="submit">Create member &amp; link</button>
-          <button id="member-cancel" type="button">Cancel</button>
+          <label>Password (set by librarian)<input name="password" type="password" autocomplete="new-password" required></label>
+          <button type="submit" class="btn">Create member &amp; link</button>
+          <button id="member-cancel" type="button" class="btn btn-secondary">Cancel</button>
         </form>
       </div>
 
       <h3 id="student-form-title">Add a student record</h3>
-      <form id="student-form" class="book-form">
+      <form id="student-form" class="form-grid">
         <label>Student ID<input name="studentId" maxlength="30" required></label>
         <label>Full name<input name="fullName" maxlength="150" required></label>
         <label>Department<select id="student-department" name="departmentId" required><option value="">Choose department</option></select></label>
@@ -251,30 +264,30 @@
         <label>Phone<input name="phone" maxlength="25"></label>
         <label>Admission year<input name="admissionYear" type="number" min="1950" max="2100"></label>
         <label>Enrollment status<select name="enrollmentStatus"><option value="">ENROLLED (default)</option><option>ENROLLED</option><option>GRADUATED</option><option>DROPPED</option><option>SUSPENDED</option></select></label>
-        <button type="submit">Save student</button>
-        <button id="student-cancel-edit" type="button" hidden>Cancel edit</button>
+        <button type="submit" class="btn">Save student</button>
+        <button id="student-cancel-edit" type="button" class="btn btn-secondary" hidden>Cancel edit</button>
       </form>
 
       <h3>Import students (Excel / CSV)</h3>
-      <form id="import-form" class="book-form">
+      <form id="import-form" class="form-grid">
         <label>File (.xlsx, .xls or .csv, max 5 MB)<input id="import-file" type="file" accept=".csv,.xls,.xlsx" required></label>
         <details><summary>Advanced: column mapping (JSON)</summary>
           <label>Mapping, e.g. {"studentId":"Reg No","fullName":"Student Name","department":"Dept Code"}<textarea id="import-mapping" rows="3"></textarea></label>
         </details>
-        <button type="submit">Preview import</button>
+        <button type="submit" class="btn">Preview import</button>
       </form>
-      <div id="import-preview" class="patron-subpanel" hidden></div>
+      <div id="import-preview" class="subpanel" hidden></div>
       <h3>Import history</h3>
-      <table class="patron-table">
-        <thead><tr><th>File</th><th>Type</th><th>Status</th><th>Total</th><th>Valid</th><th>Imported</th><th>Skipped</th><th>Duplicates</th><th>Uploaded by</th><th>When</th><th></th></tr></thead>
-        <tbody id="import-history-body"></tbody>
-      </table>
+      <div class="table-scroll">
+        <table class="data-table">
+          <caption class="sr-only">Import history</caption>
+          <thead><tr><th scope="col">File</th><th scope="col">Type</th><th scope="col">Status</th><th scope="col">Total</th><th scope="col">Valid</th><th scope="col">Imported</th><th scope="col">Skipped</th><th scope="col">Duplicates</th><th scope="col">Uploaded by</th><th scope="col">When</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
+          <tbody id="import-history-body"></tbody>
+        </table>
+      </div>
     </section>
   </main>
   <footer>Library Information Management System · University DBMS Project</footer>
-  <script src="app.js"></script>
-  <script src="panels.js"></script>
-  <script src="ai-chat.js"></script>
-  <script src="patron.js"></script>
+  <script type="module" src="js/main.js"></script>
 </body>
 </html>

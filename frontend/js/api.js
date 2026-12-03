@@ -1,0 +1,79 @@
+/* All network access and the session token live here. */
+import { API_BASE, SESSION_KEY } from "./config.js";
+import { emit } from "./events.js";
+
+export class ApiError extends Error {
+  constructor(message, status) { super(message); this.name = "ApiError"; this.status = status; }
+}
+
+/* HTTP Basic expects UTF-8 credentials; plain btoa() throws on non-Latin-1
+   characters (for example a Bangla password). */
+export function toBasicToken(email, password) {
+  const bytes = new TextEncoder().encode(email + ":" + password);
+  let binary = "";
+  bytes.forEach(byte => { binary += String.fromCharCode(byte); });
+  return btoa(binary);
+}
+
+export function getToken() { return sessionStorage.getItem(SESSION_KEY); }
+export function setToken(token) { sessionStorage.setItem(SESSION_KEY, token); }
+export function clearToken() { sessionStorage.removeItem(SESSION_KEY); }
+export function hasToken() { return getToken() !== null; }
+
+function authHeader() {
+  const token = getToken();
+  return token ? { Authorization: "Basic " + token } : {};
+}
+
+async function errorFrom(response) {
+  let detail = "HTTP " + response.status;
+  try {
+    const body = await response.json();
+    detail = body.detail || body.message || detail;
+  } catch (_) { /* body was not JSON */ }
+  return new ApiError(detail, response.status);
+}
+
+/* A 401 while we hold a token means the session is no longer valid. */
+function checkExpired(response) {
+  if (response.status === 401 && hasToken()) emit("auth:expired");
+}
+
+async function request(path, options = {}, { json = true } = {}) {
+  const headers = { ...authHeader(), ...(options.headers || {}) };
+  if (json && options.body !== undefined && !headers["Content-Type"]) {
+    headers["Content-Type"] = "application/json";
+  }
+  const response = await fetch(API_BASE + path, { ...options, headers });
+  if (!response.ok) {
+    checkExpired(response);
+    throw await errorFrom(response);
+  }
+  return response;
+}
+
+/** JSON request. Resolves to the parsed body, or null for 204. */
+export async function api(path, options = {}) {
+  const response = await request(path, options);
+  if (response.status === 204) return null;
+  return response.json();
+}
+
+/** multipart/form-data upload (the browser sets the boundary header). */
+export async function apiUpload(path, formData) {
+  const response = await request(path, { method: "POST", body: formData }, { json: false });
+  return response.json();
+}
+
+/** Binary download (e.g. CSV error report). */
+export async function apiBlob(path) {
+  const response = await request(path, {}, { json: false });
+  return response.blob();
+}
+
+/** Login probe: does not touch the stored token and never emits auth:expired. */
+export async function probeLogin(token) {
+  const response = await fetch(API_BASE + "/auth/me", { headers: { Authorization: "Basic " + token } });
+  if (!response.ok) throw new ApiError("Invalid email or password", response.status);
+  return response.json();
+}

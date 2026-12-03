@@ -1,0 +1,137 @@
+/* Student directory: filter, sort, paginate, add/edit. Row actions that belong to
+   linking are announced as events and handled in linking.js. */
+import { api } from "../api.js";
+import { emit, on } from "../events.js";
+import { $, actionButton, el, fillSelect, orDash, scrollToNode, setText, textRow, withBusy } from "../ui.js";
+import { patronChanged, showPatronMessage } from "./shared.js";
+
+const PAGE_SIZE = 10;
+let editingId = null;
+let pageNumber = 0;
+let totalPages = 0;
+let sort = "studentId,asc";
+
+export function currentStudentPage() { return pageNumber; }
+
+function resetForm() {
+  editingId = null;
+  setText($("student-form-title"), "Add a student record");
+  $("student-cancel-edit").hidden = true;
+  $("student-form").reset();
+}
+
+function updateSortIndicators() {
+  const [field, direction] = sort.split(",");
+  document.querySelectorAll("[data-student-sort]").forEach(button => {
+    const th = button.closest("th");
+    th.setAttribute("aria-sort", button.dataset.studentSort === field
+      ? (direction === "asc" ? "ascending" : "descending") : "none");
+  });
+}
+
+export async function loadStudents(page = 0) {
+  const data = new FormData($("student-filter-form"));
+  const params = new URLSearchParams({ page, size: PAGE_SIZE, sort });
+  const text = key => String(data.get(key) ?? "").trim();
+  if (text("q")) params.set("q", text("q"));
+  if (text("departmentId")) params.set("departmentId", text("departmentId"));
+  if (text("batch")) params.set("batch", text("batch"));
+  if (text("session")) params.set("session", text("session"));
+  try {
+    const result = await api("/students?" + params);
+    pageNumber = result.number;
+    totalPages = result.totalPages;
+    setText($("student-pager-info"), "Page " + (result.number + 1) + " of " + Math.max(result.totalPages, 1)
+      + " · " + result.totalElements + " students");
+    $("student-prev").disabled = result.first;
+    $("student-next").disabled = result.last;
+    const body = $("student-table-body");
+    body.replaceChildren();
+    result.content.forEach(student => {
+      const row = textRow([student.studentId, student.fullName, student.departmentCode, orDash(student.batch),
+        orDash(student.academicSession), orDash(student.email), orDash(student.phone),
+        student.enrollmentStatus, student.memberId ? "Member #" + student.memberId : "—"]);
+      const actions = el("td");
+      actions.append(actionButton("Edit", () => editStudent(student)));
+      if (student.memberId) {
+        actions.append(actionButton("Unlink", () => emit("patron:unlink-request", student)));
+      } else {
+        actions.append(
+          actionButton("Link member", () => emit("patron:link-request", student)),
+          actionButton("Create member", () => emit("patron:create-member-request", student)));
+      }
+      row.append(actions);
+      body.append(row);
+    });
+    updateSortIndicators();
+  } catch (error) {
+    showPatronMessage("Directory failed: " + error.message);
+  }
+}
+
+function editStudent(student) {
+  editingId = student.id;
+  setText($("student-form-title"), "Edit student " + student.studentId);
+  const f = $("student-form").elements;
+  f.studentId.value = student.studentId;
+  f.fullName.value = student.fullName;
+  f.departmentId.value = student.departmentId;
+  f.batch.value = student.batch || "";
+  f.academicSession.value = student.academicSession || "";
+  f.email.value = student.email || "";
+  f.phone.value = student.phone || "";
+  f.admissionYear.value = student.admissionYear || "";
+  f.enrollmentStatus.value = student.enrollmentStatus;
+  $("student-cancel-edit").hidden = false;
+  scrollToNode($("student-form"));
+}
+
+async function submitStudent(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const data = new FormData(form);
+  const text = key => String(data.get(key) ?? "").trim();
+  const payload = {
+    studentId: text("studentId"),
+    fullName: text("fullName"),
+    departmentId: Number(data.get("departmentId")),
+    batch: text("batch") || null,
+    academicSession: text("academicSession") || null,
+    email: text("email") || null,
+    phone: text("phone") || null,
+    admissionYear: text("admissionYear") ? Number(text("admissionYear")) : null,
+    enrollmentStatus: data.get("enrollmentStatus") || null
+  };
+  await withBusy(form, async () => {
+    try {
+      if (editingId) {
+        await api("/students/" + editingId, { method: "PUT", body: JSON.stringify(payload) });
+        showPatronMessage("Student record updated.");
+      } else {
+        await api("/students", { method: "POST", body: JSON.stringify(payload) });
+        showPatronMessage("Student record added.");
+      }
+      resetForm();
+      patronChanged({ students: "first", analytics: true, departments: true });
+    } catch (error) { showPatronMessage("Could not save student: " + error.message); }
+  });
+}
+
+export function initStudents() {
+  $("student-filter-form").addEventListener("submit", event => { event.preventDefault(); loadStudents(0); });
+  $("student-prev").addEventListener("click", () => { if (pageNumber > 0) loadStudents(pageNumber - 1); });
+  $("student-next").addEventListener("click", () => { if (pageNumber + 1 < totalPages) loadStudents(pageNumber + 1); });
+  document.querySelectorAll("[data-student-sort]").forEach(button => {
+    button.addEventListener("click", () => {
+      const field = button.dataset.studentSort;
+      sort = sort === field + ",asc" ? field + ",desc" : field + ",asc";
+      loadStudents(0);
+    });
+  });
+  $("student-form").addEventListener("submit", submitStudent);
+  $("student-cancel-edit").addEventListener("click", resetForm);
+  on("patron:departments-loaded", rows => {
+    fillSelect($("student-filter-department"), "All departments", rows, d => d.id, d => d.code + " — " + d.name);
+    fillSelect($("student-department"), "Choose department", rows, d => d.id, d => d.code + " — " + d.name);
+  });
+}
