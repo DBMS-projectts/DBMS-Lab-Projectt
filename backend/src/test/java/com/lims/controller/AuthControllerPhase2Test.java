@@ -83,7 +83,7 @@ class AuthControllerPhase2Test {
             () -> controller.registerRequestCode(new AuthController.CodeRequest("x@gmail.com")));
 
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-        verify(verifications, never()).requestCode(anyString(), anyString());
+        verify(verifications, never()).requestCode(anyString(), anyString(), any());
     }
 
     @Test
@@ -92,7 +92,7 @@ class AuthControllerPhase2Test {
 
         controller.registerRequestCode(new AuthController.CodeRequest("a@ugrad.iiuc.ac.bd"));
 
-        verify(verifications, never()).requestCode(anyString(), anyString());
+        verify(verifications, never()).requestCode(anyString(), anyString(), any());
     }
 
     @Test
@@ -126,7 +126,7 @@ class AuthControllerPhase2Test {
 
         controller.forgotPasswordRequestCode(new AuthController.CodeRequest("ghost@ugrad.iiuc.ac.bd"));
 
-        verify(verifications, never()).requestCode(anyString(), anyString());
+        verify(verifications, never()).requestCode(anyString(), anyString(), any());
     }
 
     @Test

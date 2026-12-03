@@ -38,9 +38,10 @@ class VerificationServiceTest {
         ArgumentCaptor<String> codeCaptor = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<String> hashCaptor = ArgumentCaptor.forClass(String.class);
 
-        service().requestCode("A@ugrad.iiuc.ac.bd", "REGISTER");
+        service().requestCode("A@ugrad.iiuc.ac.bd", "REGISTER", "A Student");
 
-        verify(mail).sendVerificationCode(eq("a@ugrad.iiuc.ac.bd"), codeCaptor.capture(), eq("REGISTER"));
+        verify(mail).sendVerificationCode(eq("a@ugrad.iiuc.ac.bd"), codeCaptor.capture(),
+            eq("REGISTER"), eq("A Student"));
         String code = codeCaptor.getValue();
         assertTrue(code.matches("\\d{6}"), "code must be six digits: " + code);
         verify(jdbc).update(contains("INSERT INTO email_verifications"),
@@ -50,16 +51,33 @@ class VerificationServiceTest {
     }
 
     @Test
+    void requestCodeInvalidatesAnyPreviousCodeForTheSameEmailAndPurpose() {
+        when(jdbc.queryForObject(contains("FROM email_verifications"), eq(Integer.class),
+            eq("a@ugrad.iiuc.ac.bd"), eq("REGISTER"))).thenReturn(0);
+
+        service().requestCode("a@ugrad.iiuc.ac.bd", "REGISTER", "A Student");
+
+        // The invalidation UPDATE carries (email, purpose); the consume
+        // UPDATE used by verifyCode carries a verification_id instead.
+        verify(jdbc).update(contains("SET consumed_at = NOW()"),
+            eq("a@ugrad.iiuc.ac.bd"), eq("REGISTER"));
+    }
+
+    @Test
     void requestCodeStopsAfterThreeCodesInAnHour() {
         when(jdbc.queryForObject(contains("FROM email_verifications"), eq(Integer.class),
             eq("a@ugrad.iiuc.ac.bd"), eq("REGISTER"))).thenReturn(3);
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-            () -> service().requestCode("a@ugrad.iiuc.ac.bd", "REGISTER"));
+            () -> service().requestCode("a@ugrad.iiuc.ac.bd", "REGISTER", "A Student"));
 
         assertEquals(HttpStatus.TOO_MANY_REQUESTS, ex.getStatusCode());
         verify(mail, never()).sendVerificationCode(eq("a@ugrad.iiuc.ac.bd"),
-            org.mockito.ArgumentMatchers.anyString(), eq("REGISTER"));
+            org.mockito.ArgumentMatchers.anyString(), eq("REGISTER"),
+            org.mockito.ArgumentMatchers.any());
+        verify(jdbc, never()).update(contains("INSERT INTO email_verifications"),
+            org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+            org.mockito.ArgumentMatchers.any());
     }
 
     private void stubLiveCode(String plainCode, int attempts) {
@@ -89,6 +107,31 @@ class VerificationServiceTest {
 
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
         verify(jdbc).update(contains("attempts = attempts + 1"), eq(5L));
+    }
+
+    @Test
+    void verifyCodeOnTheFifthFailureConsumesTheCode() {
+        stubLiveCode("123456", 4);
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+            () -> service().verifyCode("a@ugrad.iiuc.ac.bd", "PASSWORD_RESET", "999999"));
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        verify(jdbc).update(contains("attempts = attempts + 1"), eq(5L));
+        verify(jdbc).update(contains("SET consumed_at = NOW()"), eq(5L));
+    }
+
+    @Test
+    void verifyCodeAlreadyAtMaxAttemptsIsConsumedAndRejected() {
+        stubLiveCode("123456", 5);
+
+        // Even the correct code is refused once the attempt budget is spent.
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+            () -> service().verifyCode("a@ugrad.iiuc.ac.bd", "PASSWORD_RESET", "123456"));
+
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        verify(jdbc).update(contains("SET consumed_at = NOW()"), eq(5L));
+        verify(jdbc, never()).update(contains("attempts = attempts + 1"), eq(5L));
     }
 
     @Test

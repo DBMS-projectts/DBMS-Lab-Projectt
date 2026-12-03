@@ -1,49 +1,41 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { setupDom, waitFor, openSignIn } from "./harness.mjs";
+import { setupDom, waitFor } from "./harness.mjs";
+import { baseHandler, openRegister, fillDetails, typeCode, step } from "./register-flow.mjs";
 
-test("register: 3-step stepper email -> code -> set password posts one verify payload", async () => {
+/* Register is a 2-step stepper: step 1 collects the full details
+   (name, email, phone, password + confirmation) and sends the code;
+   step 2 is the OTP screen (countdown, resend, change email) whose
+   Verify button posts the details + code in the existing payload shape. */
+
+test("register: details first, then the OTP screen verifies with one payload", async () => {
   const seen = {};
-  const handler = (path, init) => {
-    if (path.startsWith("/public/books")) return { body: [] };
-    if (path === "/auth/register/request-code") { seen.request = JSON.parse(init.body); return { body: { message: "Code sent." } }; }
-    if (path === "/auth/register/verify") { seen.verify = JSON.parse(init.body); return { body: { role: "STUDENT" } }; }
-    return { status: 401, body: {} };
-  };
-  const { document } = setupDom({ handler });
-  await import("../js/main.js");
-  await waitFor(() => document.getElementById("result-count").textContent === "0 books", "guest catalogue loaded");
-  openSignIn(document, "student");
-  document.getElementById("show-register").click();
+  const { document } = setupDom({ handler: baseHandler(seen) });
+  await openRegister(document);
 
-  const step = n => document.querySelector('#register-stepper li[data-step="' + n + '"]');
   assert.equal(document.getElementById("register-form").hidden, false);
-  assert.equal(document.getElementById("register-request-form").hidden, false, "step 1: email form");
+  assert.equal(document.getElementById("register-request-form").hidden, false, "step 1: details form");
   assert.equal(document.getElementById("register-code-form").hidden, true);
-  assert.equal(step(1).classList.contains("active"), true);
+  assert.equal(step(document, 1).textContent, "Your details");
+  assert.equal(step(document, 2).textContent, "Verify email");
+  assert.equal(step(document, 1).classList.contains("active"), true);
 
-  const requestForm = document.getElementById("register-request-form");
-  requestForm.elements.email.value = "new@ugrad.iiuc.ac.bd";
-  requestForm.requestSubmit();
-  await waitFor(() => document.getElementById("register-code-form").hidden === false, "step 2: code form");
-  assert.deepEqual(seen.request, { email: "new@ugrad.iiuc.ac.bd" });
-  assert.equal(step(1).classList.contains("done"), true);
-  assert.equal(step(2).classList.contains("active"), true);
-  assert.equal(step(2).getAttribute("aria-current"), "step");
+  fillDetails(document).requestSubmit();
+  await waitFor(() => document.getElementById("register-code-form").hidden === false, "step 2: OTP screen");
+  assert.deepEqual(seen.request, { email: "new@ugrad.iiuc.ac.bd", fullName: "New Student" },
+    "request-code carries the email and the optional full name");
+  assert.equal(step(document, 1).classList.contains("done"), true);
+  assert.equal(step(document, 2).classList.contains("active"), true);
+  assert.equal(step(document, 2).getAttribute("aria-current"), "step");
+  assert.match(document.getElementById("register-countdown").textContent, /\d{2}:\d{2}/,
+    "the 10-minute countdown is visible");
 
-  const codeForm = document.getElementById("register-code-form");
-  codeForm.elements.code.value = "123456";
-  codeForm.requestSubmit();
-  await waitFor(() => document.getElementById("register-verify-form").hidden === false, "step 3: password form");
-  assert.equal(step(3).classList.contains("active"), true);
-
-  const verifyForm = document.getElementById("register-verify-form");
-  verifyForm.elements.fullName.value = "New Student";
-  verifyForm.elements.password.value = "password123";
-  verifyForm.requestSubmit();
+  typeCode(document, "123456");
+  document.getElementById("register-code-form").requestSubmit();
   await waitFor(() => document.getElementById("auth-message").textContent.includes("Account created as STUDENT"), "success message");
   assert.deepEqual(seen.verify, {
-    email: "new@ugrad.iiuc.ac.bd", code: "123456", fullName: "New Student", password: "password123"
+    fullName: "New Student", email: "new@ugrad.iiuc.ac.bd", phone: "01700000000",
+    password: "password123", code: "123456"
   }, "verify payload reuses the existing endpoint shape");
   assert.equal(document.getElementById("login-form").hidden, false, "back on the sign-in form after registering");
   assert.ok(document.querySelector(".toast"), "success is toasted");
