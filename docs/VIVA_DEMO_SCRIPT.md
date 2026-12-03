@@ -30,8 +30,8 @@ shown here touches real data.
 3. Serve `frontend/` on port 5500 (VS Code Live Server) and open
    `index.html`.
 
-Demo accounts (demo database only): admin `admin@lims.local` / `admin123`,
-librarian `librarian@lims.local` / `libra123`, student
+Demo accounts (demo database only): admin `admin@iiuc.ac.bd` / `admin123`,
+librarian `librarian@iiuc.ac.bd` / `libra123`, student
 `student@ugrad.iiuc.ac.bd` / `student123`.
 
 ## The walkthrough
