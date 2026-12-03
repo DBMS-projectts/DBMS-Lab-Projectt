@@ -3,7 +3,7 @@
    authorized by the backend; this page only renders what staff may do. */
 import { api, apiBlob } from "./api.js";
 import { isStaff, state } from "./state.js";
-import { $, actionButton, downloadBlob, el, orDash, setText, textRow } from "./ui.js";
+import { $, actionButton, downloadBlob, el, orDash, setText, showToast, textRow } from "./ui.js";
 
 const REPORT_LABELS = {
   "available-books": "Available books", "borrowed-books": "Borrowed books",
@@ -27,6 +27,8 @@ function fillTable(bodyId, rows, renderRow, emptyText) {
 }
 
 async function refreshCirculation() {
+  /* #circulation is the router wrapper for the desk views; the router picks
+     which child view (desk / fines / reports) is on screen. */
   const section = $("circulation");
   if (!isStaff()) { section.hidden = true; return; }
   section.hidden = false;
@@ -61,7 +63,7 @@ async function refreshCirculation() {
 async function deskReturn(id) {
   try {
     const result = await api("/borrowings/" + id + "/return", { method: "POST" });
-    setText($("circulation-message"), result.fineAmount > 0
+    showToast(result.fineAmount > 0
       ? "Returned. Late fine created: " + result.fineAmount + " BDT (fine #" + result.fineId + ")."
       : "Returned with no fine.");
     await refreshCirculation();
@@ -71,7 +73,7 @@ async function deskReturn(id) {
 async function deskRenew(id) {
   try {
     const result = await api("/borrowings/" + id + "/renew", { method: "POST" });
-    setText($("circulation-message"), "Renewed. New due date: " + result.dueDate + ".");
+    showToast("Renewed. New due date: " + result.dueDate + ".");
     await refreshCirculation();
   } catch (error) { setText($("circulation-message"), "Renew failed: " + error.message); }
 }
@@ -85,7 +87,7 @@ async function deskIssue(event) {
       method: "POST",
       body: JSON.stringify({ memberId: Number(data.get("memberId")), copyId: copy.id })
     });
-    setText($("circulation-message"), "Issued. Due date: " + result.dueDate + " (loan #" + result.id + ").");
+    showToast("Issued. Due date: " + result.dueDate + " (loan #" + result.id + ").");
     event.currentTarget.reset();
     await refreshCirculation();
   } catch (error) { setText($("circulation-message"), "Issue failed: " + error.message); }
@@ -117,7 +119,7 @@ async function payFine(fineId) {
     const result = await api("/fines/" + fineId + "/pay", {
       method: "POST", body: JSON.stringify({ paymentMethod: "CASH" })
     });
-    setText($("circulation-message"), "Payment recorded. Fine status: " + result.status + ".");
+    showToast("Payment recorded. Fine status: " + result.status + ".");
   } catch (error) { setText($("circulation-message"), "Payment failed: " + error.message); }
 }
 
@@ -131,7 +133,7 @@ async function waiveFine(fineId) {
     const result = await api("/fines/" + fineId + "/waive", {
       method: "POST", body: JSON.stringify({ reason: reason.trim() })
     });
-    setText($("circulation-message"), "Fine waived. Status: " + result.status + ".");
+    showToast("Fine waived. Status: " + result.status + ".");
   } catch (error) { setText($("circulation-message"), "Waiver failed: " + error.message); }
 }
 

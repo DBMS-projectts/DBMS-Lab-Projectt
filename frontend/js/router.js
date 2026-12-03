@@ -1,0 +1,119 @@
+/* Hash router + role-based navigation. Exactly one view is visible at a time.
+   The router only toggles the "view-off" class; each feature module keeps its
+   own role gate (the `hidden` attribute), so the two compose: an element is on
+   screen only when its module allows it AND the route selects it. */
+import { on } from "./events.js";
+import { state, isStaff } from "./state.js";
+import { $, el, orDash, setText } from "./ui.js";
+
+const MEMBER_ROUTES = ["catalogue", "loans", "reservations", "fines", "profile"];
+const STAFF_ROUTES = ["circulation", "catalogue", "members", "fines", "reports", "students", "profile"];
+
+const NAV = {
+  guest: [["catalogue", "Catalogue"]],
+  member: [["catalogue", "Catalogue"], ["loans", "My loans"], ["reservations", "Reservations"], ["fines", "Fines"], ["profile", "Profile"]],
+  staff: [["circulation", "Circulation"], ["catalogue", "Catalogue"], ["members", "Members"], ["fines", "Fines"], ["reports", "Reports"], ["students", "Students"]]
+};
+
+/* Every element the router can switch, grouped or single. The member sections
+   live inside #my-library and the desk sections inside #circulation; the
+   wrappers are switched together with their active child. */
+const ALL_VIEWS = [
+  "view-catalogue", "dashboard",
+  "my-library", "view-loans", "view-reservations", "view-fines-member",
+  "view-profile",
+  "circulation", "view-desk", "view-desk-fines", "view-reports",
+  "patron"
+];
+
+function routeViews(route) {
+  switch (route) {
+    case "catalogue": return ["view-catalogue"];
+    case "loans": return ["my-library", "view-loans"];
+    case "reservations": return ["my-library", "view-reservations"];
+    case "fines": return isStaff()
+      ? ["circulation", "view-desk-fines"]
+      : ["my-library", "view-fines-member"];
+    case "profile": return ["view-profile"];
+    case "circulation": return ["dashboard", "circulation", "view-desk"];
+    case "reports": return ["circulation", "view-reports"];
+    case "members": case "students": return ["patron"];
+    default: return ["view-catalogue"];
+  }
+}
+
+function allowedRoutes() {
+  if (!state.me) return ["catalogue"];
+  return isStaff() ? STAFF_ROUTES : MEMBER_ROUTES;
+}
+
+function defaultRoute() {
+  if (!state.me) return "catalogue";
+  return isStaff() ? "circulation" : "loans";
+}
+
+export function currentRoute() {
+  const match = window.location.hash.match(/^#\/([a-z]+)/);
+  return match ? match[1] : "";
+}
+
+export function applyRoute() {
+  let route = currentRoute();
+  if (!allowedRoutes().includes(route)) route = defaultRoute();
+  const on = new Set(routeViews(route));
+  ALL_VIEWS.forEach(id => {
+    const node = $(id);
+    if (node) node.classList.toggle("view-off", !on.has(id));
+  });
+  document.querySelectorAll("#app-nav a").forEach(link => {
+    const active = link.dataset.route === route;
+    link.classList.toggle("active", active);
+    if (active) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  });
+  return route;
+}
+
+function buildNav() {
+  const nav = $("app-nav");
+  nav.replaceChildren();
+  const kind = !state.me ? "guest" : isStaff() ? "staff" : "member";
+  NAV[kind].forEach(([route, label]) => {
+    const link = el("a", null, label);
+    link.href = "#/" + route;
+    link.dataset.route = route;
+    nav.append(link);
+  });
+}
+
+function fillProfile() {
+  if (!state.me) return;
+  setText($("profile-name"), state.me.fullName || "");
+  setText($("profile-email"), state.me.email || "");
+  setText($("profile-role"), state.me.role || "");
+  setText($("profile-member"), state.me.memberId != null ? String(state.me.memberId) : orDash(null));
+}
+
+export function initRouter() {
+  buildNav();
+  applyRoute();
+  window.addEventListener("hashchange", applyRoute);
+  on("auth:changed", () => {
+    buildNav();
+    fillProfile();
+    /* Land signed-in users on their home route: a fresh login usually sits
+       on the guest catalogue (or no route), and a route outside the role's
+       set is never kept. auth:changed fires only on login/logout/expiry, so
+       this never bounces a user who navigated deliberately. On sign-out,
+       fall back to the guest catalogue. */
+    const route = currentRoute();
+    if (state.me) {
+      if (route === "" || route === "catalogue" || !allowedRoutes().includes(route)) {
+        window.location.hash = "#/" + defaultRoute();
+      }
+    } else if (route && route !== "catalogue") {
+      window.location.hash = "#/catalogue";
+    }
+    applyRoute();
+  });
+}

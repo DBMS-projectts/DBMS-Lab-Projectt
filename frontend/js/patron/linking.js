@@ -3,7 +3,7 @@
    the member API (staff set the first password) and then linked. */
 import { api } from "../api.js";
 import { on } from "../events.js";
-import { $, scrollToNode, setText, withBusy } from "../ui.js";
+import { $, confirmAction, scrollToNode, setText, showToast, withBusy } from "../ui.js";
 import { patronChanged, showPatronMessage } from "./shared.js";
 
 const FALLBACK_MEMBER_TYPES = ["STUDENT", "TEACHER", "GENERAL", "ADMIN_STAFF"];
@@ -33,9 +33,10 @@ async function confirmLink() {
 }
 
 async function unlink(student) {
-  if (!window.confirm("Unlink " + student.studentId + " from member " + student.memberId + "?")) return;
+  if (!await confirmAction("Unlink " + student.studentId + " from member " + student.memberId + "?")) return;
   try {
     await api("/students/" + student.id + "/link-member", { method: "DELETE" });
+    showToast("Unlinked " + student.studentId + ".");
     showPatronMessage("Unlinked " + student.studentId + ".");
     patronChanged({ students: "page", analytics: true });
   } catch (error) { showPatronMessage("Unlink failed: " + error.message); }

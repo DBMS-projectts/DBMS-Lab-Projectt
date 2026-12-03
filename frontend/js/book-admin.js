@@ -2,7 +2,7 @@
    searchable multi-select author picker. */
 import { api } from "./api.js";
 import { isStaff } from "./state.js";
-import { $, el, setText, withBusy } from "./ui.js";
+import { $, el, setText, showToast, withBusy } from "./ui.js";
 import { emit } from "./events.js";
 
 /* Authors are a multi-select, so they do NOT use a <select>: a fake "No authors"
@@ -93,6 +93,7 @@ async function submitBook(event) {
       renderAuthorList();
       updateAuthorStatus();
       setText($("form-message"), "Book added successfully.");
+      showToast("Book added successfully.");
       emit("catalogue:reload");
     } catch (error) { setText($("form-message"), "Could not save book: " + error.message); }
   });

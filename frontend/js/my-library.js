@@ -4,7 +4,7 @@
 import { api } from "./api.js";
 import { on } from "./events.js";
 import { state } from "./state.js";
-import { $, actionButton, el, orDash, setText, textRow } from "./ui.js";
+import { $, actionButton, el, orDash, setText, showToast, textRow } from "./ui.js";
 
 function fillTable(bodyId, rows, renderRow, emptyText) {
   const body = $(bodyId);
@@ -21,6 +21,8 @@ function fillTable(bodyId, rows, renderRow, emptyText) {
 }
 
 async function refreshMyLibrary() {
+  /* #my-library is the router wrapper for the member views; the router picks
+     which child view (loans / reservations / fines) is on screen. */
   const section = $("my-library");
   if (!state.me?.memberId) { section.hidden = true; return; }
   section.hidden = false;
@@ -28,6 +30,7 @@ async function refreshMyLibrary() {
     const [loans, fines, reservations] = await Promise.all([
       api("/borrowings/my"), api("/fines/my"), api("/reservations/my")
     ]);
+    $("loans-empty").hidden = loans.length !== 0;
     setText($("my-fine-total"), "Unpaid fines: " + fines.unpaidTotal + " BDT");
     fillTable("my-loans-body", loans, loan => textRow([
       loan.bookTitle || ("Book #" + loan.bookId), orDash(loan.accessionNumber),
@@ -57,6 +60,7 @@ async function refreshMyLibrary() {
 async function cancelReservation(id) {
   try {
     await api("/reservations/" + id + "/cancel", { method: "POST" });
+    showToast("Reservation cancelled.");
     await refreshMyLibrary();
   } catch (error) {
     setText($("my-library-message"), "Cancel failed: " + error.message);

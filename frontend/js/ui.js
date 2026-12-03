@@ -57,6 +57,51 @@ export function fillSelect(select, placeholder, rows, valueOf, labelOf) {
   select.value = current;
 }
 
+/* Native <dialog> helpers. Some environments (older browsers, jsdom) lack
+   showModal/close, so fall back to toggling the open attribute. */
+export function openDialog(dialog) {
+  if (!dialog) return;
+  if (typeof dialog.showModal === "function") { if (!dialog.open) dialog.showModal(); }
+  else { dialog.setAttribute("open", ""); dialog.open = true; }
+}
+
+export function closeDialog(dialog) {
+  if (!dialog) return;
+  if (typeof dialog.close === "function") { if (dialog.open) dialog.close(); }
+  else { dialog.removeAttribute("open"); dialog.open = false; }
+}
+
+/* Transient success feedback. Errors stay inline next to their form; only
+   successes become toasts. */
+export function showToast(message) {
+  const region = $("toast-region");
+  if (!region) return;
+  const toast = el("div", "toast", message);
+  region.append(toast);
+  setTimeout(() => toast.remove(), 4500);
+}
+
+/* Styled replacement for window.confirm(): resolves true/false. */
+let confirmResolver = null;
+let confirmWired = false;
+
+export function confirmAction(message) {
+  const dialog = $("confirm-dialog");
+  if (!dialog) return Promise.resolve(window.confirm(message));
+  setText($("confirm-message"), message);
+  if (!confirmWired) {
+    confirmWired = true;
+    const settle = value => {
+      closeDialog(dialog);
+      if (confirmResolver) { confirmResolver(value); confirmResolver = null; }
+    };
+    $("confirm-yes").addEventListener("click", () => settle(true));
+    $("confirm-no").addEventListener("click", () => settle(false));
+    dialog.addEventListener("cancel", () => settle(false));
+  }
+  return new Promise(resolve => { confirmResolver = resolve; openDialog(dialog); });
+}
+
 export function downloadBlob(blob, filename) {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
