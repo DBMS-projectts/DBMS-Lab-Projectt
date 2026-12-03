@@ -42,7 +42,7 @@ class StudentFileParserTest {
             header.createCell(1).setCellValue("Full Name");
             header.createCell(2).setCellValue("Admission Year");
             Row row = sheet.createRow(1);
-            row.createCell(0).setCellValue("L263001");
+            row.createCell(0).setCellValue("L999001");
             row.createCell(1).setCellValue("Ayesha Siddika");
             row.createCell(2).setCellValue(2026);
             workbook.write(out);
@@ -115,7 +115,7 @@ class StudentFileParserTest {
             header.createCell(0).setCellValue("ID No");
             header.createCell(1).setCellValue("Name");
             Row row = sheet.createRow(3);
-            row.createCell(0).setCellValue("L263001");
+            row.createCell(0).setCellValue("L999001");
             row.createCell(1).setCellValue("Ayesha Siddika");
             workbook.write(out);
             bytes = out.toByteArray();
@@ -127,6 +127,6 @@ class StudentFileParserTest {
 
         assertEquals(List.of("ID No", "Name"), parsed.headers());
         assertEquals(1, parsed.rows().size());
-        assertEquals("L263001", parsed.rows().get(0).get(0));
+        assertEquals("L999001", parsed.rows().get(0).get(0));
     }
 }

@@ -46,7 +46,7 @@ class StudentLinkingTest {
         law.setCode("LAW");
         record = new StudentRecord();
         record.setId(10L);
-        record.setStudentId("L263001");
+        record.setStudentId("L999001");
         record.setFullName("Rahim Uddin");
         record.setDepartment(law);
         record.setEnrollmentStatus("ENROLLED");
