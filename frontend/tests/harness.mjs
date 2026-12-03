@@ -10,6 +10,7 @@ export function setupDom({ handler, token = null }) {
   const w = dom.window;
   Object.assign(globalThis, {
     window: w, document: w.document, sessionStorage: w.sessionStorage,
+    localStorage: w.localStorage, location: w.location,
     Option: w.Option, FormData: w.FormData, HTMLElement: w.HTMLElement
   });
   w.confirm = () => true;
@@ -46,6 +47,18 @@ export function fillAndSubmitLogin(document, email, password) {
   form.elements.password.value = password;
   form.requestSubmit();
 }
+
+/* Phase 4b sign-in lives in a <dialog>: open it and pick a panel tab. */
+export function openSignIn(document, panel = "student") {
+  document.getElementById("sign-in-button").click();
+  document.querySelector('.auth-tab[data-panel="' + panel + '"]').click();
+}
+
+export const dialogOpen = document => document.getElementById("auth-dialog").hasAttribute("open");
+export const viewShown = (document, id) => {
+  const node = document.getElementById(id);
+  return node && !node.hidden && !node.classList.contains("view-off");
+};
 
 export const STAFF_ME = { fullName: "Lina Librarian", email: "librarian@iiuc.test", role: "LIBRARIAN" };
 export const STUDENT_ME = { fullName: "Sam Student", email: "sam@iiuc.test", role: "STUDENT" };

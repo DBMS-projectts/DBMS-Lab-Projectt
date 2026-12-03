@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { setupDom, waitFor, makeBooks } from "./harness.mjs";
+import { setupDom, waitFor, makeBooks, viewShown } from "./harness.mjs";
 
-test("guest: public catalogue loads without credentials, staff areas stay hidden", async () => {
+test("guest: hero search and public catalogue load first, staff areas stay hidden", async () => {
   const handler = (path) => {
     if (path.startsWith("/public/books")) return { body: makeBooks(3) };
     if (path.startsWith("/public/categories")) return { body: [] };
@@ -17,7 +17,14 @@ test("guest: public catalogue loads without credentials, staff areas stay hidden
   for (const id of ["admin-panel", "patron", "dashboard", "user-box", "my-library", "circulation"]) {
     assert.equal(document.getElementById(id).hidden, true, id + " must be hidden for guests");
   }
-  assert.equal(document.getElementById("role-picker").hidden, false);
+  /* Guests land on the books, not a login wall: the hero carries the search
+     box, the catalogue view is the active route, and sign-in is just a
+     top-bar button opening a closed dialog. */
+  assert.equal(document.querySelector(".hero #search-form"), document.getElementById("search-form"));
+  assert.equal(viewShown(document, "view-catalogue"), true);
+  assert.equal(document.getElementById("sign-in-button").hidden, false);
+  assert.equal(document.getElementById("auth-dialog").hasAttribute("open"), false);
+  assert.ok(!document.body.textContent.includes("▤"), "the placeholder hero icon is gone");
   assert.equal(document.getElementById("env-badge").textContent.trim(), "Local development");
   assert.ok(calls.length > 0 && calls.every(c => c.authorization === null), "guests must not send Authorization");
   assert.ok(calls.some(c => c.path.startsWith("/public/books")), "guests must use the public catalogue");

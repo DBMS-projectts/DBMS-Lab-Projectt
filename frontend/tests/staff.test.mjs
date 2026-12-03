@@ -1,18 +1,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { setupDom, waitFor, sleep, basic, fillAndSubmitLogin, staffRoutes } from "./harness.mjs";
+import { setupDom, waitFor, sleep, basic, fillAndSubmitLogin, openSignIn, dialogOpen, viewShown, staffRoutes } from "./harness.mjs";
 
 const PASSWORD = "পাসওয়ার্ড১২৩";   // non-Latin-1: plain btoa() would throw
 
-test("staff: UTF-8 login, safe rendering, paging, sorting, debounce, logout", async () => {
+test("staff: dialog login, circulation landing, safe rendering, paging, sorting, debounce, logout", async () => {
   const { document, window, calls } = setupDom({ handler: staffRoutes() });
   await import("../js/main.js");
-  await waitFor(() => document.getElementById("role-picker").hidden === false && calls.length > 0, "start screen");
+  await waitFor(() => document.getElementById("sign-in-button").hidden === false && calls.length > 0, "start screen");
 
-  document.querySelector('.role-card[data-panel="admin"]').click();
+  openSignIn(document, "admin");
+  assert.equal(dialogOpen(document), true, "sign-in button opens the dialog");
   assert.equal(document.getElementById("login-form").hidden, false);
   fillAndSubmitLogin(document, "librarian@iiuc.test", PASSWORD);
   await waitFor(() => document.getElementById("user-box").hidden === false, "signed-in state");
+  assert.equal(dialogOpen(document), false, "dialog closes after login");
 
   // credentials are sent as UTF-8 Basic auth
   const expected = basic("librarian@iiuc.test", PASSWORD);
@@ -20,14 +22,28 @@ test("staff: UTF-8 login, safe rendering, paging, sorting, debounce, logout", as
   assert.ok(loginProbe, "login must send UTF-8 encoded Basic credentials");
   assert.equal(document.getElementById("current-role").textContent, "LIBRARIAN");
 
-  // staff areas appear and load
+  // staff land on the circulation route: desk + dashboard shown, patron not
+  await waitFor(() => window.location.hash === "#/circulation", "circulation landing route");
+  assert.equal(viewShown(document, "circulation"), true);
+  assert.equal(viewShown(document, "view-desk"), true);
+  assert.equal(viewShown(document, "dashboard"), true);
+  assert.equal(document.getElementById("patron").classList.contains("view-off"), true, "only one view at a time");
+
+  // staff areas load in the background regardless of the active route
   await waitFor(() => document.getElementById("stat-grid").children.length === 12, "dashboard stats");
   await waitFor(() => document.getElementById("student-table-body").children.length === 2, "student rows");
   assert.equal(document.getElementById("admin-panel").hidden, false);
   assert.equal(document.getElementById("patron").hidden, false);
   assert.ok(document.getElementById("member-form").elements.memberTypeName.options.length >= 4, "member-type fallback list");
 
+  // router: the students route reveals the patron view only
+  window.location.hash = "#/students";
+  await waitFor(() => viewShown(document, "patron"), "patron view on students route");
+  assert.equal(document.getElementById("circulation").classList.contains("view-off"), true);
+
   // catalogue: data is rendered as text, never as HTML
+  window.location.hash = "#/catalogue";
+  await waitFor(() => viewShown(document, "view-catalogue"), "catalogue view");
   await waitFor(() => document.querySelectorAll("#book-list .book").length === 24, "first 24 books");
   const firstTitle = document.querySelector("#book-list .book h3").textContent;
   assert.equal(firstTitle, "<img src=x onerror=alert(1)>");
@@ -66,9 +82,10 @@ test("staff: UTF-8 login, safe rendering, paging, sorting, debounce, logout", as
   assert.deepEqual(labels(rows[0]), ["Edit", "Link member", "Create member"]);
   assert.deepEqual(labels(rows[1]), ["Edit", "Unlink"]);
 
-  // logout clears the session and hides staff areas
+  // logout clears the session, hides staff areas and restores the sign-in button
   document.getElementById("logout-button").click();
   await waitFor(() => document.getElementById("user-box").hidden === true, "signed-out state");
   assert.equal(window.sessionStorage.getItem("limsAuth"), null);
+  assert.equal(document.getElementById("sign-in-button").hidden, false);
   for (const id of ["admin-panel", "patron", "dashboard"]) assert.equal(document.getElementById(id).hidden, true);
 });

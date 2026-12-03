@@ -23,6 +23,7 @@ test("a stored session is restored on load, and an expired one signs the user ou
   await waitFor(() => document.getElementById("user-box").hidden === true, "sign-out after 401");
   assert.equal(window.sessionStorage.getItem("limsAuth"), null);
   assert.match(document.getElementById("auth-message").textContent, /session ended/i);
+  assert.equal(document.getElementById("sign-in-button").hidden, false, "sign-in button returns after expiry");
   for (const id of ["admin-panel", "patron", "dashboard"]) assert.equal(document.getElementById(id).hidden, true);
 });
 
