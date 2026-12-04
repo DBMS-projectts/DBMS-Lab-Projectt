@@ -176,32 +176,42 @@
     </div>
 
     <section id="dashboard" class="dashboard view" hidden aria-labelledby="dashboard-title">
-      <div class="section-head"><div><h2 id="dashboard-title">Dashboard</h2></div></div>
+      <div class="section-head"><div><h2 id="dashboard-title">Dashboard</h2><p class="view-sub">Library totals at a glance.</p></div></div>
       <div id="stat-grid" class="stat-grid"></div>
     </section>
 
     <div id="my-library" class="view-group">
       <p id="my-library-message" class="message" role="status"></p>
       <section id="view-loans" class="catalogue view" aria-labelledby="my-loans-title">
-        <div class="section-head"><div><h2 id="my-loans-title">My loans</h2></div></div>
+        <div class="section-head"><div><h2 id="my-loans-title">My loans</h2><p class="view-sub">Books you currently have on loan.</p></div></div>
         <div id="loans-empty" class="empty-state" hidden>
-          <p>Kono loan nai.</p>
-          <a href="#/catalogue" class="btn btn-secondary">Boi khujo</a>
+          <h3>No active loans</h3>
+          <p>You have no loans yet.</p>
+          <a href="#/catalogue" class="btn btn-secondary">Browse books</a>
         </div>
         <div class="table-scroll"><table><thead><tr><th scope="col">Book</th><th scope="col">Accession</th><th scope="col">Issued</th><th scope="col">Due</th><th scope="col">Status</th><th scope="col">Renewals</th></tr></thead><tbody id="my-loans-body"></tbody></table></div>
       </section>
       <section id="view-reservations" class="catalogue view" aria-labelledby="my-reservations-title">
-        <div class="section-head"><div><h2 id="my-reservations-title">My reservations</h2></div></div>
+        <div class="section-head"><div><h2 id="my-reservations-title">My reservations</h2><p class="view-sub">Books you have reserved.</p></div></div>
+        <div id="reservations-empty" class="empty-state" hidden>
+          <h3>No reservations</h3>
+          <p>You have no reservations yet.</p>
+          <a href="#/catalogue" class="btn btn-secondary">Browse books</a>
+        </div>
         <div class="table-scroll"><table><thead><tr><th scope="col">Book</th><th scope="col">Reserved on</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody id="my-reservations-body"></tbody></table></div>
       </section>
       <section id="view-fines-member" class="catalogue view" aria-labelledby="my-fines-title">
-        <div class="section-head"><div><h2 id="my-fines-title">My fines</h2></div><span id="my-fine-total" class="count" role="status"></span></div>
+        <div class="section-head"><div><h2 id="my-fines-title">My fines</h2><p class="view-sub">Your fines and payment history.</p></div><span id="my-fine-total" class="count" role="status"></span></div>
+        <div id="fines-empty" class="empty-state" hidden>
+          <h3>No fines</h3>
+          <p>You have no fines.</p>
+        </div>
         <div class="table-scroll"><table><thead><tr><th scope="col">Loan</th><th scope="col">Amount</th><th scope="col">Paid</th><th scope="col">Status</th><th scope="col">Created</th></tr></thead><tbody id="my-fines-body"></tbody></table></div>
       </section>
     </div>
 
     <section id="view-profile" class="catalogue view" aria-labelledby="profile-title">
-      <div class="section-head"><div><h2 id="profile-title">Profile</h2></div></div>
+      <div class="section-head"><div><h2 id="profile-title">Profile</h2><p class="view-sub">Your account details.</p></div></div>
       <div class="subpanel profile-card">
         <p>Name: <strong id="profile-name"></strong></p>
         <p>Email: <strong id="profile-email"></strong></p>
@@ -213,7 +223,7 @@
     <div id="circulation" class="view-group">
       <p id="circulation-message" class="message" role="status"></p>
       <section id="view-desk" class="catalogue view" aria-labelledby="circulation-title">
-        <div class="section-head"><div><h2 id="circulation-title">Circulation desk</h2></div></div>
+        <div class="section-head"><div><h2 id="circulation-title">Circulation desk</h2><p class="view-sub">Issue and return books at the desk.</p></div></div>
         <h3>Issue a book</h3>
         <form id="issue-form" class="form-grid">
           <label>Member ID<input name="memberId" type="number" min="1" required></label>
@@ -222,29 +232,32 @@
         </form>
         <h3>Active loans</h3>
         <div class="table-scroll"><table><thead><tr><th scope="col">Member</th><th scope="col">Book</th><th scope="col">Accession</th><th scope="col">Issued</th><th scope="col">Due</th><th scope="col">Renewals</th><th scope="col">Actions</th></tr></thead><tbody id="desk-loans-body"></tbody></table></div>
+        <p id="desk-loans-empty" class="empty-line" hidden>No active loans.</p>
       </section>
       <section id="view-desk-fines" class="catalogue view" aria-labelledby="desk-fines-title">
-        <div class="section-head"><div><h2 id="desk-fines-title">Member fines</h2></div></div>
+        <div class="section-head"><div><h2 id="desk-fines-title">Member fines</h2><p class="view-sub">Look up a member's fines and record payments or waivers.</p></div></div>
         <form id="fine-lookup-form" class="form-grid">
           <label>Member ID<input name="memberId" type="number" min="1" required></label>
           <button type="submit" class="btn">Look up fines</button>
         </form>
         <p id="desk-fine-total" class="message" role="status"></p>
         <div class="table-scroll"><table><thead><tr><th scope="col">Fine</th><th scope="col">Loan</th><th scope="col">Amount</th><th scope="col">Paid</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody id="desk-fines-body"></tbody></table></div>
+        <p id="desk-fines-empty" class="empty-line">Enter a member ID to look up fines.</p>
       </section>
       <section id="view-reports" class="catalogue view" aria-labelledby="reports-title">
-        <div class="section-head"><div><h2 id="reports-title">Reports</h2></div></div>
+        <div class="section-head"><div><h2 id="reports-title">Reports</h2><p class="view-sub">Library activity summaries.</p></div></div>
         <div class="form-grid">
           <label>Report<select id="report-type"></select></label>
           <button id="report-view" type="button" class="btn">View</button>
           <button id="report-download" type="button" class="btn btn-secondary">Download CSV</button>
         </div>
         <div class="table-scroll"><table><thead id="report-head"></thead><tbody id="report-body"></tbody></table></div>
+        <p id="report-empty" class="empty-line">Choose a report, then select View.</p>
       </section>
     </div>
 
     <section id="patron" class="patron-panel view" hidden aria-labelledby="patron-title">
-      <div class="section-head"><div><h2 id="patron-title">Student directory &amp; departments</h2></div></div>
+      <div class="section-head"><div><h2 id="patron-title">Student directory &amp; departments</h2><p class="view-sub">Manage departments, student records and member links.</p></div></div>
       <p id="patron-message" class="message" role="status"></p>
       <div id="patron-stat-grid" class="stat-grid"></div>
 
@@ -256,6 +269,7 @@
           <tbody id="dept-analytics-body"></tbody>
         </table>
       </div>
+      <p id="dept-analytics-empty" class="empty-line" hidden>No department data yet.</p>
 
       <h3>Departments</h3>
       <form id="dept-search-form" class="search" role="search"><span aria-hidden="true">⌕</span><input id="dept-search" type="search" placeholder="Search departments…" aria-label="Search departments"></form>
@@ -266,6 +280,7 @@
           <tbody id="dept-table-body"></tbody>
         </table>
       </div>
+      <p id="dept-table-empty" class="empty-line" hidden>No departments found.</p>
       <h3 id="dept-form-title">Add a department</h3>
       <form id="dept-form" class="form-grid">
         <label>Department name<input name="name" maxlength="150" required></label>
@@ -294,6 +309,7 @@
           <tbody id="student-table-body"></tbody>
         </table>
       </div>
+      <p id="student-table-empty" class="empty-line" hidden>No students found.</p>
       <p class="pager"><button id="student-prev" type="button" class="btn btn-secondary btn-sm">← Previous</button> <span id="student-pager-info" role="status"></span> <button id="student-next" type="button" class="btn btn-secondary btn-sm">Next →</button></p>
 
       <div id="link-panel" class="subpanel" hidden>
@@ -347,6 +363,7 @@
           <tbody id="import-history-body"></tbody>
         </table>
       </div>
+      <p id="import-history-empty" class="empty-line" hidden>No imports yet.</p>
     </section>
   </main>
   <footer>Library Information Management System · University DBMS Project</footer>

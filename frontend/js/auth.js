@@ -137,7 +137,7 @@ async function submitLogin(event) {
     /* Rejected credentials get one short line; anything else (wrong panel,
        server errors) keeps its detail. */
     setText($("auth-message"), error instanceof ApiError && error.status === 401
-      ? "Email ba password bhul."
+      ? "Incorrect email or password."
       : "Login failed: " + error.message);
   }
 }

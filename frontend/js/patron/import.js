@@ -111,6 +111,9 @@ export async function loadImportHistory() {
       row.append(actions);
       body.append(row);
     });
+    /* Empty state: hide the table, show the one-line message instead. */
+    body.closest(".table-scroll").hidden = rows.length === 0;
+    $("import-history-empty").hidden = rows.length !== 0;
   } catch (error) { showPatronMessage("Import history failed: " + error.message); }
 }
 
