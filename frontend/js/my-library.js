@@ -6,6 +6,12 @@ import { on } from "./events.js";
 import { state } from "./state.js";
 import { $, actionButton, el, orDash, setText, showToast, textRow } from "./ui.js";
 
+/* Borrowing rules per member type (librarian-confirmed). Used only for the
+   summary label and the borrowing-limits card; the backend enforces them. */
+const MAX_BOOKS = { STUDENT: 4, TEACHER: 1, GENERAL: 2, ADMIN_STAFF: 4 };
+const LOAN_PERIOD = { STUDENT: "15 days", TEACHER: "6 months", GENERAL: "14 days", ADMIN_STAFF: "30 days" };
+const MAX_RENEWALS = 2;
+
 /* One empty state per view: with no rows the table hides and only the
    view's empty-state card shows; with rows the card hides and the table
    shows. (Previously an empty table row rendered under the card as well.) */
@@ -19,6 +25,91 @@ function fillMemberTable(bodyId, emptyId, rows, renderRow) {
   rows.forEach(item => body.append(renderRow(item)));
 }
 
+/* Dates arrive as ISO strings ("2026-01-15" or a timestamp). Parse the date
+   part as a local calendar day so day differences never drift by timezone. */
+function parseDay(value) {
+  if (!value) return null;
+  const day = new Date(String(value).slice(0, 10) + "T00:00:00");
+  return Number.isNaN(day.getTime()) ? null : day;
+}
+
+function formatDay(value) {
+  const day = parseDay(value);
+  if (!day) return orDash(value);
+  return day.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+function daysUntil(value) {
+  const day = parseDay(value);
+  if (!day) return null;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return Math.round((day - today) / 86400000);
+}
+
+/* Status pill for one loan, derived from its dates: a returned loan is
+   "Returned"; an active one is overdue / due soon / on time by due date. */
+function loanBadge(loan) {
+  if (loan.returnDate) return ["loan-badge ok", "Returned"];
+  const days = daysUntil(loan.dueDate);
+  if (days === null) return ["loan-badge ok", "On loan"];
+  if (days < 0) return ["loan-badge bad", "Overdue by " + (-days) + (days === -1 ? " day" : " days")];
+  if (days === 0) return ["loan-badge warn", "Due today"];
+  if (days <= 3) return ["loan-badge warn", "Due in " + days + (days === 1 ? " day" : " days")];
+  return ["loan-badge ok", "On time"];
+}
+
+function loanRow(loan, dateField) {
+  const row = document.createElement("tr");
+  row.append(el("td", null, loan.bookTitle || ("Book #" + loan.bookId)));
+  row.append(el("td", null, orDash(loan.accessionNumber)));
+  row.append(el("td", null, formatDay(loan.issueDate)));
+  row.append(el("td", null, formatDay(loan[dateField])));
+  const [badgeClass, badgeText] = loanBadge(loan);
+  const statusCell = document.createElement("td");
+  statusCell.append(el("span", badgeClass, badgeText));
+  row.append(statusCell);
+  row.append(el("td", null, (loan.renewalCount ?? 0) + " of " + MAX_RENEWALS));
+  return row;
+}
+
+/* /members/my-history answers with JDBC column names; normalise them to the
+   borrowing shape used by /borrowings/my. */
+function normaliseHistoryRow(row) {
+  return {
+    bookTitle: row.title ?? row.bookTitle,
+    bookId: row.book_id ?? row.bookId,
+    accessionNumber: row.accession_number ?? row.accessionNumber,
+    issueDate: row.issue_date ?? row.issueDate,
+    dueDate: row.due_date ?? row.dueDate,
+    returnDate: row.return_date ?? row.returnDate,
+    renewalCount: row.renewal_count ?? row.renewalCount ?? 0
+  };
+}
+
+function fillLoanSummary(loans, fines) {
+  const soon = loans.filter(loan => { const d = daysUntil(loan.dueDate); return d !== null && d >= 0 && d <= 3; }).length;
+  const overdue = loans.filter(loan => { const d = daysUntil(loan.dueDate); return d !== null && d < 0; }).length;
+  setText($("loans-stat-active"), String(loans.length));
+  setText($("loans-stat-soon"), String(soon));
+  setText($("loans-stat-overdue"), String(overdue));
+  setText($("loans-stat-fines"), (fines.unpaidTotal ?? 0) + " BDT");
+  const type = String(state.me?.memberType ?? "").toUpperCase();
+  if (MAX_BOOKS[type]) {
+    setText($("loans-stat-active-label"), "Active loans (max " + MAX_BOOKS[type] + ")");
+    setText($("loans-limit-books"), MAX_BOOKS[type] + (MAX_BOOKS[type] === 1 ? " book" : " books") + " at a time");
+    setText($("loans-limit-days"), LOAN_PERIOD[type] + " per loan");
+  }
+}
+
+function selectLoanTab(which) {
+  const active = which === "active";
+  $("loans-tab-active").setAttribute("aria-selected", String(active));
+  $("loans-tab-history").setAttribute("aria-selected", String(!active));
+  $("loans-panel-active").hidden = !active;
+  $("loans-panel-history").hidden = active;
+}
+
 async function refreshMyLibrary() {
   /* #my-library is the router wrapper for the member views; the router picks
      which child view (loans / reservations / fines) is on screen. */
@@ -30,11 +121,8 @@ async function refreshMyLibrary() {
       api("/borrowings/my"), api("/fines/my"), api("/reservations/my")
     ]);
     setText($("my-fine-total"), "Unpaid fines: " + fines.unpaidTotal + " BDT");
-    fillMemberTable("my-loans-body", "loans-empty", loans, loan => textRow([
-      loan.bookTitle || ("Book #" + loan.bookId), orDash(loan.accessionNumber),
-      orDash(loan.issueDate), orDash(loan.dueDate), loan.status,
-      loan.renewalCount ?? 0
-    ]));
+    fillLoanSummary(loans, fines);
+    fillMemberTable("my-loans-body", "loans-empty", loans, loan => loanRow(loan, "dueDate"));
     fillMemberTable("my-fines-body", "fines-empty", fines.fines || [], fine => textRow([
       fine.borrowingId, fine.amount, orDash(fine.paidAmount), fine.status, orDash(fine.createdAt)
     ]));
@@ -53,6 +141,15 @@ async function refreshMyLibrary() {
   } catch (error) {
     setText($("my-library-message"), "Could not load your library data: " + error.message);
   }
+  /* Loan history is a separate, older endpoint; if it is unavailable the
+     history tab simply shows its empty state instead of failing the page. */
+  try {
+    const history = await api("/members/my-history");
+    const returned = (history || []).map(normaliseHistoryRow).filter(loan => loan.returnDate);
+    fillMemberTable("my-history-body", "history-empty", returned, loan => loanRow(loan, "returnDate"));
+  } catch (_) {
+    fillMemberTable("my-history-body", "history-empty", [], loan => loanRow(loan, "returnDate"));
+  }
 }
 
 async function cancelReservation(id) {
@@ -67,6 +164,8 @@ async function cancelReservation(id) {
 
 export function initMyLibrary() {
   on("my-library:reload", refreshMyLibrary);
+  $("loans-tab-active")?.addEventListener("click", () => selectLoanTab("active"));
+  $("loans-tab-history")?.addEventListener("click", () => selectLoanTab("history"));
 }
 
 export { refreshMyLibrary };
