@@ -9,6 +9,7 @@ import { $, confirmAction, el, setText, showToast } from "./ui.js";
 let books = [];
 let shown = 0;
 let activeCategory = "All";
+let loadSequence = 0;
 
 function filteredBooks() {
   if (activeCategory === "All") return books;
@@ -130,6 +131,7 @@ function showSkeletons() {
 }
 
 export async function loadBooks() {
+  const sequence = ++loadSequence;
   const search = $("search-input").value.trim();
   setText($("message"), "Loading catalogue…");
   setText($("result-count"), "…");
@@ -140,6 +142,7 @@ export async function loadBooks() {
     const query = params.toString();
     const base = hasToken() ? "/books" : "/public/books";
     const result = await api(base + (query ? "?" + query : ""));
+    if (sequence !== loadSequence) return; // Ignore responses from older searches.
     if (!Array.isArray(result)) throw new Error("Unexpected API response");
     books = result;
     shown = Math.min(CATALOGUE_PAGE_SIZE, books.length);
@@ -147,6 +150,7 @@ export async function loadBooks() {
     renderHeroStats();
     renderBooks();
   } catch (error) {
+    if (sequence !== loadSequence) return;
     books = [];
     $("book-list").replaceChildren();
     $("catalogue-more").hidden = true;
