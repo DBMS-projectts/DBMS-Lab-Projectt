@@ -11,6 +11,8 @@ const REPORT_LABELS = {
   "fine-collection": "Fine collection", "top-borrowed": "Most borrowed books"
 };
 let reportTypes = [];
+let fineLookupSequence = 0;
+let activeFineMemberId = null;
 
 /* Render data rows only. Each view owns its empty state: with no rows the
    table hides and a one-line message shows instead of an empty table. */
@@ -98,10 +100,24 @@ async function deskIssue(event) {
 async function fineLookup(event) {
   event.preventDefault();
   const memberId = Number(new FormData(event.currentTarget).get("memberId"));
+  await loadMemberFines(memberId);
+}
+
+async function loadMemberFines(memberId) {
+  const sequence = ++fineLookupSequence;
+  activeFineMemberId = memberId;
+  const body = $("desk-fines-body");
+  body.replaceChildren();
+  body.closest(".table-scroll").hidden = true;
+  $("desk-fines-empty").hidden = false;
+  setText($("desk-fines-empty"), "Loading fines…");
+  setText($("desk-fine-total"), "");
+
   try {
-    const result = await api("/fines/member/" + memberId);
-    setText($("desk-fine-total"), "Unpaid total: " + result.unpaidTotal + " BDT");
+    const result = await api("/fines/member/" + encodeURIComponent(memberId));
+    if (sequence !== fineLookupSequence || activeFineMemberId !== memberId) return;
     const fines = result.fines || [];
+    setText($("desk-fine-total"), "Unpaid total: " + (result.unpaidTotal ?? 0) + " BDT");
     setTableEmpty("desk-fines-body", "desk-fines-empty", fines.length === 0, "No fines for this member.");
     fillRows("desk-fines-body", fines, fine => {
       const row = textRow([fine.id, fine.borrowingId, fine.amount, orDash(fine.paidAmount), fine.status]);
@@ -115,15 +131,29 @@ async function fineLookup(event) {
       row.append(cell);
       return row;
     });
-  } catch (error) { setText($("circulation-message"), "Fine lookup failed: " + error.message); }
+  } catch (error) {
+    if (sequence !== fineLookupSequence) return;
+    body.replaceChildren();
+    body.closest(".table-scroll").hidden = true;
+    setText($("desk-fine-total"), "");
+    setText($("desk-fines-empty"), "Could not load fines. Please try the lookup again.");
+    $("desk-fines-empty").hidden = false;
+    setText($("circulation-message"), "Fine lookup failed: " + error.message);
+  }
+}
+
+async function refreshCurrentFineLookup() {
+  if (activeFineMemberId == null) return;
+  await loadMemberFines(activeFineMemberId);
 }
 
 async function payFine(fineId) {
   try {
-    const result = await api("/fines/" + fineId + "/pay", {
+    const result = await api("/fines/" + encodeURIComponent(fineId) + "/pay", {
       method: "POST", body: JSON.stringify({ paymentMethod: "CASH" })
     });
     showToast("Payment recorded. Fine status: " + result.status + ".");
+    await refreshCurrentFineLookup();
   } catch (error) { setText($("circulation-message"), "Payment failed: " + error.message); }
 }
 
@@ -134,10 +164,11 @@ async function waiveFine(fineId) {
     return;
   }
   try {
-    const result = await api("/fines/" + fineId + "/waive", {
+    const result = await api("/fines/" + encodeURIComponent(fineId) + "/waive", {
       method: "POST", body: JSON.stringify({ reason: reason.trim() })
     });
     showToast("Fine waived. Status: " + result.status + ".");
+    await refreshCurrentFineLookup();
   } catch (error) { setText($("circulation-message"), "Waiver failed: " + error.message); }
 }
 
