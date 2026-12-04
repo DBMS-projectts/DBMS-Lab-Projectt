@@ -8,7 +8,6 @@ import { state, isStaff } from "./state.js";
 import { $, actionButton, el, orDash, setText, showToast, textRow } from "./ui.js";
 
 let refreshVersion = 0;
-let currentMemberId = null;
 
 function clearMemberData() {
   for (const [bodyId, emptyId] of [
@@ -51,7 +50,6 @@ async function refreshMyLibrary() {
      switching between two members. Never leave another account's rows in DOM. */
   clearMemberData();
   setText($("my-library-message"), "");
-  currentMemberId = memberId ?? null;
 
   if (!me || isStaff()) {
     section.hidden = true;
@@ -120,7 +118,6 @@ async function cancelReservation(id) {
 }
 
 export function initMyLibrary() {
-  on("auth:changed", refreshMyLibrary);
   on("my-library:reload", refreshMyLibrary);
 }
 
