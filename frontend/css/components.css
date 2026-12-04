@@ -150,6 +150,33 @@
 .stat strong { font-size: 24px; color: var(--text); }
 .stat span { color: var(--text-faint); font-size: var(--fs-xs); letter-spacing: .4px; }
 
+/* ---- my loans: summary, tabs, badges, rule cards ---------------------- */
+.loans-stats { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin: 4px 0 20px; }
+.stat-warn strong { color: var(--warn); }
+.stat-bad strong { color: var(--danger); }
+.loan-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+.loan-tab {
+  padding: 10px 16px; font: inherit; font-weight: 600; font-size: var(--fs-md);
+  color: var(--text-dim); background: none; border: 0; border-bottom: 2px solid transparent;
+  cursor: pointer; margin-bottom: -1px;
+}
+.loan-tab:hover { color: var(--text); }
+.loan-tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+.loan-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; }
+.loan-badge.ok { background: rgba(101, 214, 160, .14); color: var(--ok); }
+.loan-badge.warn { background: rgba(245, 184, 75, .14); color: var(--warn); }
+.loan-badge.bad { background: rgba(255, 179, 189, .14); color: var(--danger); }
+.info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 6px; }
+.info-card {
+  background: linear-gradient(145deg, var(--surface-card-from), var(--surface-card-to));
+  border: 1px solid var(--line-card); border-radius: var(--radius-md); padding: 16px; font-size: var(--fs-sm);
+}
+.info-card h3 { font-size: var(--fs-md); margin: 0 0 8px; }
+.info-card ul { list-style: none; margin: 0; padding: 0; color: var(--text-soft); }
+.info-card li { padding: 3px 0; }
+.info-card li strong { color: var(--text); }
+.info-card a { color: var(--accent-text); }
+
 /* ---- author picker ---------------------------------------------------- */
 .author-field { display: grid; gap: 7px; color: var(--text-muted); font-size: var(--fs-xs); }
 .author-picker { background: var(--surface-input); border: 1px solid var(--line-input); border-radius: var(--radius); padding: 10px; display: grid; gap: 8px; }

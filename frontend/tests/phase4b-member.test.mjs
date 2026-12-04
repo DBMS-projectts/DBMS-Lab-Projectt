@@ -25,7 +25,7 @@ test("member: login lands on #/loans and the router shows one view at a time", a
   assert.equal(document.getElementById("view-catalogue").classList.contains("view-off"), true);
   assert.equal(document.getElementById("patron").hidden, true, "staff views stay gated off");
   await waitFor(() => document.getElementById("loans-empty").hidden === false, "friendly empty state for zero loans");
-  assert.match(document.getElementById("loans-empty").textContent, /You have no loans yet/);
+  assert.match(document.getElementById("loans-empty").textContent, /You have no active loans/);
   assert.equal(document.querySelector('#app-nav a[aria-current="page"]').dataset.route, "loans");
 
   window.location.hash = "#/fines";

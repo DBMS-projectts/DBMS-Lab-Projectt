@@ -122,3 +122,23 @@ The AI chips/greeting stay in Banglish (product choice).
       - run: npm ci || npm install
       - run: npm test
 ```
+
+# My loans redesign (member view)
+
+The My loans view now follows the supplied page design, wired to the real
+APIs instead of sample data:
+
+- **Summary stats** above the table: active loans (with the member-type
+  maximum, e.g. "Active loans (max 4)" for students), due within 3 days,
+  overdue, and outstanding fines (from `GET /api/fines/my`).
+- **Status badges** computed from each loan's due date: "On time",
+  "Due in N days" / "Due today", "Overdue by N days". Renewals read "X of 2".
+- **Active / History tabs.** Active loans come from `GET /api/borrowings/my`;
+  the history tab lists returned loans from `GET /api/members/my-history`
+  (normalised from its JDBC column names). A history failure only empties
+  the history tab, never the page.
+- **Borrowing-rule cards** (limits per member type, renewals, late returns).
+  Limits and loan period are filled from the signed-in member's type.
+- Dates render as "04 Dec 2026". There is no member Renew button: renewal
+  stays a circulation-desk action (`POST /api/borrowings/{id}/renew` is
+  staff-only), and the renewals card says so.

@@ -27,8 +27,8 @@ test("polish: member with no loans, reservations or fines sees single English em
   await waitFor(() => window.location.hash === "#/loans", "member default route");
   await waitFor(() => document.getElementById("loans-empty").hidden === false, "loans empty card shows");
   const loansEmpty = document.getElementById("loans-empty");
-  assert.match(loansEmpty.textContent, /You have no loans yet\./);
-  assert.equal(loansEmpty.querySelector("a.btn").textContent, "Browse books");
+  assert.match(loansEmpty.textContent, /You have no active loans/);
+  assert.equal(loansEmpty.querySelector("a.btn").textContent, "Find a book");
   assert.equal(wrapOf(document, "my-loans-body").hidden, true, "loans table hides when empty");
   assert.equal(document.getElementById("my-loans-body").children.length, 0, "no placeholder row in the loans table");
 
