@@ -114,6 +114,9 @@
   padding: 26px; text-align: center; color: var(--text-soft); margin: 14px 0;
 }
 .empty-state .btn { margin-top: 10px; }
+.empty-state h3 { margin: 0 0 6px; font-size: 17px; color: var(--text); }
+/* One-line empty message used in place of an empty table (staff panels). */
+.empty-line { color: var(--text-dim); font-size: var(--fs-sm); margin: 14px 0; }
 .skeleton { pointer-events: none; }
 .skel-line {
   height: 14px; border-radius: 6px; margin: 10px 0;

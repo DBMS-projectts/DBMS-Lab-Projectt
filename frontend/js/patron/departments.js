@@ -28,6 +28,9 @@ export async function loadDepartments() {
       row.append(actions);
       body.append(row);
     });
+    /* Empty state: hide the table, show the one-line message instead. */
+    body.closest(".table-scroll").hidden = rows.length === 0;
+    $("dept-table-empty").hidden = rows.length !== 0;
   } catch (error) {
     showPatronMessage("Departments failed: " + error.message);
   }

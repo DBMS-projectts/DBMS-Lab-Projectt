@@ -6,7 +6,7 @@ import { api } from "./api.js";
 import { isSignedIn } from "./state.js";
 import { el } from "./ui.js";
 
-const SUGGESTIONS = ["Database er boi ache?", "Amar loan koyta?", "Amar fine koto?", "Ki poro suggest koro"];
+const SUGGESTIONS = ["Do you have books on databases?", "How many loans do I have?", "What is my fine balance?", "Suggest something to read"];
 
 export function initAiChat() {
   const fab = el("button", "ai-fab", "Ask Library AI");
@@ -55,7 +55,7 @@ export function initAiChat() {
     chips.append(chip);
   });
 
-  add("bot", "Hi! Boi khuja, loan, fine, recommendation ba library niyom niye jiggesh koro.");
+  add("bot", "Hi! Ask me about finding books, your loans and fines, recommendations, or library rules.");
 
   fab.addEventListener("click", () => setOpen(panel.hidden));
   panel.addEventListener("keydown", event => { if (event.key === "Escape") setOpen(false); });

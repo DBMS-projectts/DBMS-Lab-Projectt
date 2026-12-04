@@ -12,18 +12,19 @@ const REPORT_LABELS = {
 };
 let reportTypes = [];
 
-function fillTable(bodyId, rows, renderRow, emptyText) {
+/* Render data rows only. Each view owns its empty state: with no rows the
+   table hides and a one-line message shows instead of an empty table. */
+function fillRows(bodyId, rows, renderRow) {
   const body = $(bodyId);
   body.replaceChildren();
-  if (!rows.length) {
-    const row = el("tr");
-    const cell = el("td", null, emptyText);
-    cell.colSpan = 7;
-    row.append(cell);
-    body.append(row);
-    return;
-  }
   rows.forEach(item => body.append(renderRow(item)));
+}
+
+function setTableEmpty(bodyId, emptyId, empty, emptyText) {
+  $(bodyId).closest(".table-scroll").hidden = empty;
+  const line = $(emptyId);
+  if (emptyText != null) setText(line, emptyText);
+  line.hidden = !empty;
 }
 
 async function refreshCirculation() {
@@ -34,7 +35,8 @@ async function refreshCirculation() {
   section.hidden = false;
   try {
     const loans = await api("/borrowings/active");
-    fillTable("desk-loans-body", loans, loan => {
+    setTableEmpty("desk-loans-body", "desk-loans-empty", loans.length === 0);
+    fillRows("desk-loans-body", loans, loan => {
       const row = textRow([
         loan.memberName || ("Member #" + loan.memberId),
         loan.bookTitle || ("Book #" + loan.bookId), orDash(loan.accessionNumber),
@@ -47,7 +49,7 @@ async function refreshCirculation() {
         actionButton("Renew", () => deskRenew(loan.id)));
       row.append(cell);
       return row;
-    }, "No active loans.");
+    });
   } catch (error) {
     setText($("circulation-message"), "Could not load active loans: " + error.message);
   }
@@ -99,7 +101,9 @@ async function fineLookup(event) {
   try {
     const result = await api("/fines/member/" + memberId);
     setText($("desk-fine-total"), "Unpaid total: " + result.unpaidTotal + " BDT");
-    fillTable("desk-fines-body", result.fines || [], fine => {
+    const fines = result.fines || [];
+    setTableEmpty("desk-fines-body", "desk-fines-empty", fines.length === 0, "No fines for this member.");
+    fillRows("desk-fines-body", fines, fine => {
       const row = textRow([fine.id, fine.borrowingId, fine.amount, orDash(fine.paidAmount), fine.status]);
       const cell = document.createElement("td");
       if (fine.status !== "PAID" && fine.status !== "WAIVED") {
@@ -110,7 +114,7 @@ async function fineLookup(event) {
       }
       row.append(cell);
       return row;
-    }, "No fines for this member.");
+    });
   } catch (error) { setText($("circulation-message"), "Fine lookup failed: " + error.message); }
 }
 
@@ -148,8 +152,10 @@ async function viewReport() {
     const headRow = document.createElement("tr");
     columns.forEach(column => headRow.append(el("th", null, column)));
     head.append(headRow);
-    fillTable("report-body", report.rows || [],
-      row => textRow(columns.map(column => orDash(row[column]))), "No rows.");
+    const rows = report.rows || [];
+    setTableEmpty("report-body", "report-empty", rows.length === 0, "No rows in this report.");
+    fillRows("report-body", rows,
+      row => textRow(columns.map(column => orDash(row[column]))));
   } catch (error) { setText($("circulation-message"), "Report failed: " + error.message); }
 }
 
@@ -162,6 +168,10 @@ async function downloadReport() {
 }
 
 export function initCirculation() {
+  /* Desk fines and reports start un-queried: show the prompt line only,
+     not an empty table. The first lookup/view swaps them. */
+  $("desk-fines-body").closest(".table-scroll").hidden = true;
+  $("report-body").closest(".table-scroll").hidden = true;
   $("issue-form").addEventListener("submit", deskIssue);
   $("fine-lookup-form").addEventListener("submit", fineLookup);
   $("report-view").addEventListener("click", viewReport);

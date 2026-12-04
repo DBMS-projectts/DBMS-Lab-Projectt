@@ -6,17 +6,16 @@ import { on } from "./events.js";
 import { state } from "./state.js";
 import { $, actionButton, el, orDash, setText, showToast, textRow } from "./ui.js";
 
-function fillTable(bodyId, rows, renderRow, emptyText) {
+/* One empty state per view: with no rows the table hides and only the
+   view's empty-state card shows; with rows the card hides and the table
+   shows. (Previously an empty table row rendered under the card as well.) */
+function fillMemberTable(bodyId, emptyId, rows, renderRow) {
   const body = $(bodyId);
   body.replaceChildren();
-  if (!rows.length) {
-    const row = el("tr");
-    const cell = el("td", null, emptyText);
-    cell.colSpan = 6;
-    row.append(cell);
-    body.append(row);
-    return;
-  }
+  const empty = rows.length === 0;
+  body.closest(".table-scroll").hidden = empty;
+  $(emptyId).hidden = !empty;
+  if (empty) return;
   rows.forEach(item => body.append(renderRow(item)));
 }
 
@@ -30,17 +29,16 @@ async function refreshMyLibrary() {
     const [loans, fines, reservations] = await Promise.all([
       api("/borrowings/my"), api("/fines/my"), api("/reservations/my")
     ]);
-    $("loans-empty").hidden = loans.length !== 0;
     setText($("my-fine-total"), "Unpaid fines: " + fines.unpaidTotal + " BDT");
-    fillTable("my-loans-body", loans, loan => textRow([
+    fillMemberTable("my-loans-body", "loans-empty", loans, loan => textRow([
       loan.bookTitle || ("Book #" + loan.bookId), orDash(loan.accessionNumber),
       orDash(loan.issueDate), orDash(loan.dueDate), loan.status,
       loan.renewalCount ?? 0
-    ]), "No active loans.");
-    fillTable("my-fines-body", fines.fines || [], fine => textRow([
+    ]));
+    fillMemberTable("my-fines-body", "fines-empty", fines.fines || [], fine => textRow([
       fine.borrowingId, fine.amount, orDash(fine.paidAmount), fine.status, orDash(fine.createdAt)
-    ]), "No fines.");
-    fillTable("my-reservations-body", reservations, reservation => {
+    ]));
+    fillMemberTable("my-reservations-body", "reservations-empty", reservations, reservation => {
       const row = textRow([
         reservation.bookTitle || ("Book #" + reservation.bookId),
         orDash(reservation.reservationDate), reservation.status
@@ -51,7 +49,7 @@ async function refreshMyLibrary() {
       }
       row.append(cell);
       return row;
-    }, "No reservations.");
+    });
   } catch (error) {
     setText($("my-library-message"), "Could not load your library data: " + error.message);
   }

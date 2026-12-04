@@ -63,6 +63,9 @@ export async function loadStudents(page = 0) {
       row.append(actions);
       body.append(row);
     });
+    /* Empty state: hide the table, show the one-line message instead. */
+    body.closest(".table-scroll").hidden = result.content.length === 0;
+    $("student-table-empty").hidden = result.content.length !== 0;
     updateSortIndicators();
   } catch (error) {
     showPatronMessage("Directory failed: " + error.message);

@@ -24,6 +24,10 @@ export async function loadAnalytics() {
         .map(([status, n]) => status + " " + n).join(" · ") || "–";
       body.append(textRow([dept.code, dept.name, dept.totalStudents, dept.linkedStudents, dept.unlinkedStudents, mix]));
     });
+    /* Empty state: hide the table, show the one-line message instead. */
+    const noDepartments = data.departments.length === 0;
+    body.closest(".table-scroll").hidden = noDepartments;
+    $("dept-analytics-empty").hidden = !noDepartments;
   } catch (error) {
     showPatronMessage("Analytics failed: " + error.message);
   }
