@@ -180,7 +180,7 @@ function resourceLinks(book) {
   const recordUrl = safeResourceUrl(book.contentUrl);
   const fileUrl = safeResourceUrl(book.downloadUrl);
   const category = String(book.categoryName || "").toLowerCase();
-  const recordLabel = category === "e-thesis" ? "View thesis record"
+  const recordLabel = category === "e-thesis" ? "Open thesis record"
     : category === "e-journals" ? "Open journal / article"
     : category === "e-books" || category.startsWith("e-books:") ? "Read online"
     : "Open resource";
