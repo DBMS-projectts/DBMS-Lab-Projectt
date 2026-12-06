@@ -28,6 +28,14 @@ public class User {
     @Column(length = 25)
     private String phone;
 
+    @Column(length = 30)
+    private String semester;
+
+    /** Profile photo as a data URL (small JPEG), stored with the account so
+        it follows the user to any device; null means "use initials". */
+    @Column(name = "avatar_data", columnDefinition = "MEDIUMTEXT")
+    private String avatarData;
+
     @Column(name = "is_active", nullable = false)
     private boolean active = true;
 
@@ -40,6 +48,8 @@ public class User {
     public String getEmail() { return email; }
     public String getPasswordHash() { return passwordHash; }
     public String getPhone() { return phone; }
+    public String getSemester() { return semester; }
+    public String getAvatarData() { return avatarData; }
     public boolean isActive() { return active; }
     public LocalDateTime getCreatedAt() { return createdAt; }
 
@@ -49,6 +59,8 @@ public class User {
     public void setEmail(String email) { this.email = email; }
     public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
     public void setPhone(String phone) { this.phone = phone; }
+    public void setSemester(String semester) { this.semester = semester; }
+    public void setAvatarData(String avatarData) { this.avatarData = avatarData; }
     public void setActive(boolean active) { this.active = active; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 }

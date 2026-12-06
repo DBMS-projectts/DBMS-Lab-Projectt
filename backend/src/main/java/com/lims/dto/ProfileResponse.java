@@ -9,6 +9,8 @@ public record ProfileResponse(
     boolean active,
     Long memberId,
     String memberType,
-    String membershipStatus
+    String membershipStatus,
+    String semester,
+    String avatarData
 ) {
 }

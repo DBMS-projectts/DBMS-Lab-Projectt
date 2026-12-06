@@ -10,6 +10,7 @@ import { ENV_LABEL } from "./config.js";
 import { refreshDashboard } from "./dashboard.js";
 import { on } from "./events.js";
 import { initPatron, refreshPatron } from "./patron/index.js";
+import { initProfile } from "./profile.js";
 import { initRouter } from "./router.js";
 import { $ } from "./ui.js";
 
@@ -26,6 +27,7 @@ async function refreshAll() {
 export async function start() {
   applyEnvironmentBadge();
   initRouter();
+  initProfile();
   initCatalogue();
   initBookAdmin();
   initPatron();

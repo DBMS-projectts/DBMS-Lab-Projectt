@@ -24,6 +24,8 @@
       <span id="env-badge" class="status"></span>
       <button id="sign-in-button" type="button" class="btn">Sign in</button>
       <div id="user-box" hidden>
+        <img id="session-avatar" class="session-avatar" alt="" hidden>
+        <span id="session-avatar-initials" class="session-avatar session-avatar-initials" hidden></span>
         <p>Signed in as <strong id="current-user"></strong> · <span id="current-role"></span></p>
         <button id="logout-button" type="button" class="btn">Logout</button>
       </div>
@@ -243,12 +245,39 @@
     </div>
 
     <section id="view-profile" class="catalogue view" aria-labelledby="profile-title">
-      <div class="section-head"><div><h2 id="profile-title">Profile</h2><p class="view-sub">Your account details.</p></div></div>
+      <div class="section-head"><div><h2 id="profile-title">Profile</h2><p class="view-sub">Your account, your photo and your library activity.</p></div></div>
+
+      <div class="profile-stats" aria-label="Your library activity">
+        <div class="pstat"><strong id="stat-total">–</strong><span>Books borrowed (total)</span></div>
+        <div class="pstat"><strong id="stat-current">–</strong><span>Still with you</span></div>
+        <div class="pstat"><strong id="stat-returned">–</strong><span>Returned</span></div>
+        <div class="pstat"><strong id="stat-reservations">–</strong><span>Reservations placed</span></div>
+        <div class="pstat"><strong id="stat-fines">–</strong><span>Fines due</span></div>
+      </div>
+
       <div class="subpanel profile-card">
-        <p>Name: <strong id="profile-name"></strong></p>
-        <p>Email: <strong id="profile-email"></strong></p>
-        <p>Role: <strong id="profile-role"></strong></p>
-        <p>Member ID: <strong id="profile-member"></strong></p>
+        <div class="profile-head">
+          <img id="profile-avatar" class="profile-avatar" alt="Your profile photo" hidden>
+          <span id="profile-avatar-initials" class="profile-avatar profile-avatar-initials"></span>
+          <div class="profile-head-text">
+            <p class="profile-name-line"><strong id="profile-name"></strong></p>
+            <p><span id="profile-email"></span> · <span id="profile-role"></span></p>
+            <p>Member ID: <strong id="profile-member"></strong> · <span id="profile-type"></span> · <span id="profile-status"></span></p>
+            <div class="profile-photo-actions">
+              <button id="profile-photo-button" type="button" class="btn btn-secondary">Change photo</button>
+              <button id="profile-photo-remove" type="button" class="btn btn-secondary">Remove photo</button>
+              <input id="profile-photo-input" type="file" accept="image/*" hidden>
+            </div>
+          </div>
+        </div>
+
+        <form id="profile-form" class="form-grid profile-form">
+          <label>Full name<input name="fullName" required maxlength="120"></label>
+          <label>Phone<input name="phone" maxlength="25"></label>
+          <label>Semester<input name="semester" maxlength="30" placeholder="e.g. 3rd semester · Spring 2026"></label>
+          <button type="submit" class="btn">Save changes</button>
+        </form>
+        <p id="profile-message" class="message" role="status"></p>
       </div>
     </section>
 
