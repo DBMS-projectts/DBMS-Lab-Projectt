@@ -19,7 +19,7 @@ import java.util.Set;
 
 @RestController
 @RequestMapping("/api/copies")
-@CrossOrigin(origins = {"http://localhost:5500", "http://127.0.0.1:5500"})
+@CrossOrigin(originPatterns = {"http://localhost:*", "http://127.0.0.1:*"})
 public class BookCopyController {
     /** Statuses staff may set directly. BORROWED is only set by the issue procedure. */
     private static final Set<String> STAFF_STATUSES = Set.of("AVAILABLE", "DAMAGED", "LOST", "NOT_FOR_LOAN");
