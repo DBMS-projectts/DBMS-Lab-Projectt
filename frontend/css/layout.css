@@ -1,10 +1,10 @@
 /* Page frame: top bar, content column, hero, section headers, footer. */
 .topbar {
   height: 76px; border-bottom: 1px solid var(--line);
-  display: flex; align-items: center; justify-content: space-between; gap: 20px;
+  display: flex; align-items: center; justify-content: space-between;
   padding: 0 max(calc((100% - var(--content-width)) / 2), 24px);
 }
-.brand { display: flex; gap: 12px; align-items: center; flex-shrink: 0; }
+.brand { display: flex; gap: 12px; align-items: center; }
 .brand-mark {
   width: 38px; height: 38px; display: grid; place-items: center;
   background: var(--accent); color: var(--accent-ink);
@@ -15,14 +15,13 @@
 .status, .count { color: var(--text-dim); font-size: var(--fs-xs); }
 .status i { display: inline-block; width: 7px; height: 7px; background: var(--ok); border-radius: 50%; margin-right: 7px; }
 
-.topbar-side { display: flex; align-items: center; gap: 16px; flex-shrink: 0; }
-/* Desktop: the nav stays on one row (tighter padding, no wrapping); the
-   mobile media query below restores wrapping on narrow screens. */
-.app-nav { display: flex; gap: 2px; flex-wrap: nowrap; }
+.topbar-side { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; justify-content: flex-end; }
+#user-box:not([hidden]) { display: flex; align-items: center; gap: 10px; }
+#user-box p { margin: 0; white-space: nowrap; }
+.app-nav { display: flex; gap: 4px; flex-wrap: wrap; }
 .app-nav a {
   color: var(--text-soft); text-decoration: none; font-size: var(--fs-sm); font-weight: 700;
-  padding: 8px 9px; border-radius: var(--radius); min-height: 44px; display: inline-flex; align-items: center;
-  white-space: nowrap;
+  padding: 10px 12px; border-radius: var(--radius); min-height: 44px; display: inline-flex; align-items: center;
 }
 .app-nav a:hover { background: var(--surface-hover); color: var(--text); }
 .app-nav a.active { background: var(--surface-action); color: var(--text); }
@@ -43,8 +42,6 @@
 .eyebrow { font-size: var(--fs-xs); letter-spacing: 2px; color: var(--accent-text); font-weight: 800; }
 .section-head { display: flex; justify-content: space-between; align-items: end; }
 .section-head h2, .admin-panel h2 { font-size: 26px; margin: 6px 0 20px; }
-/* Every view pairs its heading with the same one-line subtitle. */
-.view-sub { color: var(--text-dim); font-size: var(--fs-sm); margin: -12px 0 20px; }
 .panel-heading { font-size: 26px; margin: 6px 0 20px; }
 
 .catalogue, .admin-panel, .patron-panel { margin-top: 54px; }
@@ -54,7 +51,6 @@ footer { text-align: center; border-top: 1px solid var(--line); padding: 25px; c
 
 @media (max-width: 600px) {
   .topbar { padding: 0 16px; height: auto; min-height: 76px; flex-wrap: wrap; gap: 8px; padding-top: 10px; padding-bottom: 10px; }
-  .app-nav { flex-wrap: wrap; }
   .container { padding: 38px 16px 55px; }
   .hero { min-height: 180px; }
   .section-head h2 { font-size: 22px; }
