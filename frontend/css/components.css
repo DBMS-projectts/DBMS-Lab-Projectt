@@ -227,3 +227,5 @@
   .search .btn { padding: 10px; }
   #user-box { flex-wrap: wrap; }
 }
+.resource-links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.resource-links .btn { text-decoration: none; }
