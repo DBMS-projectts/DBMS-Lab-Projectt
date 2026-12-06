@@ -1,32 +1,57 @@
-/* Member self-service: my loans, my fines, my reservations. The backend
-   resolves the member from the login, so this page never sends a member id.
-   Visible only when the signed-in account is linked to a member record. */
+/* Member self-service: personal loans, fines, reservations and history.
+   API payloads are normalized here because JDBC-backed endpoints use snake_case. */
 import { api } from "./api.js";
 import { on } from "./events.js";
 import { state } from "./state.js";
 import { $, actionButton, el, orDash, setText, showToast, textRow } from "./ui.js";
 
-/* Borrowing rules per member type (librarian-confirmed). Used only for the
-   summary label and the borrowing-limits card; the backend enforces them. */
 const MAX_BOOKS = { STUDENT: 4, TEACHER: 1, GENERAL: 2, ADMIN_STAFF: 4 };
 const LOAN_PERIOD = { STUDENT: "15 days", TEACHER: "6 months", GENERAL: "14 days", ADMIN_STAFF: "30 days" };
 const MAX_RENEWALS = 2;
+let refreshVersion = 0;
 
-/* One empty state per view: with no rows the table hides and only the
-   view's empty-state card shows; with rows the card hides and the table
-   shows. (Previously an empty table row rendered under the card as well.) */
-function fillMemberTable(bodyId, emptyId, rows, renderRow) {
-  const body = $(bodyId);
-  body.replaceChildren();
-  const empty = rows.length === 0;
-  body.closest(".table-scroll").hidden = empty;
-  $(emptyId).hidden = !empty;
-  if (empty) return;
-  rows.forEach(item => body.append(renderRow(item)));
+function value(row, ...keys) {
+  for (const key of keys) if (row?.[key] !== undefined && row[key] !== null) return row[key];
+  return null;
 }
 
-/* Dates arrive as ISO strings ("2026-01-15" or a timestamp). Parse the date
-   part as a local calendar day so day differences never drift by timezone. */
+function normaliseLoan(row) {
+  return {
+    id: value(row, "id", "borrowingId", "borrowing_id"),
+    bookTitle: value(row, "bookTitle", "title", "book_title"),
+    bookId: value(row, "bookId", "book_id"),
+    accessionNumber: value(row, "accessionNumber", "accession_number"),
+    issueDate: value(row, "issueDate", "issue_date"),
+    dueDate: value(row, "dueDate", "due_date"),
+    returnDate: value(row, "returnDate", "return_date"),
+    renewalCount: Number(value(row, "renewalCount", "renewal_count") ?? 0),
+    status: value(row, "status", "current_status", "borrowing_status")
+  };
+}
+
+function normaliseFine(row) {
+  return {
+    id: value(row, "id", "fineId", "fine_id"),
+    borrowingId: value(row, "borrowingId", "borrowing_id"),
+    title: value(row, "title", "bookTitle", "book_title"),
+    amount: Number(value(row, "amount", "fineAmount", "fine_amount") ?? 0),
+    paidAmount: Number(value(row, "paidAmount", "totalPaid", "total_paid") ?? 0),
+    balanceDue: Number(value(row, "balanceDue", "balance_due") ?? 0),
+    status: value(row, "status", "fineStatus", "fine_status"),
+    createdAt: value(row, "createdAt", "assessedAt", "assessed_at")
+  };
+}
+
+function normaliseReservation(row) {
+  return {
+    id: value(row, "id", "reservationId", "reservation_id"),
+    bookId: value(row, "bookId", "book_id"),
+    bookTitle: value(row, "bookTitle", "title", "book_title"),
+    reservationDate: value(row, "reservationDate", "reservation_date"),
+    status: value(row, "status", "reservationStatus", "reservation_status")
+  };
+}
+
 function parseDay(value) {
   if (!value) return null;
   const day = new Date(String(value).slice(0, 10) + "T00:00:00");
@@ -47,8 +72,15 @@ function daysUntil(value) {
   return Math.round((day - today) / 86400000);
 }
 
-/* Status pill for one loan, derived from its dates: a returned loan is
-   "Returned"; an active one is overdue / due soon / on time by due date. */
+function fillMemberTable(bodyId, emptyId, rows, renderRow) {
+  const body = $(bodyId);
+  body.replaceChildren();
+  const empty = rows.length === 0;
+  body.closest(".table-scroll").hidden = empty;
+  $(emptyId).hidden = !empty;
+  if (!empty) rows.forEach(item => body.append(renderRow(item)));
+}
+
 function loanBadge(loan) {
   if (loan.returnDate) return ["loan-badge ok", "Returned"];
   const days = daysUntil(loan.dueDate);
@@ -66,40 +98,32 @@ function loanRow(loan, dateField) {
   row.append(el("td", null, formatDay(loan.issueDate)));
   row.append(el("td", null, formatDay(loan[dateField])));
   const [badgeClass, badgeText] = loanBadge(loan);
-  const statusCell = document.createElement("td");
-  statusCell.append(el("span", badgeClass, badgeText));
-  row.append(statusCell);
-  row.append(el("td", null, (loan.renewalCount ?? 0) + " of " + MAX_RENEWALS));
+  row.append(el("td").appendChild(el("span", badgeClass, badgeText)).parentElement);
+  row.append(el("td", null, loan.renewalCount + " of " + MAX_RENEWALS));
   return row;
 }
 
-/* /members/my-history answers with JDBC column names; normalise them to the
-   borrowing shape used by /borrowings/my. */
-function normaliseHistoryRow(row) {
-  return {
-    bookTitle: row.title ?? row.bookTitle,
-    bookId: row.book_id ?? row.bookId,
-    accessionNumber: row.accession_number ?? row.accessionNumber,
-    issueDate: row.issue_date ?? row.issueDate,
-    dueDate: row.due_date ?? row.dueDate,
-    returnDate: row.return_date ?? row.returnDate,
-    renewalCount: row.renewal_count ?? row.renewalCount ?? 0
-  };
-}
-
-function fillLoanSummary(loans, fines) {
+function fillLoanSummary(loans, fines, unpaidTotal) {
   const soon = loans.filter(loan => { const d = daysUntil(loan.dueDate); return d !== null && d >= 0 && d <= 3; }).length;
   const overdue = loans.filter(loan => { const d = daysUntil(loan.dueDate); return d !== null && d < 0; }).length;
   setText($("loans-stat-active"), String(loans.length));
   setText($("loans-stat-soon"), String(soon));
   setText($("loans-stat-overdue"), String(overdue));
-  setText($("loans-stat-fines"), (fines.unpaidTotal ?? 0) + " BDT");
+  setText($("loans-stat-fines"), unpaidTotal + " BDT");
   const type = String(state.me?.memberType ?? "").toUpperCase();
   if (MAX_BOOKS[type]) {
     setText($("loans-stat-active-label"), "Active loans (max " + MAX_BOOKS[type] + ")");
     setText($("loans-limit-books"), MAX_BOOKS[type] + (MAX_BOOKS[type] === 1 ? " book" : " books") + " at a time");
     setText($("loans-limit-days"), LOAN_PERIOD[type] + " per loan");
   }
+}
+
+function clearMemberData() {
+  ["my-loans-body", "my-fines-body", "my-reservations-body", "my-history-body"].forEach(id => $(id).replaceChildren());
+  ["loans-empty", "fines-empty", "reservations-empty", "history-empty"].forEach(id => { $(id).hidden = false; });
+  ["loans-stat-active", "loans-stat-soon", "loans-stat-overdue"].forEach(id => setText($(id), "0"));
+  setText($("loans-stat-fines"), "0 BDT");
+  setText($("my-fine-total"), "Unpaid fines: 0 BDT");
 }
 
 function selectLoanTab(which) {
@@ -111,50 +135,75 @@ function selectLoanTab(which) {
 }
 
 async function refreshMyLibrary() {
-  /* #my-library is the router wrapper for the member views; the router picks
-     which child view (loans / reservations / fines) is on screen. */
+  const version = ++refreshVersion;
   const section = $("my-library");
-  if (!state.me?.memberId) { section.hidden = true; return; }
+  const memberId = state.me?.memberId;
+  const linkNotice = $("member-link-required");
+
+  if (!state.me || memberId == null) {
+    clearMemberData();
+    section.hidden = true;
+    if (linkNotice) linkNotice.hidden = !state.me;
+    setText($("my-library-message"), "");
+    return;
+  }
+
+  if (linkNotice) linkNotice.hidden = true;
   section.hidden = false;
   try {
-    const [loans, fines, reservations] = await Promise.all([
+    const [loanRows, fineRows, reservationRows] = await Promise.all([
       api("/borrowings/my"), api("/fines/my"), api("/reservations/my")
     ]);
-    setText($("my-fine-total"), "Unpaid fines: " + fines.unpaidTotal + " BDT");
-    fillLoanSummary(loans, fines);
+    if (version !== refreshVersion || state.me?.memberId !== memberId) return;
+    if (!Array.isArray(loanRows) || !Array.isArray(fineRows) || !Array.isArray(reservationRows)) {
+      throw new Error("Unexpected library response format");
+    }
+    const loans = loanRows.map(normaliseLoan);
+    const fines = fineRows.map(normaliseFine);
+    const reservations = reservationRows.map(normaliseReservation);
+    const unpaidTotal = fines.filter(f => ["UNPAID", "PARTIALLY_PAID"].includes(String(f.status).toUpperCase()))
+      .reduce((sum, fine) => sum + Math.max(0, fine.balanceDue), 0);
+    setText($("my-fine-total"), "Unpaid fines: " + unpaidTotal.toFixed(2) + " BDT");
+    fillLoanSummary(loans, fines, unpaidTotal);
     fillMemberTable("my-loans-body", "loans-empty", loans, loan => loanRow(loan, "dueDate"));
-    fillMemberTable("my-fines-body", "fines-empty", fines.fines || [], fine => textRow([
-      fine.borrowingId, fine.amount, orDash(fine.paidAmount), fine.status, orDash(fine.createdAt)
+    fillMemberTable("my-fines-body", "fines-empty", fines, fine => textRow([
+      fine.title || ("Borrowing #" + fine.borrowingId), fine.amount.toFixed(2),
+      fine.paidAmount.toFixed(2), fine.status || "—", orDash(fine.createdAt)
     ]));
     fillMemberTable("my-reservations-body", "reservations-empty", reservations, reservation => {
       const row = textRow([
         reservation.bookTitle || ("Book #" + reservation.bookId),
-        orDash(reservation.reservationDate), reservation.status
+        formatDay(reservation.reservationDate), reservation.status || "—"
       ]);
-      const cell = document.createElement("td");
+      const cell = el("td");
       if (reservation.status === "PENDING") {
         cell.append(actionButton("Cancel", () => cancelReservation(reservation.id)));
       }
       row.append(cell);
       return row;
     });
+    setText($("my-library-message"), "");
   } catch (error) {
-    setText($("my-library-message"), "Could not load your library data: " + error.message);
+    if (version !== refreshVersion || state.me?.memberId !== memberId) return;
+    clearMemberData();
+    setText($("my-library-message"), "Could not load your library data. Please refresh or sign in again. (" + error.message + ")");
+    return;
   }
-  /* Loan history is a separate, older endpoint; if it is unavailable the
-     history tab simply shows its empty state instead of failing the page. */
+
   try {
     const history = await api("/members/my-history");
-    const returned = (history || []).map(normaliseHistoryRow).filter(loan => loan.returnDate);
+    if (version !== refreshVersion || state.me?.memberId !== memberId) return;
+    const returned = (history || []).map(normaliseLoan).filter(loan => loan.returnDate);
     fillMemberTable("my-history-body", "history-empty", returned, loan => loanRow(loan, "returnDate"));
   } catch (_) {
+    if (version !== refreshVersion || state.me?.memberId !== memberId) return;
     fillMemberTable("my-history-body", "history-empty", [], loan => loanRow(loan, "returnDate"));
   }
 }
 
 async function cancelReservation(id) {
   try {
-    await api("/reservations/" + id + "/cancel", { method: "POST" });
+    await api("/reservations/" + encodeURIComponent(id) + "/cancel", { method: "POST" });
     showToast("Reservation cancelled.");
     await refreshMyLibrary();
   } catch (error) {
@@ -163,6 +212,7 @@ async function cancelReservation(id) {
 }
 
 export function initMyLibrary() {
+  on("auth:changed", refreshMyLibrary);
   on("my-library:reload", refreshMyLibrary);
   $("loans-tab-active")?.addEventListener("click", () => selectLoanTab("active"));
   $("loans-tab-history")?.addEventListener("click", () => selectLoanTab("history"));
