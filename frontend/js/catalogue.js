@@ -9,10 +9,46 @@ import { $, closeDialog, confirmAction, el, openDialog, setText, showToast } fro
 let books = [];
 let shown = 0;
 let activeCategory = "All";
+let activeGroup = "All";
+
+/* Two collections: physical books (departments and subjects) and
+   e-resources (the e-Books / e-Journals / e-Magazines / e-Newspapers /
+   e-Thesis categories, including the per-department E-Books ones). */
+function groupOf(book) {
+  const name = book.categoryName || "";
+  return (/^e-/i.test(name) || /^E-Books:/i.test(name)) ? "E-Resources" : "Physical Books";
+}
+
+function booksInGroup() {
+  if (activeGroup === "All") return books;
+  return books.filter(book => groupOf(book) === activeGroup);
+}
+
+function renderGroups() {
+  const row = $("catalogue-groups");
+  if (!row) return;
+  row.replaceChildren();
+  ["All", "Physical Books", "E-Resources"].forEach(name => {
+    const count = name === "All" ? books.length : books.filter(book => groupOf(book) === name).length;
+    const chip = el("button", "chip" + (name === activeGroup ? " active" : ""), name + " (" + count + ")");
+    chip.type = "button";
+    chip.setAttribute("aria-pressed", String(name === activeGroup));
+    chip.addEventListener("click", () => {
+      activeGroup = name;
+      activeCategory = "All";
+      shown = Math.min(CATALOGUE_PAGE_SIZE, filteredBooks().length);
+      renderGroups();
+      renderChips();
+      renderBooks();
+    });
+    row.append(chip);
+  });
+}
 
 function filteredBooks() {
-  if (activeCategory === "All") return books;
-  return books.filter(book => (book.categoryName || "Library book") === activeCategory);
+  const inGroup = booksInGroup();
+  if (activeCategory === "All") return inGroup;
+  return inGroup.filter(book => (book.categoryName || "Library book") === activeCategory);
 }
 
 /* The catalogue payload carries no copy counts today, so the badge appears
@@ -35,7 +71,7 @@ function availabilityOf(book) {
 function renderChips() {
   const row = $("category-chips");
   row.replaceChildren();
-  const names = ["All", ...new Set(books.map(book => book.categoryName || "Library book"))];
+  const names = ["All", ...new Set(booksInGroup().map(book => book.categoryName || "Library book"))];
   if (!names.includes(activeCategory)) activeCategory = "All";
   names.forEach(name => {
     const chip = el("button", "chip" + (name === activeCategory ? " active" : ""), name);
@@ -244,6 +280,7 @@ export async function loadBooks() {
     if (!Array.isArray(result)) throw new Error("Unexpected API response");
     books = result;
     shown = Math.min(CATALOGUE_PAGE_SIZE, books.length);
+    renderGroups();
     renderChips();
     renderHeroStats();
     renderBooks();
@@ -285,6 +322,7 @@ export function initCatalogue() {
   $("catalogue-clear").addEventListener("click", () => {
     $("search-input").value = "";
     activeCategory = "All";
+    activeGroup = "All";
     loadBooks();
   });
 }
