@@ -16,8 +16,25 @@
 .status i { display: inline-block; width: 7px; height: 7px; background: var(--ok); border-radius: 50%; margin-right: 7px; }
 
 .topbar-side { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; justify-content: flex-end; }
-#user-box:not([hidden]) { display: flex; align-items: center; gap: 10px; }
-#user-box p { margin: 0; white-space: nowrap; }
+#user-box:not([hidden]) { position: relative; display: flex; align-items: center; }
+.user-chip {
+  display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 5px 5px;
+  border-radius: 999px; border: 1px solid var(--line-panel); background: var(--surface);
+  color: var(--text); font: inherit; font-weight: 700; cursor: pointer;
+}
+.user-chip:hover { background: var(--surface-hover); }
+.user-chip .session-avatar { margin-right: 0; }
+.user-menu {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 50; min-width: 240px;
+  padding: 10px; border-radius: 12px; background: var(--surface);
+  border: 1px solid var(--line-panel); box-shadow: 0 14px 34px rgba(2, 8, 18, .45);
+  display: grid; gap: 4px;
+}
+#user-box .user-menu-head { margin: 2px 4px 8px; color: var(--text-dim); font-size: var(--fs-sm); white-space: normal; }
+.user-menu-head strong { color: var(--text); font-size: var(--fs-md); }
+.user-menu-item { padding: 8px 10px; border-radius: 8px; color: var(--text); text-decoration: none; font-weight: 600; }
+.user-menu-item:hover { background: var(--surface-hover); }
+.user-menu-logout { margin-top: 6px; }
 .app-nav { display: flex; gap: 4px; flex-wrap: wrap; }
 .app-nav a {
   color: var(--text-soft); text-decoration: none; font-size: var(--fs-sm); font-weight: 700;

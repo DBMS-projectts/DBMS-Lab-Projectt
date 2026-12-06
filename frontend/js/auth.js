@@ -99,6 +99,8 @@ function showLoggedIn(me) {
   $("sign-in-button").hidden = true;
   $("user-box").hidden = false;
   setText($("current-user"), me.fullName);
+  setText($("current-user-menu"), me.fullName);
+  setText($("current-email"), me.email);
   setText($("current-role"), me.role);
   setText($("auth-message"), "");
   emit("auth:changed");
@@ -341,6 +343,26 @@ export async function initAuth() {
   $("forgot-reset-form").addEventListener("submit", submitForgotReset);
   $("forgot-resend").addEventListener("click", resendForgotCode);
   $("logout-button").addEventListener("click", () => { clearToken(); showLoggedOut(); });
+  /* Facebook-style account chip: the menu opens on click and closes on
+     an outside click or navigation. */
+  const chip = $("user-chip");
+  const menu = $("user-menu");
+  chip?.addEventListener("click", (event) => {
+    event.stopPropagation();
+    const open = menu.hidden;
+    menu.hidden = !open;
+    chip.setAttribute("aria-expanded", String(open));
+  });
+  document.addEventListener("click", (event) => {
+    if (menu && !menu.hidden && !$("user-box").contains(event.target)) {
+      menu.hidden = true;
+      chip?.setAttribute("aria-expanded", "false");
+    }
+  });
+  window.addEventListener("hashchange", () => {
+    if (menu) menu.hidden = true;
+    chip?.setAttribute("aria-expanded", "false");
+  });
   wirePasswordTools();
   selectPanel(storedPanel());
   on("auth:expired", () => {
