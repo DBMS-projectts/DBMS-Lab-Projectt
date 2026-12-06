@@ -8,7 +8,7 @@ test("member: login lands on #/loans and the router shows one view at a time", a
     if (path === "/auth/me") return { body: me };
     if (path.startsWith("/books")) return { body: makeBooks(2) };
     if (path === "/borrowings/my") return { body: [] };
-    if (path === "/fines/my") return { body: { unpaidTotal: 0, fines: [] } };
+    if (path === "/fines/my") return { body: [] };
     if (path === "/reservations/my") return { body: [] };
     if (path.startsWith("/public/books")) return { body: makeBooks(2) };
     return { status: 404, body: { detail: "No route " + path } };
@@ -35,4 +35,23 @@ test("member: login lands on #/loans and the router shows one view at a time", a
   window.location.hash = "#/students";
   await waitFor(() => viewShown(document, "view-loans"), "member falls back to an allowed view");
   assert.equal(document.getElementById("patron").hidden, true, "staff route is not reachable for members");
+});
+
+
+test("unlinked member account sees a link notice without member data", async () => {
+  const me = { fullName: "Unlinked Member", email: "unlinked@iiuc.test", role: "STUDENT", memberId: null };
+  const handler = path => {
+    if (path === "/auth/me") return { body: me };
+    if (path.startsWith("/books") || path.startsWith("/public/books")) return { body: makeBooks(1) };
+    return { status: 404, body: { detail: "Unexpected request " + path } };
+  };
+  const { document } = setupDom({ handler });
+  await import("../js/main.js");
+  await waitFor(() => document.getElementById("result-count").textContent === "1 book", "catalogue loaded");
+  openSignIn(document, "student");
+  fillAndSubmitLogin(document, me.email, "secret123");
+  await waitFor(() => document.getElementById("member-link-required").hidden === false, "unlinked account notice");
+  assert.match(document.getElementById("member-link-required").textContent, /not connected to a library member record/i);
+  assert.equal(document.getElementById("my-loans-body").children.length, 0);
+  assert.equal(document.getElementById("view-loans").hidden, true);
 });
