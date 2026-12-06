@@ -101,6 +101,7 @@
 
 /* ---- category chips / availability / empty states / skeletons ---------- */
 .chip-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+.group-row .chip { font-weight: 800; border-width: 2px; }
 .chip {
   background: var(--surface); color: var(--text-soft); cursor: pointer;
   border: 1px solid var(--line-panel); border-radius: 999px;
