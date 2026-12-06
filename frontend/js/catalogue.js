@@ -165,20 +165,40 @@ function coverNode(book, className) {
 /* Read / Download links for e-resources (e-books, e-journals, e-magazines,
    e-newspapers, e-thesis). Read opens the resource in a new tab; Download
    appears only where a direct file link exists. */
+function safeResourceUrl(value) {
+  if (typeof value !== "string" || !value.trim()) return null;
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === "https:" || url.protocol === "http:" ? url.href : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 function resourceLinks(book) {
   const row = el("div", "resource-links");
-  if (book.contentUrl) {
-    const read = el("a", "btn btn-secondary", "Read online");
-    read.href = book.contentUrl;
-    read.target = "_blank";
-    read.rel = "noopener";
-    row.append(read);
+  const recordUrl = safeResourceUrl(book.contentUrl);
+  const fileUrl = safeResourceUrl(book.downloadUrl);
+  const category = String(book.categoryName || "").toLowerCase();
+  const recordLabel = category === "e-thesis" ? "View thesis record"
+    : category === "e-journals" ? "Open journal / article"
+    : category === "e-books" || category.startsWith("e-books:") ? "Read online"
+    : "Open resource";
+
+  // contentUrl is a bibliographic/record landing page (for example a DOI),
+  // not a raw PDF. downloadUrl is the optional direct full-text file.
+  if (recordUrl) {
+    const record = el("a", "btn btn-secondary", recordLabel);
+    record.href = recordUrl;
+    record.target = "_blank";
+    record.rel = "noopener noreferrer";
+    row.append(record);
   }
-  if (book.downloadUrl) {
-    const download = el("a", "btn btn-secondary", "Download");
-    download.href = book.downloadUrl;
+  if (fileUrl) {
+    const download = el("a", "btn btn-secondary", "Download full text");
+    download.href = fileUrl;
     download.target = "_blank";
-    download.rel = "noopener";
+    download.rel = "noopener noreferrer";
     row.append(download);
   }
   return row.children.length ? row : null;
