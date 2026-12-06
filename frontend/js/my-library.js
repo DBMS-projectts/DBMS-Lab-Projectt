@@ -140,16 +140,26 @@ async function refreshMyLibrary() {
   const memberId = state.me?.memberId;
   const linkNotice = $("member-link-required");
 
-  if (!state.me || memberId == null) {
+  if (!state.me) {
     clearMemberData();
     section.hidden = true;
-    if (linkNotice) linkNotice.hidden = !state.me;
+    if (linkNotice) linkNotice.hidden = true;
+    ["view-loans", "view-reservations", "view-fines-member"].forEach(id => { $(id).hidden = false; });
+    setText($("my-library-message"), "");
+    return;
+  }
+
+  section.hidden = false;
+  if (memberId == null) {
+    clearMemberData();
+    if (linkNotice) linkNotice.hidden = false;
+    ["view-loans", "view-reservations", "view-fines-member"].forEach(id => { $(id).hidden = true; });
     setText($("my-library-message"), "");
     return;
   }
 
   if (linkNotice) linkNotice.hidden = true;
-  section.hidden = false;
+  ["view-loans", "view-reservations", "view-fines-member"].forEach(id => { $(id).hidden = false; });
   try {
     const [loanRows, fineRows, reservationRows] = await Promise.all([
       api("/borrowings/my"), api("/fines/my"), api("/reservations/my")
