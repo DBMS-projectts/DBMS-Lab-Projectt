@@ -81,7 +81,9 @@ async function submitBook(event) {
     categoryId: Number(text("categoryId")),
     publisherId: text("publisherId") ? Number(text("publisherId")) : null,
     authorIds: Array.from(selectedAuthorIds),
-    coverImageUrl: text("coverImageUrl") || null
+    coverImageUrl: text("coverImageUrl") || null,
+    contentUrl: text("contentUrl") || null,
+    downloadUrl: text("downloadUrl") || null
   };
   setText($("form-message"), "Saving book…");
   await withBusy(form, async () => {

@@ -6,6 +6,7 @@ A university DBMS project built with MySQL 8, Java 17, Spring Boot, and a respon
 
 - Book catalogue: search, create, update and delete APIs, with author and
   category/publisher/availability filters plus paged advanced search
+- E-resources: separate e-Books, e-Journals, e-Magazines, e-Newspapers and e-Thesis catalogue categories; `contentUrl` should point to a stable record/DOI landing page, while optional `downloadUrl` may point to an authorized full-text file
 - Authors, categories and publishers: lookup and management APIs
 - Book copies: inventory by accession number, copy status and condition
 - Members: registration, CSV bulk import from admission data, borrowing

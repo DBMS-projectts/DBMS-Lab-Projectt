@@ -54,6 +54,11 @@ FROM (
     UNION ALL SELECT 'History', 'World, regional and cultural history'
     UNION ALL SELECT 'Islamic Studies', 'Islamic history, culture and scholarship'
     UNION ALL SELECT 'Business Studies', 'Business, management, finance and economics'
+    UNION ALL SELECT 'e-Books', 'Electronic books and digital book records'
+    UNION ALL SELECT 'e-Journals', 'Electronic journals and scholarly article records'
+    UNION ALL SELECT 'e-Magazines', 'Electronic magazines and periodicals'
+    UNION ALL SELECT 'e-Newspapers', 'Electronic newspapers and news archives'
+    UNION ALL SELECT 'e-Thesis', 'University theses and dissertations'
 ) x
 WHERE NOT EXISTS (
     SELECT 1 FROM categories c WHERE c.category_name = x.category_name
