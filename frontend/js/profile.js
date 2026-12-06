@@ -1,12 +1,11 @@
-/* Profile page: editable account details (name, phone, semester), a
-   profile photo stored with the account, and the member's library
-   activity summary from /auth/profile/stats. */
+/* Profile page: editable account details, persistent profile photo,
+   and library activity summary. */
 import { api } from "./api.js";
 import { emit, on } from "./events.js";
 import { state } from "./state.js";
-import { $, setText } from "./ui.js";
+import { $, setText, showToast } from "./ui.js";
 
-let pendingAvatar; /* undefined = unchanged, "" = remove, data URL = new photo */
+let pendingAvatar; // undefined = unchanged, "" = remove, data URL = new photo
 
 function initialsOf(name) {
   return (name || "?").trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
@@ -16,10 +15,16 @@ function showAvatar(imgId, initialsId, dataUrl, name) {
   const img = $(imgId);
   const fallback = $(initialsId);
   if (!img || !fallback) return;
+  img.onerror = () => {
+    img.hidden = true;
+    img.removeAttribute("src");
+    fallback.hidden = false;
+    fallback.textContent = initialsOf(name);
+  };
   if (dataUrl) {
-    img.src = dataUrl;
-    img.hidden = false;
     fallback.hidden = true;
+    img.hidden = false;
+    img.src = dataUrl;
   } else {
     img.hidden = true;
     img.removeAttribute("src");
@@ -34,6 +39,10 @@ function renderAvatars() {
   const dataUrl = pendingAvatar !== undefined ? (pendingAvatar || null) : me.avatarData;
   showAvatar("profile-avatar", "profile-avatar-initials", dataUrl, me.fullName);
   showAvatar("session-avatar", "session-avatar-initials", dataUrl, me.fullName);
+  const photoButton = $("profile-photo-button");
+  if (photoButton) photoButton.textContent = dataUrl ? "Change photo" : "Add photo";
+  const removeButton = $("profile-photo-remove");
+  if (removeButton) removeButton.hidden = !dataUrl;
 }
 
 function fillForm() {
@@ -59,7 +68,7 @@ async function loadStats() {
     setText($("stat-reservations"), String(stats.reservations));
     setText($("stat-fines"), "BDT " + Number(stats.finesDue).toFixed(2));
   } catch (_) {
-    /* Stats are a summary; a failure here must not break the page. */
+    // Activity summaries must not prevent profile editing.
   }
 }
 
@@ -68,30 +77,40 @@ function refresh() {
   loadStats();
 }
 
-/* Downscale the chosen photo to a 256px square JPEG data URL so it stays
-   small enough to store with the account. */
+/* Resize to a compact square JPEG. Always release the temporary object URL. */
 function fileToAvatarDataUrl(file) {
   return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
+    const objectUrl = URL.createObjectURL(file);
     const image = new Image();
+    const cleanup = () => URL.revokeObjectURL(objectUrl);
     image.onload = () => {
       try {
         const size = 256;
         const canvas = document.createElement("canvas");
         canvas.width = size;
         canvas.height = size;
-        const scale = Math.max(size / image.width, size / image.height);
-        const width = image.width * scale;
-        const height = image.height * scale;
-        canvas.getContext("2d").drawImage(image, (size - width) / 2, (size - height) / 2, width, height);
-        URL.revokeObjectURL(url);
-        resolve(canvas.toDataURL("image/jpeg", 0.85));
+        const context = canvas.getContext("2d");
+        if (!context || !image.naturalWidth || !image.naturalHeight) {
+          throw new Error("Image could not be processed");
+        }
+        const scale = Math.max(size / image.naturalWidth, size / image.naturalHeight);
+        const width = image.naturalWidth * scale;
+        const height = image.naturalHeight * scale;
+        context.drawImage(image, (size - width) / 2, (size - height) / 2, width, height);
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+        cleanup();
+        if (!dataUrl.startsWith("data:image/jpeg;base64,")) throw new Error("Invalid image data");
+        resolve(dataUrl);
       } catch (error) {
+        cleanup();
         reject(error);
       }
     };
-    image.onerror = reject;
-    image.src = url;
+    image.onerror = () => {
+      cleanup();
+      reject(new Error("Unsupported or unreadable image"));
+    };
+    image.src = objectUrl;
   });
 }
 
@@ -100,41 +119,73 @@ export function initProfile() {
   if (!form) return;
   const message = $("profile-message");
   const photoInput = $("profile-photo-input");
+  const photoButton = $("profile-photo-button");
+  const removeButton = $("profile-photo-remove");
 
-  $("profile-photo-button")?.addEventListener("click", () => photoInput?.click());
+  photoButton?.addEventListener("click", () => photoInput?.click());
   photoInput?.addEventListener("change", async () => {
     const file = photoInput.files?.[0];
     if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setText(message, "Choose a JPG, PNG or WEBP image.");
+      photoInput.value = "";
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setText(message, "Image is too large. Choose a photo under 5 MB.");
+      photoInput.value = "";
+      return;
+    }
+    if (photoButton) photoButton.disabled = true;
     try {
       pendingAvatar = await fileToAvatarDataUrl(file);
       renderAvatars();
-      setText(message, "Photo ready — press Save changes to keep it.");
+      setText(message, "Photo preview ready. Select Save changes to upload it.");
+      showToast("Photo preview ready");
     } catch (_) {
-      setText(message, "That photo could not be read. Try another image.");
+      setText(message, "Could not read that photo. Try another JPG, PNG or WEBP image.");
+    } finally {
+      if (photoButton) photoButton.disabled = false;
+      photoInput.value = "";
     }
-    photoInput.value = "";
   });
-  $("profile-photo-remove")?.addEventListener("click", () => {
+
+  removeButton?.addEventListener("click", () => {
     pendingAvatar = "";
     renderAvatars();
-    setText(message, "Photo will be removed when you press Save changes.");
+    setText(message, "Photo removal is pending. Select Save changes to confirm.");
   });
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const payload = {
-      fullName: form.elements.fullName.value.trim(),
-      phone: form.elements.phone.value.trim() || null,
-      semester: form.elements.semester.value.trim() || null,
-      avatarData: pendingAvatar === undefined ? null : pendingAvatar
-    };
+    const hadPhoto = Boolean(state.me?.avatarData);
+    const isRemoving = pendingAvatar === "";
+    const isAddingOrChanging = typeof pendingAvatar === "string" && pendingAvatar.startsWith("data:image/");
+    const submitButton = form.querySelector('button[type="submit"]');
+    if (submitButton) submitButton.disabled = true;
     try {
-      state.me = await api("/auth/profile", { method: "PUT", body: payload });
+      const updated = await api("/auth/profile", {
+        method: "PUT",
+        body: {
+          fullName: form.elements.fullName.value.trim(),
+          phone: form.elements.phone.value.trim() || null,
+          semester: form.elements.semester.value.trim() || null,
+          avatarData: pendingAvatar === undefined ? null : pendingAvatar
+        }
+      });
+      state.me = updated;
       pendingAvatar = undefined;
+      renderAvatars();
       emit("auth:changed");
-      setText(message, "Profile saved.");
+      setText(message, "Your profile has been updated successfully.");
+      if (isRemoving) showToast("Profile photo removed");
+      else if (isAddingOrChanging) showToast(hadPhoto ? "Profile photo updated" : "Profile photo added");
+      else showToast("Profile updated successfully");
     } catch (error) {
-      setText(message, "Could not save: " + error.message);
+      setText(message, "Could not save your profile: " + error.message);
+      showToast("Profile update failed");
+    } finally {
+      if (submitButton) submitButton.disabled = false;
     }
   });
 
