@@ -21,7 +21,6 @@
     <div class="brand"><span class="brand-mark" aria-hidden="true">L</span><div><strong>LIMS</strong><small>Library Information Management</small></div></div>
     <nav id="app-nav" class="app-nav" aria-label="Main"></nav>
     <div class="topbar-side">
-      <span id="env-badge" class="status"></span>
       <button id="sign-in-button" type="button" class="btn">Sign in</button>
       <div id="user-box" hidden>
         <button id="user-chip" type="button" class="user-chip" aria-haspopup="true" aria-expanded="false">
@@ -253,41 +252,71 @@
       </section>
     </div>
 
-    <section id="view-profile" class="catalogue view" aria-labelledby="profile-title">
-      <div class="section-head"><div><h2 id="profile-title">Profile</h2><p class="view-sub">Your account, your photo and your library activity.</p></div></div>
+    <section id="view-profile" class="profile-page view" aria-labelledby="profile-title">
+      <header class="profile-page-heading">
+        <div>
+          <p class="eyebrow">ACCOUNT SETTINGS</p>
+          <h1 id="profile-title">My profile</h1>
+          <p class="view-sub">Manage your personal information and review your library activity.</p>
+        </div>
+      </header>
 
-      <div class="profile-stats" aria-label="Your library activity">
-        <div class="pstat"><strong id="stat-total">–</strong><span>Books borrowed (total)</span></div>
-        <div class="pstat"><strong id="stat-current">–</strong><span>Still with you</span></div>
-        <div class="pstat"><strong id="stat-returned">–</strong><span>Returned</span></div>
-        <div class="pstat"><strong id="stat-reservations">–</strong><span>Reservations placed</span></div>
-        <div class="pstat"><strong id="stat-fines">–</strong><span>Fines due</span></div>
-      </div>
-
-      <div class="subpanel profile-card">
-        <div class="profile-head">
-          <img id="profile-avatar" class="profile-avatar" alt="Your profile photo" hidden>
-          <span id="profile-avatar-initials" class="profile-avatar profile-avatar-initials"></span>
-          <div class="profile-head-text">
-            <p class="profile-name-line"><strong id="profile-name"></strong></p>
-            <p><span id="profile-email"></span> · <span id="profile-role"></span></p>
-            <p>Member ID: <strong id="profile-member"></strong> · <span id="profile-type"></span> · <span id="profile-status"></span></p>
-            <div class="profile-photo-actions">
-              <button id="profile-photo-button" type="button" class="btn btn-secondary">Change photo</button>
-              <button id="profile-photo-remove" type="button" class="btn btn-secondary">Remove photo</button>
-              <input id="profile-photo-input" type="file" accept="image/*" hidden>
+      <section class="profile-overview" aria-labelledby="profile-overview-title">
+        <div class="profile-identity">
+          <div class="profile-avatar-wrap">
+            <img id="profile-avatar" class="profile-avatar" alt="Your profile photo" hidden>
+            <span id="profile-avatar-initials" class="profile-avatar profile-avatar-initials" aria-hidden="true"></span>
+          </div>
+          <div class="profile-identity-copy">
+            <p class="profile-kicker" id="profile-overview-title">ACCOUNT OVERVIEW</p>
+            <h2 id="profile-name">Your name</h2>
+            <p id="profile-email" class="profile-email"></p>
+            <div class="profile-badges">
+              <span id="profile-role" class="profile-badge"></span>
+              <span id="profile-type" class="profile-badge profile-badge-muted"></span>
+              <span id="profile-status" class="profile-badge profile-badge-status"></span>
             </div>
+            <p class="profile-member-line">Library member ID <strong id="profile-member">—</strong></p>
+          </div>
+          <div class="profile-photo-actions">
+            <button id="profile-photo-button" type="button" class="btn btn-secondary btn-sm">Change photo</button>
+            <button id="profile-photo-remove" type="button" class="btn btn-ghost btn-sm">Remove</button>
+            <input id="profile-photo-input" type="file" accept="image/jpeg,image/png,image/webp" hidden>
           </div>
         </div>
+      </section>
 
-        <form id="profile-form" class="form-grid profile-form">
-          <label>Full name<input name="fullName" required maxlength="120"></label>
-          <label>Phone<input name="phone" maxlength="25"></label>
-          <label>Semester<input name="semester" maxlength="30" placeholder="e.g. 3rd semester · Spring 2026"></label>
-          <button type="submit" class="btn">Save changes</button>
+      <section class="profile-activity" aria-labelledby="profile-activity-title">
+        <div class="profile-section-heading">
+          <div><p class="profile-kicker">YOUR LIBRARY</p><h2 id="profile-activity-title">Activity summary</h2></div>
+          <a href="#/loans" class="btn btn-secondary btn-sm">View my loans</a>
+        </div>
+        <div class="profile-stats" aria-label="Your library activity">
+          <article class="pstat"><span class="pstat-label">Total borrowed</span><strong id="stat-total">–</strong><span class="pstat-hint">All borrowing records</span></article>
+          <article class="pstat"><span class="pstat-label">Currently borrowed</span><strong id="stat-current">–</strong><span class="pstat-hint">Books not yet returned</span></article>
+          <article class="pstat"><span class="pstat-label">Returned</span><strong id="stat-returned">–</strong><span class="pstat-hint">Completed loans</span></article>
+          <article class="pstat"><span class="pstat-label">Reservations</span><strong id="stat-reservations">–</strong><span class="pstat-hint">Reservations placed</span></article>
+          <article class="pstat pstat-fines"><span class="pstat-label">Outstanding fines</span><strong id="stat-fines">–</strong><span class="pstat-hint">Current balance</span></article>
+        </div>
+      </section>
+
+      <section class="profile-edit-card" aria-labelledby="profile-edit-title">
+        <div class="profile-section-heading">
+          <div><p class="profile-kicker">PERSONAL DETAILS</p><h2 id="profile-edit-title">Edit your information</h2><p class="view-sub">Keep your contact details up to date.</p></div>
+        </div>
+        <form id="profile-form" class="profile-form">
+          <div class="profile-form-grid">
+            <label>Full name<input name="fullName" autocomplete="name" required maxlength="120" placeholder="Enter your full name"></label>
+            <label>Phone number<input name="phone" type="tel" autocomplete="tel" maxlength="25" placeholder="e.g. 01XXXXXXXXX"></label>
+            <label class="profile-semester-field">Semester / academic term<input name="semester" maxlength="30" placeholder="e.g. 4th semester · Fall 2026"></label>
+          </div>
+          <div class="profile-form-footer">
+            <p class="profile-form-note">Your university email and account role are managed by the library system.</p>
+            <button type="submit" class="btn">Save changes</button>
+          </div>
         </form>
-        <p id="profile-message" class="message" role="status"></p>
-      </div>
+        <p id="profile-message" class="message" role="status" aria-live="polite"></p>
+      </section>
     </section>
 
     <div id="circulation" class="view-group">
