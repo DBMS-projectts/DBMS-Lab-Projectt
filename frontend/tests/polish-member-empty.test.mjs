@@ -13,7 +13,7 @@ test("polish: member with no loans, reservations or fines sees single English em
     if (path === "/auth/me") return { body: me };
     if (path.startsWith("/books")) return { body: makeBooks(2) };
     if (path === "/borrowings/my") return { body: [] };
-    if (path === "/fines/my") return { body: { unpaidTotal: 0, fines: [] } };
+    if (path === "/fines/my") return { body: [] };
     if (path === "/reservations/my") return { body: [] };
     if (path.startsWith("/public/books")) return { body: makeBooks(2) };
     return { status: 404, body: { detail: "No route " + path } };
