@@ -14,9 +14,9 @@ test("polish: member with a loan, a fine and a reservation sees tables, not empt
     if (path === "/borrowings/my") return { body: [
       { bookTitle: "Database System Concepts", accessionNumber: "ACC-0001", issueDate: "2026-01-01", dueDate: "2026-01-15", status: "ACTIVE", renewalCount: 0 }
     ] };
-    if (path === "/fines/my") return { body: { unpaidTotal: 25, fines: [
-      { borrowingId: 9, amount: 25, paidAmount: 0, status: "UNPAID", createdAt: "2026-01-20" }
-    ] } };
+    if (path === "/fines/my") return { body: [
+      { fine_id: 2, borrowing_id: 9, title: "Database System Concepts", fine_amount: 25, total_paid: 0, balance_due: 25, fine_status: "UNPAID", assessed_at: "2026-01-20" }
+    ] };
     if (path === "/reservations/my") return { body: [
       { id: 3, bookTitle: "Clean Code", reservationDate: "2026-01-10", status: "PENDING" }
     ] };
