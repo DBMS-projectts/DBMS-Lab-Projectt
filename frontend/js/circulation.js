@@ -11,6 +11,8 @@ const REPORT_LABELS = {
   "fine-collection": "Fine collection", "top-borrowed": "Most borrowed books"
 };
 let reportTypes = [];
+let fineLookupSequence = 0;
+let activeFineMemberId = null;
 
 /* Render data rows only. Each view owns its empty state: with no rows the
    table hides and a one-line message shows instead of an empty table. */
@@ -98,46 +100,81 @@ async function deskIssue(event) {
 async function fineLookup(event) {
   event.preventDefault();
   const memberId = Number(new FormData(event.currentTarget).get("memberId"));
+  await loadMemberFines(memberId);
+}
+
+async function loadMemberFines(memberId) {
+  const sequence = ++fineLookupSequence;
+  activeFineMemberId = memberId;
+  const body = $("desk-fines-body");
+  body.replaceChildren();
+  body.closest(".table-scroll").hidden = true;
+  setText($("desk-fines-empty"), "Loading fines…");
+  $("desk-fines-empty").hidden = false;
+  setText($("desk-fine-total"), "");
+
   try {
-    const result = await api("/fines/member/" + memberId);
-    setText($("desk-fine-total"), "Unpaid total: " + result.unpaidTotal + " BDT");
-    const fines = result.fines || [];
+    const result = await api("/fines/member/" + encodeURIComponent(memberId));
+    if (sequence !== fineLookupSequence || activeFineMemberId !== memberId) return;
+    const fines = (result.fines || []).map(fine => ({
+      id: fine.fine_id ?? fine.id,
+      borrowingId: fine.borrowing_id ?? fine.borrowingId,
+      amount: fine.fine_amount ?? fine.amount,
+      paidAmount: fine.total_paid ?? fine.paidAmount ?? 0,
+      balanceDue: fine.balance_due ?? fine.balanceDue ?? 0,
+      status: fine.fine_status ?? fine.status
+    }));
+    setText($("desk-fine-total"), "Unpaid total: " + (result.totalOutstanding ?? result.unpaidTotal ?? 0) + " BDT");
     setTableEmpty("desk-fines-body", "desk-fines-empty", fines.length === 0, "No fines for this member.");
     fillRows("desk-fines-body", fines, fine => {
-      const row = textRow([fine.id, fine.borrowingId, fine.amount, orDash(fine.paidAmount), fine.status]);
+      const row = textRow([fine.id, fine.borrowingId, fine.amount, fine.paidAmount, fine.status]);
       const cell = document.createElement("td");
-      if (fine.status !== "PAID" && fine.status !== "WAIVED") {
+      if (fine.status !== "PAID" && fine.status !== "WAIVED" && Number(fine.balanceDue) > 0) {
         cell.append(
-          actionButton("Pay cash", () => payFine(fine.id)),
+          actionButton("Pay cash", () => payFine(fine.id, fine.balanceDue)),
           document.createTextNode(" "),
-          actionButton("Waive", () => waiveFine(fine.id)));
+          actionButton("Waive", () => waiveFine(fine.id, fine.balanceDue)));
       }
       row.append(cell);
       return row;
     });
-  } catch (error) { setText($("circulation-message"), "Fine lookup failed: " + error.message); }
+  } catch (error) {
+    if (sequence !== fineLookupSequence) return;
+    body.replaceChildren();
+    body.closest(".table-scroll").hidden = true;
+    setText($("desk-fine-total"), "");
+    setText($("desk-fines-empty"), "Could not load fines. Please try the lookup again.");
+    $("desk-fines-empty").hidden = false;
+    setText($("circulation-message"), "Fine lookup failed: " + error.message);
+  }
 }
 
-async function payFine(fineId) {
+async function refreshCurrentFineLookup() {
+  if (activeFineMemberId != null) await loadMemberFines(activeFineMemberId);
+}
+
+async function payFine(fineId, balanceDue) {
   try {
-    const result = await api("/fines/" + fineId + "/pay", {
-      method: "POST", body: JSON.stringify({ paymentMethod: "CASH" })
+    await api("/fines/" + encodeURIComponent(fineId) + "/payments", {
+      method: "POST", body: JSON.stringify({ amount: Number(balanceDue), method: "CASH" })
     });
-    showToast("Payment recorded. Fine status: " + result.status + ".");
+    showToast("Payment recorded.");
+    await refreshCurrentFineLookup();
   } catch (error) { setText($("circulation-message"), "Payment failed: " + error.message); }
 }
 
-async function waiveFine(fineId) {
+async function waiveFine(fineId, balanceDue) {
   const reason = window.prompt("Reason for waiving this fine (required):");
   if (!reason || !reason.trim()) {
     setText($("circulation-message"), "Waiver cancelled: a reason is required.");
     return;
   }
   try {
-    const result = await api("/fines/" + fineId + "/waive", {
-      method: "POST", body: JSON.stringify({ reason: reason.trim() })
+    const result = await api("/fines/" + encodeURIComponent(fineId) + "/waive", {
+      method: "POST", body: JSON.stringify({ amount: Number(balanceDue), reason: reason.trim() })
     });
-    showToast("Fine waived. Status: " + result.status + ".");
+    showToast("Fine waiver recorded. Status: " + (result.fineStatus || "updated") + ".");
+    await refreshCurrentFineLookup();
   } catch (error) { setText($("circulation-message"), "Waiver failed: " + error.message); }
 }
 
