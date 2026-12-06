@@ -16,11 +16,13 @@ public record BookRequest(
     @NotNull Long categoryId,
     Long publisherId,
     List<Long> authorIds,
-    @Size(max = 500) String coverImageUrl
+    @Size(max = 500) String coverImageUrl,
+    @Size(max = 500) String contentUrl,
+    @Size(max = 500) String downloadUrl
 ) {
     /** Backwards-compatible constructor without authors / cover image. */
     public BookRequest(String isbn, String title, String edition, Integer publicationYear,
                        Long categoryId, Long publisherId) {
-        this(isbn, title, edition, publicationYear, categoryId, publisherId, null, null);
+        this(isbn, title, edition, publicationYear, categoryId, publisherId, null, null, null, null);
     }
 }

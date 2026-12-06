@@ -6,13 +6,13 @@ import { on } from "./events.js";
 import { state, isStaff } from "./state.js";
 import { $, el, orDash, setText } from "./ui.js";
 
-const MEMBER_ROUTES = ["catalogue", "loans", "reservations", "fines", "profile"];
-const STAFF_ROUTES = ["circulation", "catalogue", "members", "fines", "reports", "students", "profile"];
+const MEMBER_ROUTES = ["catalogue", "eresources", "loans", "reservations", "fines", "profile"];
+const STAFF_ROUTES = ["circulation", "catalogue", "eresources", "members", "fines", "reports", "students", "profile"];
 
 const NAV = {
-  guest: [["catalogue", "Catalogue"]],
-  member: [["catalogue", "Catalogue"], ["loans", "My loans"], ["reservations", "Reservations"], ["fines", "Fines"], ["profile", "Profile"]],
-  staff: [["circulation", "Circulation"], ["catalogue", "Catalogue"], ["members", "Members"], ["fines", "Fines"], ["reports", "Reports"], ["students", "Students"]]
+  guest: [["catalogue", "Catalogue"], ["eresources", "e-Resources"]],
+  member: [["catalogue", "Catalogue"], ["eresources", "e-Resources"], ["loans", "My loans"], ["reservations", "Reservations"], ["fines", "Fines"], ["profile", "Profile"]],
+  staff: [["circulation", "Circulation"], ["catalogue", "Catalogue"], ["eresources", "e-Resources"], ["members", "Members"], ["fines", "Fines"], ["reports", "Reports"], ["students", "Students"]]
 };
 
 /* Every element the router can switch, grouped or single. The member sections
@@ -29,6 +29,7 @@ const ALL_VIEWS = [
 function routeViews(route) {
   switch (route) {
     case "catalogue": return ["view-catalogue"];
+    case "eresources": return ["view-catalogue"];
     case "loans": return ["my-library", "view-loans"];
     case "reservations": return ["my-library", "view-reservations"];
     case "fines": return isStaff()
@@ -43,7 +44,7 @@ function routeViews(route) {
 }
 
 function allowedRoutes() {
-  if (!state.me) return ["catalogue"];
+  if (!state.me) return ["catalogue", "eresources"];
   return isStaff() ? STAFF_ROUTES : MEMBER_ROUTES;
 }
 
@@ -82,7 +83,19 @@ function buildNav() {
     const link = el("a", null, label);
     link.href = "#/" + route;
     link.dataset.route = route;
-    nav.append(link);
+    if (route !== "eresources") { nav.append(link); return; }
+    /* e-Resources is a dropdown, like the central library menu: the main
+       link opens the e-resources view, the submenu jumps straight to one
+       of the five types. */
+    const wrap = el("span", "nav-dropdown");
+    const menu = el("span", "nav-submenu");
+    ["e-Books", "e-Journals", "e-Magazines", "e-Newspapers", "e-Thesis"].forEach(type => {
+      const item = el("a", null, type);
+      item.href = "#/eresources/" + type;
+      menu.append(item);
+    });
+    wrap.append(link, menu);
+    nav.append(wrap);
   });
 }
 
@@ -111,7 +124,7 @@ export function initRouter() {
       if (route === "" || route === "catalogue" || !allowedRoutes().includes(route)) {
         window.location.hash = "#/" + defaultRoute();
       }
-    } else if (route && route !== "catalogue") {
+    } else if (route && route !== "catalogue" && route !== "eresources") {
       window.location.hash = "#/catalogue";
     }
     applyRoute();

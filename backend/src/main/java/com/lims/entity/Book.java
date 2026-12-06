@@ -28,6 +28,10 @@ public class Book {
     @Column(name = "cover_image_url", length = 500)
     private String coverImageUrl;
 
+    private String contentUrl;
+
+    private String downloadUrl;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "category_id", nullable = false)
     private Category category;
@@ -48,6 +52,8 @@ public class Book {
     public String getEdition() { return edition; }
     public Integer getPublicationYear() { return publicationYear; }
     public String getCoverImageUrl() { return coverImageUrl; }
+    public String getContentUrl() { return contentUrl; }
+    public String getDownloadUrl() { return downloadUrl; }
     public Category getCategory() { return category; }
     public Publisher getPublisher() { return publisher; }
     public Set<Author> getAuthors() { return authors; }
@@ -58,6 +64,8 @@ public class Book {
     public void setEdition(String edition) { this.edition = edition; }
     public void setPublicationYear(Integer publicationYear) { this.publicationYear = publicationYear; }
     public void setCoverImageUrl(String coverImageUrl) { this.coverImageUrl = coverImageUrl; }
+    public void setContentUrl(String contentUrl) { this.contentUrl = contentUrl; }
+    public void setDownloadUrl(String downloadUrl) { this.downloadUrl = downloadUrl; }
     public void setCategory(Category category) { this.category = category; }
     public void setPublisher(Publisher publisher) { this.publisher = publisher; }
     public void setAuthors(Set<Author> authors) { this.authors = authors; }

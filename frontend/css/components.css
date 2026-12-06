@@ -101,6 +101,16 @@
 
 /* ---- category chips / availability / empty states / skeletons ---------- */
 .chip-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+.nav-dropdown { position: relative; display: inline-block; }
+.nav-submenu {
+  display: none; position: absolute; top: 100%; left: 0; z-index: 40;
+  min-width: 180px; padding: 8px; border-radius: 10px;
+  background: var(--surface); border: 1px solid var(--line-panel);
+  box-shadow: 0 14px 34px rgba(2, 8, 18, .45);
+}
+.nav-dropdown:hover .nav-submenu, .nav-dropdown:focus-within .nav-submenu { display: block; }
+.nav-submenu a { display: block; padding: 8px 10px; border-radius: 7px; white-space: nowrap; }
+.nav-submenu a:hover { background: var(--surface-hover); }
 .chip {
   background: var(--surface); color: var(--text-soft); cursor: pointer;
   border: 1px solid var(--line-panel); border-radius: 999px;
@@ -227,3 +237,5 @@
   .search .btn { padding: 10px; }
   #user-box { flex-wrap: wrap; }
 }
+.resource-links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.resource-links .btn { text-decoration: none; }
