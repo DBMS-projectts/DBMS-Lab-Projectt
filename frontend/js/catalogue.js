@@ -47,14 +47,23 @@ function syncCollectionFromHash() {
 
 function filteredBooks() {
   const inScope = scopeBooks();
-  if (activeCategory === "All") return inScope;
-  return inScope.filter(book => {
+  if (activeCategory === "All") return sortScope(inScope);
+  return sortScope(inScope.filter(book => {
     const name = book.categoryName || "Library book";
     if (collection === "eresources" && activeCategory === "e-Books") {
       return name === "e-Books" || name.startsWith("E-Books:");
     }
     return name === activeCategory;
-  });
+  }));
+}
+
+/* In the e-Resources section the IIUC-subscribed databases (ISBN
+   placeholders IIUC-J###, from the priority seed) always list first;
+   everything else keeps its catalogue order. */
+function sortScope(list) {
+  if (collection !== "eresources") return list;
+  const rank = book => (String(book.isbn || "").startsWith("IIUC-") ? 0 : 1);
+  return [...list].sort((a, b) => rank(a) - rank(b));
 }
 
 /* The catalogue payload carries no copy counts today, so the badge appears
