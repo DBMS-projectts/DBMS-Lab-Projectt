@@ -12,7 +12,7 @@ const STAFF_ROUTES = ["circulation", "catalogue", "members", "fines", "reports",
 const NAV = {
   guest: [["catalogue", "Catalogue"]],
   member: [["catalogue", "Catalogue"], ["loans", "My loans"], ["reservations", "Reservations"], ["fines", "Fines"], ["profile", "Profile"]],
-  staff: [["circulation", "Circulation"], ["catalogue", "Catalogue"], ["members", "Members"], ["fines", "Fines"], ["reports", "Reports"], ["students", "Students"]]
+  staff: [["circulation", "Circulation"], ["catalogue", "Catalogue"], ["members", "Members"], ["fines", "Fines"], ["reports", "Reports"], ["students", "Students"], ["profile", "Profile"]]
 };
 
 /* Every element the router can switch, grouped or single. The member sections
