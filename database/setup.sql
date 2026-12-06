@@ -725,6 +725,12 @@ USE lims_db;
 ALTER TABLE books
   ADD COLUMN cover_image_url VARCHAR(500) NULL AFTER publication_year;
 
+-- 1b. E-resource links: read-online and download URLs for e-books,
+--     e-journals, e-magazines, e-newspapers and e-thesis entries.
+ALTER TABLE books
+  ADD COLUMN content_url VARCHAR(500) NULL AFTER cover_image_url,
+  ADD COLUMN download_url VARCHAR(500) NULL AFTER content_url;
+
 -- 2. Allow NOT_FOR_LOAN copies (reference / restricted copies that are
 --    visible in the catalogue but never issued, as in the real library).
 ALTER TABLE book_copies DROP CHECK chk_copy_status;

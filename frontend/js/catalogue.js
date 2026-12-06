@@ -102,6 +102,28 @@ function coverNode(book, className) {
   return cover;
 }
 
+/* Read / Download links for e-resources (e-books, e-journals, e-magazines,
+   e-newspapers, e-thesis). Read opens the resource in a new tab; Download
+   appears only where a direct file link exists. */
+function resourceLinks(book) {
+  const row = el("div", "resource-links");
+  if (book.contentUrl) {
+    const read = el("a", "btn btn-secondary", "Read online");
+    read.href = book.contentUrl;
+    read.target = "_blank";
+    read.rel = "noopener";
+    row.append(read);
+  }
+  if (book.downloadUrl) {
+    const download = el("a", "btn btn-secondary", "Download");
+    download.href = book.downloadUrl;
+    download.target = "_blank";
+    download.rel = "noopener";
+    row.append(download);
+  }
+  return row.children.length ? row : null;
+}
+
 /* Book detail dialog: full bibliographic data plus the copy tracker -
    every copy with its accession number and live status. Data comes from
    the public detail endpoint, which guests may also read. */
@@ -150,6 +172,8 @@ async function openBookDetail(book) {
       });
       body.append(table);
     }
+    const links = resourceLinks(info);
+    if (links) body.append(links);
     if (state.me?.memberId && !isStaff()) {
       const reserve = el("button", "btn btn-secondary", "Reserve this book");
       reserve.type = "button";
@@ -165,7 +189,7 @@ function bookCard(book) {
   const card = el("article", "book");
   card.append(coverNode(book));
   card.addEventListener("click", event => {
-    if (event.target.closest("button")) return;
+    if (event.target.closest("button, a")) return;
     openBookDetail(book);
   });
   card.append(
@@ -178,6 +202,8 @@ function bookCard(book) {
   }
   const availability = availabilityOf(book);
   if (availability) card.append(el("p", "availability", availability));
+  const cardLinks = resourceLinks(book);
+  if (cardLinks) card.append(cardLinks);
   if (state.me?.memberId && !isStaff()) {
     const reserve = el("button", "btn btn-secondary", "Reserve");
     reserve.type = "button";

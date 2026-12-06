@@ -15,7 +15,9 @@ public record BookResponse(
     List<AuthorSummary> authors,
     String coverImageUrl,
     long totalCopies,
-    long availableCopies
+    long availableCopies,
+    String contentUrl,
+    String downloadUrl
 ) {
     public record AuthorSummary(Long id, String name) {
     }

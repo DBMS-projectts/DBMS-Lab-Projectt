@@ -141,6 +141,8 @@ public class BookService {
         book.setEdition(request.edition() == null ? null : request.edition().trim());
         book.setPublicationYear(request.publicationYear());
         book.setCoverImageUrl(request.coverImageUrl() == null ? null : request.coverImageUrl().trim());
+        book.setContentUrl(request.contentUrl() == null ? null : request.contentUrl().trim());
+        book.setDownloadUrl(request.downloadUrl() == null ? null : request.downloadUrl().trim());
         Category category = categories.findById(request.categoryId())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Category not found"));
         book.setCategory(category);
@@ -201,7 +203,9 @@ public class BookService {
             authorSummaries,
             book.getCoverImageUrl(),
             counts.getOrDefault(book.getId(), new long[2])[0],
-            counts.getOrDefault(book.getId(), new long[2])[1]
+            counts.getOrDefault(book.getId(), new long[2])[1],
+            book.getContentUrl(),
+            book.getDownloadUrl()
         );
     }
 
