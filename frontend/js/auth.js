@@ -98,7 +98,7 @@ function showLoggedIn(me) {
   closeDialog($("auth-dialog"));
   $("sign-in-button").hidden = true;
   $("user-box").hidden = false;
-  setText($("current-user"), me.fullName + " (" + me.email + ")");
+  setText($("current-user"), me.fullName);
   setText($("current-role"), me.role);
   setText($("auth-message"), "");
   emit("auth:changed");
