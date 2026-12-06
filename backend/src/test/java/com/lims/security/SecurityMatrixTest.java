@@ -46,6 +46,7 @@ class SecurityMatrixTest {
     @MockBean private JdbcTemplate jdbc;
     @MockBean private FineService fineService;
     @MockBean private AiService aiService;
+    @MockBean private LoginAttemptService loginAttemptService;
 
     @BeforeEach
     void stubDataLayer() {
