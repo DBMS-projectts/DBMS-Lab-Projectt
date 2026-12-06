@@ -7,6 +7,7 @@ import com.lims.entity.Category;
 import com.lims.entity.Publisher;
 import com.lims.repository.AuthorRepository;
 import com.lims.repository.BookRepository;
+import com.lims.repository.BookCopyRepository;
 import com.lims.repository.CategoryRepository;
 import com.lims.repository.PublisherRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,6 +31,7 @@ class BookServiceTest {
     @Mock private CategoryRepository categories;
     @Mock private PublisherRepository publishers;
     @Mock private AuthorRepository authors;
+    @Mock private BookCopyRepository copies;
 
     @InjectMocks private BookService service;
 
