@@ -11,44 +11,50 @@ let shown = 0;
 let activeCategory = "All";
 let activeGroup = "All";
 
-/* Two collections: physical books (departments and subjects) and
-   e-resources (the e-Books / e-Journals / e-Magazines / e-Newspapers /
-   e-Thesis categories, including the per-department E-Books ones). */
-function groupOf(book) {
+/* Two separate collections, mirroring the library menu: the Catalogue
+   holds physical books only; e-Resources is its own section (route
+   #/eresources, optionally #/eresources/<type>) holding the e-Books,
+   e-Journals, e-Magazines, e-Newspapers and e-Thesis categories plus the
+   per-department E-Books categories. The two never mix in one list. */
+let collection = "physical";
+const ERESOURCE_TYPES = ["e-Books", "e-Journals", "e-Magazines", "e-Newspapers", "e-Thesis"];
+
+function isEresource(book) {
   const name = book.categoryName || "";
-  return (/^e-/i.test(name) || /^E-Books:/i.test(name)) ? "E-Resources" : "Physical Books";
+  return /^e-/i.test(name) || /^E-Books:/i.test(name);
 }
 
-function booksInGroup() {
-  if (activeGroup === "All") return books;
-  return books.filter(book => groupOf(book) === activeGroup);
+function scopeBooks() {
+  return collection === "eresources" ? books.filter(isEresource) : books.filter(book => !isEresource(book));
 }
 
-function renderGroups() {
-  const row = $("catalogue-groups");
-  if (!row) return;
-  row.replaceChildren();
-  ["All", "Physical Books", "E-Resources"].forEach(name => {
-    const count = name === "All" ? books.length : books.filter(book => groupOf(book) === name).length;
-    const chip = el("button", "chip" + (name === activeGroup ? " active" : ""), name + " (" + count + ")");
-    chip.type = "button";
-    chip.setAttribute("aria-pressed", String(name === activeGroup));
-    chip.addEventListener("click", () => {
-      activeGroup = name;
-      activeCategory = "All";
-      shown = Math.min(CATALOGUE_PAGE_SIZE, filteredBooks().length);
-      renderGroups();
-      renderChips();
-      renderBooks();
-    });
-    row.append(chip);
-  });
+function syncCollectionFromHash() {
+  const match = window.location.hash.match(/^#\/eresources(?:\/(.+))?/);
+  const next = match ? "eresources" : "physical";
+  let changed = next !== collection;
+  collection = next;
+  if (collection === "eresources") {
+    const wanted = match[1] ? decodeURIComponent(match[1]) : "All";
+    const cat = ["All", ...ERESOURCE_TYPES].includes(wanted) ? wanted : "All";
+    if (cat !== activeCategory) { activeCategory = cat; changed = true; }
+  } else if (activeCategory !== "All"
+      && !scopeBooks().some(book => (book.categoryName || "Library book") === activeCategory)) {
+    activeCategory = "All";
+    changed = true;
+  }
+  return changed;
 }
 
 function filteredBooks() {
-  const inGroup = booksInGroup();
-  if (activeCategory === "All") return inGroup;
-  return inGroup.filter(book => (book.categoryName || "Library book") === activeCategory);
+  const inScope = scopeBooks();
+  if (activeCategory === "All") return inScope;
+  return inScope.filter(book => {
+    const name = book.categoryName || "Library book";
+    if (collection === "eresources" && activeCategory === "e-Books") {
+      return name === "e-Books" || name.startsWith("E-Books:");
+    }
+    return name === activeCategory;
+  });
 }
 
 /* The catalogue payload carries no copy counts today, so the badge appears
@@ -71,7 +77,13 @@ function availabilityOf(book) {
 function renderChips() {
   const row = $("category-chips");
   row.replaceChildren();
-  const names = ["All", ...new Set(booksInGroup().map(book => book.categoryName || "Library book"))];
+  const present = new Set(scopeBooks().map(book => book.categoryName || "Library book"));
+  const ordered = collection === "eresources"
+    ? ERESOURCE_TYPES.filter(type => type === "e-Books"
+        ? present.has("e-Books") || [...present].some(name => name.startsWith("E-Books:"))
+        : present.has(type))
+    : [...present];
+  const names = ["All", ...ordered];
   if (!names.includes(activeCategory)) activeCategory = "All";
   names.forEach(name => {
     const chip = el("button", "chip" + (name === activeCategory ? " active" : ""), name);
@@ -88,8 +100,11 @@ function renderChips() {
 }
 
 function renderHeroStats() {
-  let text = books.length + (books.length === 1 ? " book" : " books") + " in the catalogue";
-  const withCopies = books.filter(book => typeof book.availableCopies === "number");
+  const scoped = scopeBooks();
+  let text = collection === "eresources"
+    ? scoped.length + (scoped.length === 1 ? " e-resource" : " e-resources")
+    : scoped.length + (scoped.length === 1 ? " book" : " books") + " in the catalogue";
+  const withCopies = scoped.filter(book => typeof book.availableCopies === "number");
   if (withCopies.length) {
     const available = withCopies.reduce((sum, book) => sum + book.availableCopies, 0);
     text += " · " + available + " copies available now";
@@ -279,8 +294,8 @@ export async function loadBooks() {
     const result = await api(base + (query ? "?" + query : ""));
     if (!Array.isArray(result)) throw new Error("Unexpected API response");
     books = result;
-    shown = Math.min(CATALOGUE_PAGE_SIZE, books.length);
-    renderGroups();
+    syncCollectionFromHash();
+    shown = Math.min(CATALOGUE_PAGE_SIZE, filteredBooks().length);
     renderChips();
     renderHeroStats();
     renderBooks();
@@ -314,6 +329,15 @@ async function deleteBook(book) {
 
 export function initCatalogue() {
   $("book-dialog-close")?.addEventListener("click", () => closeDialog($("book-dialog")));
+  window.addEventListener("hashchange", () => {
+    if (!books.length) return;
+    if (syncCollectionFromHash()) {
+      shown = Math.min(CATALOGUE_PAGE_SIZE, filteredBooks().length);
+      renderChips();
+      renderHeroStats();
+      renderBooks();
+    }
+  });
   $("search-form").addEventListener("submit", event => { event.preventDefault(); loadBooks(); });
   $("catalogue-more").addEventListener("click", () => {
     shown = Math.min(shown + CATALOGUE_PAGE_SIZE, filteredBooks().length);
@@ -322,7 +346,6 @@ export function initCatalogue() {
   $("catalogue-clear").addEventListener("click", () => {
     $("search-input").value = "";
     activeCategory = "All";
-    activeGroup = "All";
     loadBooks();
   });
 }
