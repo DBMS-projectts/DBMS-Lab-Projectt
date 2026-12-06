@@ -166,12 +166,12 @@ export function initProfile() {
     try {
       const updated = await api("/auth/profile", {
         method: "PUT",
-        body: {
+        body: JSON.stringify({
           fullName: form.elements.fullName.value.trim(),
           phone: form.elements.phone.value.trim() || null,
           semester: form.elements.semester.value.trim() || null,
           avatarData: pendingAvatar === undefined ? null : pendingAvatar
-        }
+        })
       });
       state.me = updated;
       pendingAvatar = undefined;
