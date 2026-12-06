@@ -733,6 +733,27 @@ ALTER TABLE books
   ADD COLUMN content_url VARCHAR(500) NULL AFTER cover_image_url,
   ADD COLUMN download_url VARCHAR(500) NULL AFTER content_url;
 
+-- 1c. Electronic-resource catalogue categories.
+INSERT INTO categories (category_name, description)
+SELECT 'e-Books', 'Electronic books and digital book records'
+WHERE NOT EXISTS (SELECT 1 FROM categories WHERE category_name = 'e-Books');
+
+INSERT INTO categories (category_name, description)
+SELECT 'e-Journals', 'Electronic journals and scholarly article records'
+WHERE NOT EXISTS (SELECT 1 FROM categories WHERE category_name = 'e-Journals');
+
+INSERT INTO categories (category_name, description)
+SELECT 'e-Magazines', 'Electronic magazines and periodicals'
+WHERE NOT EXISTS (SELECT 1 FROM categories WHERE category_name = 'e-Magazines');
+
+INSERT INTO categories (category_name, description)
+SELECT 'e-Newspapers', 'Electronic newspapers and news archives'
+WHERE NOT EXISTS (SELECT 1 FROM categories WHERE category_name = 'e-Newspapers');
+
+INSERT INTO categories (category_name, description)
+SELECT 'e-Thesis', 'University theses and dissertations'
+WHERE NOT EXISTS (SELECT 1 FROM categories WHERE category_name = 'e-Thesis');
+
 -- 2. Allow NOT_FOR_LOAN copies (reference / restricted copies that are
 --    visible in the catalogue but never issued, as in the real library).
 ALTER TABLE book_copies DROP CHECK chk_copy_status;
