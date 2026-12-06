@@ -23,6 +23,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -58,6 +59,7 @@ class BookServiceTest {
         when(categories.findById(1L)).thenReturn(Optional.of(category));
         when(publishers.findById(1L)).thenReturn(Optional.of(publisher));
         when(books.save(any(Book.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(copies.countGroupedByBookIds(anyCollection())).thenReturn(java.util.List.of());
 
         BookResponse response = service.create(request);
 
