@@ -98,7 +98,9 @@ function loanRow(loan, dateField) {
   row.append(el("td", null, formatDay(loan.issueDate)));
   row.append(el("td", null, formatDay(loan[dateField])));
   const [badgeClass, badgeText] = loanBadge(loan);
-  row.append(el("td").appendChild(el("span", badgeClass, badgeText)).parentElement);
+  const statusCell = el("td");
+  statusCell.append(el("span", badgeClass, badgeText));
+  row.append(statusCell);
   row.append(el("td", null, loan.renewalCount + " of " + MAX_RENEWALS));
   return row;
 }
@@ -222,7 +224,6 @@ async function cancelReservation(id) {
 }
 
 export function initMyLibrary() {
-  on("auth:changed", refreshMyLibrary);
   on("my-library:reload", refreshMyLibrary);
   $("loans-tab-active")?.addEventListener("click", () => selectLoanTab("active"));
   $("loans-tab-history")?.addEventListener("click", () => selectLoanTab("history"));
