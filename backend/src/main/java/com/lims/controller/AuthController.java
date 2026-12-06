@@ -249,6 +249,11 @@ public class AuthController {
         User user = getCurrentUser(authentication);
         user.setFullName(request.fullName().trim());
         user.setPhone(request.phone() == null ? null : request.phone().trim());
+        user.setSemester(request.semester() == null || request.semester().isBlank()
+            ? null : request.semester().trim());
+        if (request.avatarData() != null) {
+            user.setAvatarData(request.avatarData().isBlank() ? null : request.avatarData());
+        }
         user = users.save(user);
         Member member = members.findByUser(user).orElse(null);
         return toProfile(user, member);
@@ -282,7 +287,9 @@ public class AuthController {
             user.isActive(),
             member == null ? null : member.getId(),
             member == null ? null : member.getMemberType().getTypeName(),
-            member == null ? null : member.getStatus()
+            member == null ? null : member.getStatus(),
+            user.getSemester(),
+            user.getAvatarData()
         );
     }
 }

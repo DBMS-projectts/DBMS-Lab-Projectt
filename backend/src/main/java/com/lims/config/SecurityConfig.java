@@ -58,7 +58,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/members/my-history").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/reservations/my",
                     "/api/borrowings/my", "/api/fines/my").authenticated()
-                .requestMatchers(HttpMethod.GET, "/api/auth/me", "/api/auth/profile").authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/auth/me", "/api/auth/profile", "/api/auth/profile/stats").authenticated()
                 .requestMatchers(HttpMethod.PUT, "/api/auth/profile").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/auth/change-password").authenticated()
 
