@@ -24,10 +24,17 @@
       <span id="env-badge" class="status"></span>
       <button id="sign-in-button" type="button" class="btn">Sign in</button>
       <div id="user-box" hidden>
-        <img id="session-avatar" class="session-avatar" alt="" hidden>
-        <span id="session-avatar-initials" class="session-avatar session-avatar-initials" hidden></span>
-        <p>Signed in as <strong id="current-user"></strong> · <span id="current-role"></span></p>
-        <button id="logout-button" type="button" class="btn">Logout</button>
+        <button id="user-chip" type="button" class="user-chip" aria-haspopup="true" aria-expanded="false">
+          <img id="session-avatar" class="session-avatar" alt="" hidden>
+          <span id="session-avatar-initials" class="session-avatar session-avatar-initials" hidden></span>
+          <span id="current-user"></span>
+          <span class="user-chip-caret" aria-hidden="true">▾</span>
+        </button>
+        <div id="user-menu" class="user-menu" hidden>
+          <p class="user-menu-head"><strong id="current-user-menu"></strong><br><span id="current-email"></span> · <span id="current-role"></span></p>
+          <a href="#/profile" class="user-menu-item">Profile</a>
+          <button id="logout-button" type="button" class="btn user-menu-logout">Logout</button>
+        </div>
       </div>
     </div>
   </header>
