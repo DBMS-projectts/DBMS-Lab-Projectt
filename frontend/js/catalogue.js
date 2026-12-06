@@ -4,7 +4,7 @@ import { api, hasToken } from "./api.js";
 import { CATALOGUE_PAGE_SIZE } from "./config.js";
 import { state, isStaff } from "./state.js";
 import { emit } from "./events.js";
-import { $, confirmAction, el, setText, showToast } from "./ui.js";
+import { $, closeDialog, confirmAction, el, openDialog, setText, showToast } from "./ui.js";
 
 let books = [];
 let shown = 0;
@@ -83,16 +83,91 @@ function renderBooks() {
     + (visible.length - shown) + " remaining)");
 }
 
+/* Cover image when the book has one; a titled placeholder otherwise (and
+   when the image fails to load), so no card is ever left picture-less. */
+function coverNode(book, className) {
+  const fallback = () => {
+    const words = (book.title || "Book").trim().split(/\s+/);
+    const initials = (words[0]?.[0] || "B") + (words[1]?.[0] || "");
+    const node = el("div", (className || "cover") + " cover-fallback", initials.toUpperCase());
+    node.setAttribute("aria-hidden", "true");
+    return node;
+  };
+  if (!book.coverImageUrl) return fallback();
+  const cover = el("img", className || "cover");
+  cover.src = book.coverImageUrl;
+  cover.alt = "";
+  cover.loading = "lazy";
+  cover.addEventListener("error", () => cover.replaceWith(fallback()));
+  return cover;
+}
+
+/* Book detail dialog: full bibliographic data plus the copy tracker -
+   every copy with its accession number and live status. Data comes from
+   the public detail endpoint, which guests may also read. */
+async function openBookDetail(book) {
+  const dialog = $("book-dialog");
+  const body = $("book-detail-body");
+  if (!dialog || !body) return;
+  body.replaceChildren(
+    coverNode(book, "cover detail-cover"),
+    el("span", "tag", book.categoryName || "Library book"),
+    el("h3", null, book.title || "Untitled book"),
+    el("p", null, "Loading copy details…"));
+  openDialog(dialog);
+  try {
+    const detail = await api("/public/books/" + encodeURIComponent(book.id));
+    const info = detail.book || book;
+    const copies = Array.isArray(detail.copies) ? detail.copies : [];
+    body.replaceChildren(
+      coverNode(info, "cover detail-cover"),
+      el("span", "tag", info.categoryName || "Library book"),
+      el("h3", null, info.title || "Untitled book"));
+    if (Array.isArray(info.authors) && info.authors.length) {
+      body.append(el("p", null, "By " + info.authors.map(author => author.name).join(", ")));
+    }
+    body.append(
+      el("p", null, "ISBN: " + (info.isbn || "Not available")),
+      el("p", null, "Publisher: " + (info.publisherName || "Not specified")),
+      el("p", null, "Publication year: " + (info.publicationYear || "Not specified")));
+    if (info.edition) body.append(el("p", null, "Edition: " + info.edition));
+    const available = copies.filter(copy => copy.copyStatus === "AVAILABLE").length;
+    body.append(el("p", "availability",
+      copies.length ? "Available " + available + " of " + copies.length + (copies.length === 1 ? " copy" : " copies")
+                    : "No copies recorded yet"));
+    if (copies.length) {
+      const table = el("table", "copy-table");
+      const head = document.createElement("tr");
+      ["Accession", "Status", "Condition"].forEach(text => head.append(el("th", null, text)));
+      table.append(head);
+      copies.forEach(copy => {
+        const row = document.createElement("tr");
+        row.append(
+          el("td", null, copy.accessionNumber || "–"),
+          el("td", copy.copyStatus === "AVAILABLE" ? "copy-ok" : "copy-busy", copy.copyStatus || "–"),
+          el("td", null, copy.conditionStatus || "–"));
+        table.append(row);
+      });
+      body.append(table);
+    }
+    if (state.me?.memberId && !isStaff()) {
+      const reserve = el("button", "btn btn-secondary", "Reserve this book");
+      reserve.type = "button";
+      reserve.addEventListener("click", async () => { await reserveBook(info); closeDialog(dialog); });
+      body.append(reserve);
+    }
+  } catch (error) {
+    body.append(el("p", null, "Could not load copy details: " + error.message));
+  }
+}
+
 function bookCard(book) {
   const card = el("article", "book");
-  if (book.coverImageUrl) {
-    const cover = el("img", "cover");
-    cover.src = book.coverImageUrl;
-    cover.alt = "";
-    cover.loading = "lazy";
-    cover.addEventListener("error", () => cover.remove());
-    card.append(cover);
-  }
+  card.append(coverNode(book));
+  card.addEventListener("click", event => {
+    if (event.target.closest("button")) return;
+    openBookDetail(book);
+  });
   card.append(
     el("span", "tag", book.categoryName || "Library book"),
     el("h3", null, book.title || "Untitled book"),
@@ -175,6 +250,7 @@ async function deleteBook(book) {
 }
 
 export function initCatalogue() {
+  $("book-dialog-close")?.addEventListener("click", () => closeDialog($("book-dialog")));
   $("search-form").addEventListener("submit", event => { event.preventDefault(); loadBooks(); });
   $("catalogue-more").addEventListener("click", () => {
     shown = Math.min(shown + CATALOGUE_PAGE_SIZE, filteredBooks().length);

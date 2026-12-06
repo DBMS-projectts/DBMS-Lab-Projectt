@@ -42,12 +42,12 @@
 .admin-panel { padding: 26px; background: var(--surface); border: 1px solid var(--line-panel); border-radius: var(--radius-lg); }
 
 /* ---- auth dialog ------------------------------------------------------ */
-.auth-dialog, .confirm-dialog {
+.auth-dialog, .confirm-dialog, .book-dialog {
   background: var(--surface); color: var(--text);
   border: 1px solid var(--line-panel); border-radius: var(--radius-lg);
   padding: 26px; width: min(480px, calc(100vw - 32px));
 }
-.auth-dialog::backdrop, .confirm-dialog::backdrop { background: rgba(4, 10, 20, .7); }
+.auth-dialog::backdrop, .confirm-dialog::backdrop, .book-dialog::backdrop { background: rgba(4, 10, 20, .7); }
 .dialog-head { display: flex; align-items: start; justify-content: space-between; gap: 14px; }
 .dialog-head .panel-heading { margin: 0 0 14px; }
 .auth-dialog .login-form { display: flex; flex-direction: column; gap: 14px; align-items: stretch; }
@@ -138,6 +138,22 @@
 .book p { color: var(--text-soft); font-size: var(--fs-xs); margin: 5px 0; }
 .book .cover { width: 100%; height: 150px; object-fit: cover; border-radius: 9px; margin-bottom: 12px; background: #0b1a2e; }
 .book .btn-danger { margin-top: 12px; }
+.book { cursor: pointer; }
+.cover-fallback {
+  display: flex; align-items: center; justify-content: center;
+  font-size: 38px; font-weight: 800; letter-spacing: 2px; color: #9fd0ff;
+  background: linear-gradient(135deg, #14406e, #0b1a2e);
+}
+.book-dialog { width: min(560px, calc(100vw - 32px)); }
+.book-detail-body .detail-cover { width: 100%; height: 210px; object-fit: cover; border-radius: 9px; margin-bottom: 12px; background: #0b1a2e; }
+.book-detail-body h3 { margin: 0 0 10px; line-height: 1.4; }
+.book-detail-body p { color: var(--text-soft); font-size: var(--fs-sm); margin: 5px 0; }
+.book-detail-body .btn { margin-top: 14px; }
+.copy-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: var(--fs-sm); }
+.copy-table th, .copy-table td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+.copy-table th { color: var(--text-soft); font-weight: 700; }
+.copy-ok { color: var(--ok); font-weight: 700; }
+.copy-busy { color: var(--warn); font-weight: 700; }
 .tag { display: inline-block; background: var(--surface-tag); color: var(--tag-text); padding: 5px 8px; border-radius: 5px; font-size: var(--fs-xs); margin-bottom: 12px; }
 .load-more { display: block; margin: 22px auto 0; }
 

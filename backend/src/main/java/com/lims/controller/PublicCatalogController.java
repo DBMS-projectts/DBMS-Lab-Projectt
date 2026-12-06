@@ -1,5 +1,6 @@
 package com.lims.controller;
 
+import com.lims.dto.BookDetailResponse;
 import com.lims.dto.BookResponse;
 import com.lims.service.BookService;
 import org.springframework.data.domain.Page;
@@ -54,8 +55,8 @@ public class PublicCatalogController {
     }
 
     @GetMapping("/books/{id}")
-    public BookResponse getBook(@PathVariable Long id) {
-        return bookService.findById(id);
+    public BookDetailResponse getBook(@PathVariable Long id) {
+        return bookService.findDetail(id);
     }
 
     @GetMapping("/categories")
