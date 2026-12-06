@@ -36,13 +36,24 @@ async function refreshCirculation() {
   if (!isStaff()) { section.hidden = true; return; }
   section.hidden = false;
   try {
-    const loans = await api("/borrowings/active");
+    const rawLoans = await api("/borrowings");
+    const loans = rawLoans.map(loan => ({
+      id: loan.id ?? loan.borrowingId ?? loan.borrowing_id,
+      memberId: loan.memberId ?? loan.member_id,
+      memberName: loan.memberName ?? loan.member_name,
+      bookId: loan.bookId ?? loan.book_id,
+      bookTitle: loan.bookTitle ?? loan.title ?? loan.book_title,
+      accessionNumber: loan.accessionNumber ?? loan.accession_number,
+      issueDate: loan.issueDate ?? loan.issue_date,
+      dueDate: loan.dueDate ?? loan.due_date,
+      renewalCount: loan.renewalCount ?? loan.renewal_count ?? 0
+    }));
     setTableEmpty("desk-loans-body", "desk-loans-empty", loans.length === 0);
     fillRows("desk-loans-body", loans, loan => {
       const row = textRow([
         loan.memberName || ("Member #" + loan.memberId),
         loan.bookTitle || ("Book #" + loan.bookId), orDash(loan.accessionNumber),
-        orDash(loan.issueDate), orDash(loan.dueDate), loan.renewalCount ?? 0
+        orDash(loan.issueDate), orDash(loan.dueDate), loan.renewalCount
       ]);
       const cell = document.createElement("td");
       cell.append(
@@ -66,18 +77,16 @@ async function refreshCirculation() {
 
 async function deskReturn(id) {
   try {
-    const result = await api("/borrowings/" + id + "/return", { method: "POST" });
-    showToast(result.fineAmount > 0
-      ? "Returned. Late fine created: " + result.fineAmount + " BDT (fine #" + result.fineId + ")."
-      : "Returned with no fine.");
+    await api("/borrowings/" + encodeURIComponent(id) + "/return", { method: "POST" });
+    showToast("Book returned successfully.");
     await refreshCirculation();
   } catch (error) { setText($("circulation-message"), "Return failed: " + error.message); }
 }
 
 async function deskRenew(id) {
   try {
-    const result = await api("/borrowings/" + id + "/renew", { method: "POST" });
-    showToast("Renewed. New due date: " + result.dueDate + ".");
+    const result = await api("/borrowings/" + encodeURIComponent(id) + "/renew", { method: "POST" });
+    showToast("Renewed. New due date: " + (result.dueDate ?? result.due_date ?? "updated") + ".");
     await refreshCirculation();
   } catch (error) { setText($("circulation-message"), "Renew failed: " + error.message); }
 }
@@ -91,7 +100,7 @@ async function deskIssue(event) {
       method: "POST",
       body: JSON.stringify({ memberId: Number(data.get("memberId")), copyId: copy.id })
     });
-    showToast("Issued. Due date: " + result.dueDate + " (loan #" + result.id + ").");
+    showToast("Issued. Due date: " + (result.dueDate ?? result.due_date ?? "updated") + " (loan #" + (result.id ?? result.borrowingId ?? result.borrowing_id ?? "—") + ").");
     event.currentTarget.reset();
     await refreshCirculation();
   } catch (error) { setText($("circulation-message"), "Issue failed: " + error.message); }
