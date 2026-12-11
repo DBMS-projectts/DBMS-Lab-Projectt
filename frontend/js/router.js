@@ -6,13 +6,13 @@ import { on } from "./events.js";
 import { state, isStaff } from "./state.js";
 import { $, el, orDash, setText } from "./ui.js";
 
-const MEMBER_ROUTES = ["catalogue", "eresources", "loans", "reservations", "fines", "profile"];
-const STAFF_ROUTES = ["circulation", "catalogue", "eresources", "members", "fines", "reports", "students", "profile"];
+const MEMBER_ROUTES = ["catalogue", "eresources", "loans", "reservations", "fines", "report", "profile"];
+const STAFF_ROUTES = ["circulation", "catalogue", "eresources", "members", "fines", "reports", "studentreports", "students", "profile"];
 
 const NAV = {
   guest: [["catalogue", "Catalogue"], ["eresources", "e-Resources"]],
-  member: [["catalogue", "Catalogue"], ["eresources", "e-Resources"], ["loans", "My loans"], ["reservations", "Reservations"], ["fines", "Fines"], ["profile", "Profile"]],
-  staff: [["circulation", "Circulation"], ["catalogue", "Catalogue"], ["eresources", "e-Resources"], ["members", "Members"], ["fines", "Fines"], ["reports", "Reports"], ["students", "Students"]]
+  member: [["catalogue", "Catalogue"], ["eresources", "e-Resources"], ["loans", "My loans"], ["reservations", "Reservations"], ["fines", "Fines"], ["report", "Report"], ["profile", "Profile"]],
+  staff: [["circulation", "Circulation"], ["catalogue", "Catalogue"], ["eresources", "e-Resources"], ["members", "Members"], ["fines", "Fines"], ["reports", "Library reports"], ["studentreports", "Student reports"], ["students", "Students"]]
 };
 
 /* Every element the router can switch, grouped or single. The member sections
@@ -20,9 +20,9 @@ const NAV = {
    wrappers are switched together with their active child. */
 const ALL_VIEWS = [
   "view-catalogue", "dashboard",
-  "my-library", "view-loans", "view-reservations", "view-fines-member",
+  "my-library", "view-loans", "view-reservations", "view-fines-member", "view-student-report",
   "view-profile",
-  "circulation", "view-desk", "view-desk-fines", "view-reports",
+  "circulation", "view-desk", "view-desk-fines", "view-reports", "view-student-reports",
   "patron"
 ];
 
@@ -38,6 +38,8 @@ function routeViews(route) {
     case "profile": return ["view-profile"];
     case "circulation": return ["dashboard", "circulation", "view-desk"];
     case "reports": return ["circulation", "view-reports"];
+    case "report": return ["my-library", "view-student-report"];
+    case "studentreports": return ["circulation", "view-student-reports"];
     case "members": case "students": return ["patron"];
     default: return ["view-catalogue"];
   }
