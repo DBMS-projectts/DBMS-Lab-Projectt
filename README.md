@@ -40,14 +40,14 @@ A university DBMS project built with MySQL 8, Java 17, Spring Boot, and a respon
 - Java 17 and Spring Boot 3 (Maven)
 - HTML, CSS and JavaScript
 - Postman and MySQL Workbench
-- GitHub Actions for backend verification
+- GitHub Actions for backend and frontend verification
 
 ## Quick start
 
 1. For a fresh database, run **`database/setup.sql`** (as root, in MySQL
    Workbench or with `mysql -u root -p < database/setup.sql`). It builds the
    complete `lims_db` in one file — schema, seed, views, stored procedures,
-   triggers and migrations 002-013 in order — and creates the `lims` app
+   triggers and the schema changes represented by migrations 002-016 in order — and creates the `lims` app
    user. Nothing else is needed; skip to step 2.
    - To run the scripts manually instead, use this order: `schema.sql`,
      `seed.sql`, `views.sql`, `procedures.sql`, `triggers.sql`, then
@@ -110,6 +110,8 @@ The stored-procedure integration tests
 (`StoredProcedureIntegrationTest`) run against a real MySQL database
 and are skipped unless `LIMS_IT_DB_URL` points at a scratch database
 built from `setup.sql`; see the class header for the exact command.
+
+The frontend suite can be run with `npm ci --prefix frontend` followed by `npm test --prefix frontend`.
 
 See [Project Status and API guide](docs/PROJECT_STATUS.md) for the full endpoint list, first-admin setup and limitations.
 
