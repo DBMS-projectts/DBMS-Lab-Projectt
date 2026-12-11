@@ -246,6 +246,41 @@ class StudentServiceTest {
     }
 
     @Test
+    void createRejectsOverlongStudentId() {
+        when(departments.findById(1L)).thenReturn(Optional.of(law));
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+            () -> service.create(request("L2610012345678901234", null)));
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertTrue(ex.getReason().contains("Invalid student ID format"));
+        verify(students, never()).save(any(StudentRecord.class));
+    }
+
+    @Test
+    void createRejectsFutureAdmissionYear() {
+        when(departments.findById(1L)).thenReturn(Optional.of(law));
+        int future = java.time.LocalDate.now().getYear() + 1;
+        StudentRecordRequest request = new StudentRecordRequest("L261001", "New Student", 1L,
+            null, "Spring", null, null, future, null);
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+            () -> service.create(request));
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertTrue(ex.getReason().contains("Admission year must be between 2015 and"));
+        verify(students, never()).save(any(StudentRecord.class));
+    }
+
+    @Test
+    void createRejectsAdmissionYearMismatchingId() {
+        when(departments.findById(1L)).thenReturn(Optional.of(law));
+        StudentRecordRequest request = new StudentRecordRequest("L251001", "New Student", 1L,
+            null, "Spring", null, null, 2026, null);
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+            () -> service.create(request));
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertTrue(ex.getReason().contains("does not match student ID"));
+        verify(students, never()).save(any(StudentRecord.class));
+    }
+
+    @Test
     void createRejectsMissingAdmissionYearAndSession() {
         when(departments.findById(1L)).thenReturn(Optional.of(law));
         StudentRecordRequest request = new StudentRecordRequest("L261001", "New Student", 1L,

@@ -12,7 +12,7 @@ const STAFF_ROUTES = ["circulation", "catalogue", "eresources", "members", "fine
 const NAV = {
   guest: [["catalogue", "Catalogue"], ["eresources", "e-Resources"]],
   member: [["catalogue", "Catalogue"], ["eresources", "e-Resources"], ["loans", "My loans"], ["reservations", "Reservations"], ["fines", "Fines"], ["report", "Report"], ["profile", "Profile"]],
-  staff: [["circulation", "Circulation"], ["catalogue", "Catalogue"], ["eresources", "e-Resources"], ["members", "Members"], ["fines", "Fines"], ["reports", "Library reports"], ["studentreports", "Student reports"], ["students", "Students"]]
+  staff: [["circulation", "Circulation"], ["catalogue", "Catalogue"], ["eresources", "e-Resources"], ["members", "Members"], ["fines", "Fines"], ["reports", "Reports"], ["students", "Students"]]
 };
 
 /* Every element the router can switch, grouped or single. The member sections
@@ -37,9 +37,8 @@ function routeViews(route) {
       : ["my-library", "view-fines-member"];
     case "profile": return ["view-profile"];
     case "circulation": return ["dashboard", "circulation", "view-desk"];
-    case "reports": return ["circulation", "view-reports"];
+    case "reports": case "studentreports": return ["circulation", "view-student-reports", "view-reports"];
     case "report": return ["my-library", "view-student-report"];
-    case "studentreports": return ["circulation", "view-student-reports"];
     case "members": case "students": return ["patron"];
     default: return ["view-catalogue"];
   }
@@ -69,7 +68,7 @@ export function applyRoute() {
     if (node) node.classList.toggle("view-off", !on.has(id));
   });
   document.querySelectorAll("#app-nav a").forEach(link => {
-    const active = link.dataset.route === route;
+    const active = link.dataset.route === route || (route === "studentreports" && link.dataset.route === "reports");
     link.classList.toggle("active", active);
     if (active) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
