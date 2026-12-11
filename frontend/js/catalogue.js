@@ -10,6 +10,11 @@ let books = [];
 let shown = 0;
 let activeCategory = "All";
 let activeGroup = "All";
+/* Advanced search filters, applied on panel submit and sent as backend
+   query params (author/isbn/categoryId/publisherId/availableOnly).
+   Sort is applied client-side to the returned list. */
+let advanced = null;
+let advancedOptionsLoaded = false;
 
 /* Two separate collections, mirroring the library menu: the Catalogue
    holds physical books only; e-Resources is its own section (route
@@ -61,6 +66,17 @@ function filteredBooks() {
    placeholders IIUC-J###, from the priority seed) always list first;
    everything else keeps its catalogue order. */
 function sortScope(list) {
+  const sort = advanced?.sort;
+  if (sort && collection === "physical") {
+    const byTitle = (a, b) => String(a.title || "").localeCompare(String(b.title || ""));
+    const byYear = (a, b) => (a.publicationYear || 0) - (b.publicationYear || 0);
+    const sorted = [...list];
+    if (sort === "title-asc") sorted.sort(byTitle);
+    else if (sort === "title-desc") sorted.sort((a, b) => byTitle(b, a));
+    else if (sort === "year-asc") sorted.sort(byYear);
+    else if (sort === "year-desc") sorted.sort((a, b) => byYear(b, a));
+    return sorted;
+  }
   if (collection !== "eresources") return list;
   const rank = book => (String(book.isbn || "").startsWith("IIUC-") ? 0 : 1);
   return [...list].sort((a, b) => rank(a) - rank(b));
@@ -100,6 +116,12 @@ function renderChips() {
     chip.setAttribute("aria-pressed", String(name === activeCategory));
     chip.addEventListener("click", () => {
       activeCategory = name;
+      if (advanced?.categoryId) {
+        advanced = { ...advanced, categoryId: "", categoryName: "" };
+        const select = $("adv-category");
+        if (select) select.value = "";
+        renderAdvancedSummary();
+      }
       shown = Math.min(CATALOGUE_PAGE_SIZE, filteredBooks().length);
       renderChips();
       renderBooks();
@@ -313,20 +335,112 @@ function showSkeletons() {
   }
 }
 
+function advancedSummaryText() {
+  if (!advanced) return "";
+  const parts = [];
+  if (advanced.title) parts.push('title "' + advanced.title + '"');
+  if (advanced.author) parts.push('author "' + advanced.author + '"');
+  if (advanced.isbn) parts.push('ISBN "' + advanced.isbn + '"');
+  if (advanced.categoryName) parts.push("category " + advanced.categoryName);
+  if (advanced.publisherName) parts.push("publisher " + advanced.publisherName);
+  if (advanced.availableOnly) parts.push("available only");
+  if (advanced.sort) parts.push("sorted by " + advanced.sort.replace("-", " "));
+  return parts.length ? "Advanced filters: " + parts.join(" · ") : "";
+}
+
+function renderAdvancedSummary() {
+  const node = $("adv-summary");
+  if (node) setText(node, advancedSummaryText());
+}
+
+function updateAdvancedVisibility() {
+  const physical = collection === "physical";
+  const toggle = $("advanced-toggle");
+  const panel = $("advanced-panel");
+  if (toggle) toggle.hidden = !physical;
+  if (panel && !physical) {
+    panel.hidden = true;
+    toggle?.setAttribute("aria-expanded", "false");
+  }
+}
+
+async function loadAdvancedOptions() {
+  if (advancedOptionsLoaded) return;
+  advancedOptionsLoaded = true;
+  const fill = async (path, selectId, idKeys, nameKeys, allLabel) => {
+    const select = $(selectId);
+    if (!select) return;
+    try {
+      const rows = await api(path);
+      if (!Array.isArray(rows)) return;
+      const current = select.value;
+      select.replaceChildren(new Option(allLabel, ""));
+      rows.forEach(row => {
+        const id = idKeys.map(key => row[key]).find(value => value != null);
+        const name = nameKeys.map(key => row[key]).find(value => value != null);
+        const isEresourceCategory = selectId === "adv-category"
+          && (/^e-/i.test(name || "") || /^E-Books:/i.test(name || ""));
+        if (id != null && name && !isEresourceCategory) select.append(new Option(name, String(id)));
+      });
+      select.value = current;
+    } catch (_) { /* dropdowns stay with the "All" option */ }
+  };
+  await Promise.all([
+    fill("/public/categories", "adv-category", ["category_id", "id"], ["category_name", "name"], "All categories"),
+    fill("/public/publishers", "adv-publisher", ["publisher_id", "id"], ["publisher_name", "name"], "All publishers")
+  ]);
+}
+
+function readAdvancedPanel() {
+  const category = $("adv-category");
+  const publisher = $("adv-publisher");
+  return {
+    title: $("adv-title").value.trim(),
+    author: $("adv-author").value.trim(),
+    isbn: $("adv-isbn").value.trim(),
+    categoryId: category.value,
+    categoryName: category.value ? category.selectedOptions[0]?.textContent || "" : "",
+    publisherId: publisher.value,
+    publisherName: publisher.value ? publisher.selectedOptions[0]?.textContent || "" : "",
+    availableOnly: $("adv-available").checked,
+    sort: $("adv-sort").value
+  };
+}
+
+function clearAdvanced() {
+  advanced = null;
+  ["adv-title", "adv-author", "adv-isbn"].forEach(id => { const node = $(id); if (node) node.value = ""; });
+  ["adv-category", "adv-publisher", "adv-sort"].forEach(id => { const node = $(id); if (node) node.value = ""; });
+  const available = $("adv-available");
+  if (available) available.checked = false;
+  renderAdvancedSummary();
+}
+
 export async function loadBooks() {
   const search = $("search-input").value.trim();
   setText($("message"), "Loading catalogue…");
   setText($("result-count"), "…");
   showSkeletons();
   try {
+    syncCollectionFromHash();
+    updateAdvancedVisibility();
     const params = new URLSearchParams();
     if (search) params.set("search", search);
+    if (advanced && collection === "physical") {
+      if (advanced.author) params.set("author", advanced.author);
+      if (advanced.isbn) params.set("isbn", advanced.isbn);
+      if (advanced.categoryId) params.set("categoryId", advanced.categoryId);
+      if (advanced.publisherId) params.set("publisherId", advanced.publisherId);
+      if (advanced.availableOnly) params.set("availableOnly", "true");
+    }
     const query = params.toString();
     const base = hasToken() ? "/books" : "/public/books";
     const result = await api(base + (query ? "?" + query : ""));
     if (!Array.isArray(result)) throw new Error("Unexpected API response");
     books = result;
     syncCollectionFromHash();
+    updateAdvancedVisibility();
+    renderAdvancedSummary();
     shown = Math.min(CATALOGUE_PAGE_SIZE, filteredBooks().length);
     renderChips();
     renderHeroStats();
@@ -364,18 +478,53 @@ export function initCatalogue() {
   window.addEventListener("hashchange", () => {
     if (!books.length) return;
     if (syncCollectionFromHash()) {
+      updateAdvancedVisibility();
+      if (collection === "eresources" && advanced) {
+        clearAdvanced();
+        loadBooks();
+        return;
+      }
       shown = Math.min(CATALOGUE_PAGE_SIZE, filteredBooks().length);
       renderChips();
       renderHeroStats();
       renderBooks();
     }
   });
-  $("search-form").addEventListener("submit", event => { event.preventDefault(); loadBooks(); });
+  $("search-form").addEventListener("submit", event => {
+    event.preventDefault();
+    if (advanced) { advanced = { ...advanced, title: $("search-input").value.trim() }; renderAdvancedSummary(); }
+    loadBooks();
+  });
+  $("advanced-toggle")?.addEventListener("click", () => {
+    const panel = $("advanced-panel");
+    panel.hidden = !panel.hidden;
+    $("advanced-toggle").setAttribute("aria-expanded", String(!panel.hidden));
+    if (!panel.hidden) {
+      $("adv-title").value = $("search-input").value;
+      loadAdvancedOptions();
+    }
+  });
+  $("advanced-panel")?.addEventListener("submit", event => {
+    event.preventDefault();
+    advanced = readAdvancedPanel();
+    $("search-input").value = advanced.title;
+    if (advanced.categoryName) activeCategory = advanced.categoryName;
+    else if (activeCategory !== "All" && collection === "physical") activeCategory = "All";
+    renderAdvancedSummary();
+    loadBooks();
+  });
+  $("adv-clear")?.addEventListener("click", () => {
+    clearAdvanced();
+    $("search-input").value = "";
+    activeCategory = "All";
+    loadBooks();
+  });
   $("catalogue-more").addEventListener("click", () => {
     shown = Math.min(shown + CATALOGUE_PAGE_SIZE, filteredBooks().length);
     renderBooks();
   });
   $("catalogue-clear").addEventListener("click", () => {
+    clearAdvanced();
     $("search-input").value = "";
     activeCategory = "All";
     loadBooks();

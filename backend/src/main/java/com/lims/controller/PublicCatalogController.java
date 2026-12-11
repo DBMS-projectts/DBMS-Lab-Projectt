@@ -59,6 +59,12 @@ public class PublicCatalogController {
         return bookService.findDetail(id);
     }
 
+    @GetMapping("/publishers")
+    public List<Map<String, Object>> getPublishers() {
+        return jdbc.queryForList(
+            "SELECT publisher_id, publisher_name FROM publishers ORDER BY publisher_name");
+    }
+
     @GetMapping("/categories")
     public List<Map<String, Object>> getCategories() {
         return jdbc.queryForList(
