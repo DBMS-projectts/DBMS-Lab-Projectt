@@ -6,6 +6,7 @@ import com.lims.entity.Member;
 import com.lims.entity.MemberType;
 import com.lims.entity.Role;
 import com.lims.entity.User;
+import com.lims.exception.CodedResponseStatusException;
 import com.lims.repository.MemberRepository;
 import com.lims.repository.MemberTypeRepository;
 import com.lims.repository.RoleRepository;
@@ -122,6 +123,18 @@ class AuthRegistrationTest {
         verify(verifications, never()).requestCode(anyString(), anyString(), any());
         verify(verifications, never()).verifyCode(anyString(), anyString(), anyString());
         verify(users, never()).save(any(User.class));
+    }
+
+    @Test
+    void existingEmailAtRequestCodeIsAccountExistsConflictAndSendsNoCode() {
+        when(users.existsByEmail("a@ugrad.iiuc.ac.bd")).thenReturn(true);
+
+        CodedResponseStatusException ex = assertThrows(CodedResponseStatusException.class,
+            () -> controller.registerRequestCode(new AuthController.CodeRequest("a@ugrad.iiuc.ac.bd")));
+
+        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
+        assertEquals("ACCOUNT_EXISTS", ex.getCode());
+        verify(verifications, never()).requestCode(anyString(), anyString(), any());
     }
 
     @Test
