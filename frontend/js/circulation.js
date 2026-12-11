@@ -34,7 +34,7 @@ async function refreshCirculation() {
   if (!isStaff()) { section.hidden = true; return; }
   section.hidden = false;
   try {
-    const loans = await api("/borrowings/active");
+    const loans = await api("/borrowings");
     setTableEmpty("desk-loans-body", "desk-loans-empty", loans.length === 0);
     fillRows("desk-loans-body", loans, loan => {
       const row = textRow([

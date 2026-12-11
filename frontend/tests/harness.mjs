@@ -93,7 +93,7 @@ export function staffRoutes(overrides = {}) {
     "/students": () => ({ body: students }),
     "/imports/students/batches": () => ({ body: [] }),
     "/member-types": () => ({ status: 404, body: { detail: "Not found" } }),
-    "/borrowings/active": () => ({ body: [] }),
+    "/borrowings": () => ({ body: [] }),
     "/reports/types": () => ({ body: { types: ["available-books", "members"] } }),
     ...overrides
   };
