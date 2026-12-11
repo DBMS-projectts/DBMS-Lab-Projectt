@@ -25,11 +25,30 @@ public class BorrowingController {
         @NotNull @Positive Long copyId
     ) {}
 
+    /* Active-loan rows in the camelCase shape the frontend renders
+       (circulation desk and member panel). vw_active_borrowings alone
+       cannot provide this: its columns are snake_case and it has no
+       renewal_count or book_id. */
+    private static final String ACTIVE_LOANS_SQL = """
+        SELECT br.borrowing_id AS id, br.member_id AS memberId,
+               u.full_name AS memberName, bc.book_id AS bookId,
+               b.title AS bookTitle, bc.accession_number AS accessionNumber,
+               br.issue_date AS issueDate, br.due_date AS dueDate,
+               br.renewal_count AS renewalCount,
+               CASE WHEN br.due_date < CURRENT_DATE THEN 'OVERDUE' ELSE 'ACTIVE' END AS status
+        FROM borrowings br
+        JOIN members m ON m.member_id = br.member_id
+        JOIN users u ON u.user_id = m.user_id
+        JOIN book_copies bc ON bc.copy_id = br.copy_id
+        JOIN books b ON b.book_id = bc.book_id
+        WHERE br.return_date IS NULL
+        """;
+
     /** The signed-in member's own active loans (the member panel). */
     @GetMapping("/my")
     public List<Map<String, Object>> getMyBorrowings(Authentication authentication) {
         return jdbc.queryForList(
-            "SELECT * FROM vw_active_borrowings WHERE member_id = ? ORDER BY due_date",
+            ACTIVE_LOANS_SQL + " AND br.member_id = ? ORDER BY br.due_date",
             currentMemberId(authentication));
     }
 
@@ -44,9 +63,10 @@ public class BorrowingController {
         return ids.get(0);
     }
 
+    /** Every active loan (staff circulation desk). */
     @GetMapping
     public List<Map<String, Object>> getActiveBorrowings() {
-        return jdbc.queryForList("SELECT * FROM vw_active_borrowings ORDER BY due_date");
+        return jdbc.queryForList(ACTIVE_LOANS_SQL + " ORDER BY br.due_date");
     }
 
     @PostMapping("/issue")
