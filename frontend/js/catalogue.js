@@ -259,61 +259,82 @@ function resourceLinks(book) {
 /* Book detail dialog: full bibliographic data plus the copy tracker -
    every copy with its accession number and live status. Data comes from
    the public detail endpoint, which guests may also read. */
+/* Detail responses cached for the session: reopening a book is instant
+   and does not re-hit the (cross-region) database. */
+const detailCache = new Map();
+
+function renderBookDetail(body, info, copies) {
+  body.replaceChildren(
+    coverNode(info, "cover detail-cover"),
+    el("span", "tag", info.categoryName || "Library book"),
+    el("h3", null, info.title || "Untitled book"));
+  if (Array.isArray(info.authors) && info.authors.length) {
+    body.append(el("p", null, "By " + info.authors.map(author => author.name).join(", ")));
+  }
+  body.append(
+    el("p", null, "ISBN: " + (info.isbn || "Not available")),
+    el("p", null, "Publisher: " + (info.publisherName || "Not specified")),
+    el("p", null, "Publication year: " + (info.publicationYear || "Not specified")));
+  if (info.edition) body.append(el("p", null, "Edition: " + info.edition));
+  if (copies === null) {
+    /* Bibliographic data is already in the catalogue list, so show it
+       all immediately; only the copy tracker waits for the fetch. */
+    if (typeof info.totalCopies === "number") {
+      body.append(el("p", "availability",
+        "Available " + (info.availableCopies || 0) + " of " + info.totalCopies +
+        (info.totalCopies === 1 ? " copy" : " copies")));
+    }
+    body.append(el("p", null, "Loading copy details…"));
+    return;
+  }
+  const available = copies.filter(copy => copy.copyStatus === "AVAILABLE").length;
+  body.append(el("p", "availability",
+    copies.length ? "Available " + available + " of " + copies.length + (copies.length === 1 ? " copy" : " copies")
+                  : "No copies recorded yet"));
+  if (copies.length) {
+    const table = el("table", "copy-table");
+    const head = document.createElement("tr");
+    ["Accession", "Status", "Condition"].forEach(text => head.append(el("th", null, text)));
+    table.append(head);
+    copies.forEach(copy => {
+      const row = document.createElement("tr");
+      row.append(
+        el("td", null, copy.accessionNumber || "–"),
+        el("td", copy.copyStatus === "AVAILABLE" ? "copy-ok" : "copy-busy", copy.copyStatus || "–"),
+        el("td", null, copy.conditionStatus || "–"));
+      table.append(row);
+    });
+    body.append(table);
+  }
+  const links = resourceLinks(info);
+  if (links) body.append(links);
+  /* Reservations are only for physical books with no copy available
+     (the backend rejects the rest), so only offer it then. */
+  if (state.me?.memberId && !isStaff() && copies.length && available === 0) {
+    const reserve = el("button", "btn btn-secondary", "Reserve this book");
+    reserve.type = "button";
+    reserve.addEventListener("click", async () => { await reserveBook(info); closeDialog($("book-dialog")); });
+    body.append(reserve);
+  }
+}
+
 async function openBookDetail(book) {
   const dialog = $("book-dialog");
   const body = $("book-detail-body");
   if (!dialog || !body) return;
-  body.replaceChildren(
-    coverNode(book, "cover detail-cover"),
-    el("span", "tag", book.categoryName || "Library book"),
-    el("h3", null, book.title || "Untitled book"),
-    el("p", null, "Loading copy details…"));
+  const cached = detailCache.get(book.id);
+  if (cached) {
+    renderBookDetail(body, cached.book || book, cached.copies);
+    openDialog(dialog);
+    return;
+  }
+  renderBookDetail(body, book, null);
   openDialog(dialog);
   try {
     const detail = await api("/public/books/" + encodeURIComponent(book.id));
-    const info = detail.book || book;
     const copies = Array.isArray(detail.copies) ? detail.copies : [];
-    body.replaceChildren(
-      coverNode(info, "cover detail-cover"),
-      el("span", "tag", info.categoryName || "Library book"),
-      el("h3", null, info.title || "Untitled book"));
-    if (Array.isArray(info.authors) && info.authors.length) {
-      body.append(el("p", null, "By " + info.authors.map(author => author.name).join(", ")));
-    }
-    body.append(
-      el("p", null, "ISBN: " + (info.isbn || "Not available")),
-      el("p", null, "Publisher: " + (info.publisherName || "Not specified")),
-      el("p", null, "Publication year: " + (info.publicationYear || "Not specified")));
-    if (info.edition) body.append(el("p", null, "Edition: " + info.edition));
-    const available = copies.filter(copy => copy.copyStatus === "AVAILABLE").length;
-    body.append(el("p", "availability",
-      copies.length ? "Available " + available + " of " + copies.length + (copies.length === 1 ? " copy" : " copies")
-                    : "No copies recorded yet"));
-    if (copies.length) {
-      const table = el("table", "copy-table");
-      const head = document.createElement("tr");
-      ["Accession", "Status", "Condition"].forEach(text => head.append(el("th", null, text)));
-      table.append(head);
-      copies.forEach(copy => {
-        const row = document.createElement("tr");
-        row.append(
-          el("td", null, copy.accessionNumber || "–"),
-          el("td", copy.copyStatus === "AVAILABLE" ? "copy-ok" : "copy-busy", copy.copyStatus || "–"),
-          el("td", null, copy.conditionStatus || "–"));
-        table.append(row);
-      });
-      body.append(table);
-    }
-    const links = resourceLinks(info);
-    if (links) body.append(links);
-    /* Reservations are only for physical books with no copy available
-       (the backend rejects the rest), so only offer it then. */
-    if (state.me?.memberId && !isStaff() && copies.length && available === 0) {
-      const reserve = el("button", "btn btn-secondary", "Reserve this book");
-      reserve.type = "button";
-      reserve.addEventListener("click", async () => { await reserveBook(info); closeDialog(dialog); });
-      body.append(reserve);
-    }
+    detailCache.set(book.id, { book: detail.book || book, copies });
+    renderBookDetail(body, detail.book || book, copies);
   } catch (error) {
     body.append(el("p", null, "Could not load copy details: " + error.message));
   }
