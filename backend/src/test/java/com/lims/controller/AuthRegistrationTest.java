@@ -126,14 +126,14 @@ class AuthRegistrationTest {
     }
 
     @Test
-    void existingEmailAtRequestCodeIsAccountExistsConflictAndSendsNoCode() {
+    void existingEmailAtRequestCodeGetsGenericResponseAndSendsNoCode() {
         when(users.existsByEmail("a@ugrad.iiuc.ac.bd")).thenReturn(true);
 
-        CodedResponseStatusException ex = assertThrows(CodedResponseStatusException.class,
-            () -> controller.registerRequestCode(new AuthController.CodeRequest("a@ugrad.iiuc.ac.bd")));
+        var response = controller.registerRequestCode(
+            new AuthController.CodeRequest("a@ugrad.iiuc.ac.bd"));
 
-        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
-        assertEquals("ACCOUNT_EXISTS", ex.getCode());
+        assertEquals("If this email can be registered, a verification code has been sent.",
+            response.get("message"));
         verify(verifications, never()).requestCode(anyString(), anyString(), any());
     }
 
