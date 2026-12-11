@@ -50,7 +50,12 @@ export async function refreshMyReports() {
       row.append(attachmentCell(report), el("td", null, statusLabel(report.status)));
       body.append(row);
     });
-  } catch (_) { /* message area stays as-is; form still usable */ }
+  } catch (error) {
+    setText($("student-report-message"),
+      "Could not load your reports: " + error.message
+      + " If this keeps happening, the library team may need to finish "
+      + "setting up reports on the server.");
+  }
 }
 
 function statusLabel(status) {
@@ -136,7 +141,11 @@ export function initStudentReports() {
           "Report submitted. The library team will review it.");
         await refreshMyReports();
       } catch (error) {
-        setText($("student-report-message"), error.message);
+        setText($("student-report-message"),
+          "Report could not be submitted: " + error.message
+          + (error.status >= 500
+            ? " The server could not save it — please tell the library team."
+            : ""));
       }
     });
   });
