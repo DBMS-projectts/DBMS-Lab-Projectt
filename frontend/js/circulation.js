@@ -41,7 +41,10 @@ async function refreshCirculation() {
       const row = textRow([
         loan.memberName || ("Member #" + loan.memberId),
         loan.bookTitle || ("Book #" + loan.bookId), orDash(loan.accessionNumber),
-        orDash(loan.issueDate), orDash(loan.dueDate), loan.renewalCount ?? 0
+        orDash(loan.issueDate), orDash(loan.dueDate), loan.renewalCount ?? 0,
+        Number(loan.accruingFine) > 0
+          ? loan.accruingFine + " BDT (" + loan.overdueDays + " days overdue)"
+          : "0 BDT"
       ]);
       const cell = document.createElement("td");
       cell.append(
@@ -53,6 +56,38 @@ async function refreshCirculation() {
     });
   } catch (error) {
     setText($("circulation-message"), "Could not load active loans: " + error.message);
+  }
+  try {
+    const returned = await api("/borrowings/returned");
+    setTableEmpty("desk-returned-body", "desk-returned-empty", returned.length === 0);
+    fillRows("desk-returned-body", returned, loan => {
+      const row = textRow([
+        loan.memberName || ("Member #" + loan.memberId),
+        loan.bookTitle || ("Book #" + loan.bookId), orDash(loan.accessionNumber),
+        orDash(loan.dueDate), orDash(loan.returnDate),
+        loan.fineId ? loan.fineAmount + " BDT (balance " + loan.fineBalance + " BDT)" : "No fine",
+        loan.fineStatus || "—"
+      ]);
+      const cell = document.createElement("td");
+      if (loan.fineId && loan.fineStatus !== "PAID" && loan.fineStatus !== "WAIVED") {
+        const amount = document.createElement("input");
+        amount.type = "number";
+        amount.min = "0.01";
+        amount.step = "0.01";
+        amount.max = loan.fineBalance;
+        amount.value = loan.fineBalance;
+        amount.setAttribute("aria-label", "Payment amount for fine " + loan.fineId);
+        cell.append(
+          amount, document.createTextNode(" "),
+          actionButton("Pay cash", () => payReturnedFine(loan, amount)),
+          document.createTextNode(" "),
+          actionButton("Waive", () => waiveReturnedFine(loan.fineId)));
+      }
+      row.append(cell);
+      return row;
+    });
+  } catch (error) {
+    setText($("circulation-message"), "Could not load returned books: " + error.message);
   }
   try {
     const result = await api("/reports/types");
@@ -163,6 +198,40 @@ async function waiveFine(fineId) {
       method: "POST", body: JSON.stringify({ reason: reason.trim() })
     });
     showToast("Fine waived. Status: " + (result.fineStatus || result.status) + ".");
+    await loadFines();
+  } catch (error) { setText($("circulation-message"), "Waiver failed: " + error.message); }
+}
+
+async function payReturnedFine(loan, amountInput) {
+  const amount = Number(amountInput.value);
+  if (!(amount > 0) || amount > Number(loan.fineBalance)) {
+    setText($("circulation-message"),
+      "Payment amount must be between 0.01 and the balance " + loan.fineBalance + " BDT.");
+    return;
+  }
+  try {
+    const result = await api("/fines/" + loan.fineId + "/payments", {
+      method: "POST", body: JSON.stringify({ amount, method: "CASH" })
+    });
+    showToast("Payment recorded. Fine status: " + result.status +
+      ", balance due: " + result.balanceDue + " BDT.");
+    await refreshCirculation();
+    await loadFines();
+  } catch (error) { setText($("circulation-message"), "Payment failed: " + error.message); }
+}
+
+async function waiveReturnedFine(fineId) {
+  const reason = window.prompt("Reason for waiving this fine (required):");
+  if (!reason || !reason.trim()) {
+    setText($("circulation-message"), "Waiver cancelled: a reason is required.");
+    return;
+  }
+  try {
+    const result = await api("/fines/" + fineId + "/waive", {
+      method: "POST", body: JSON.stringify({ reason: reason.trim() })
+    });
+    showToast("Fine waived. Status: " + (result.fineStatus || result.status) + ".");
+    await refreshCirculation();
     await loadFines();
   } catch (error) { setText($("circulation-message"), "Waiver failed: " + error.message); }
 }
