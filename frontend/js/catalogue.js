@@ -4,7 +4,7 @@ import { api, hasToken } from "./api.js";
 import { CATALOGUE_PAGE_SIZE } from "./config.js";
 import { state, isStaff } from "./state.js";
 import { emit } from "./events.js";
-import { $, closeDialog, confirmAction, el, openDialog, setText, showToast } from "./ui.js";
+import { $, closeDialog, confirmAction, el, hasTextSelection, openDialog, setText, showToast } from "./ui.js";
 
 let books = [];
 let shown = 0;
@@ -270,6 +270,9 @@ function bookCard(book) {
   card.append(coverNode(book));
   card.addEventListener("click", event => {
     if (event.target.closest("button, a")) return;
+    /* Dragging across the card text to select it ends in a click on
+       mouse-up; opening the detail then would cut the selection off. */
+    if (hasTextSelection()) return;
     openBookDetail(book);
   });
   card.append(

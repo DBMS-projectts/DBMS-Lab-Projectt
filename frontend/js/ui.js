@@ -13,6 +13,15 @@ export function orDash(value) { return value == null || value === "" ? "–" : v
 
 export function setText(node, text) { node.textContent = text; }
 
+/* True while the user has text highlighted. Click handlers on containers
+   (book cards, dialog backdrops) must check this: a drag-select ends with
+   a click event on mouse-up, and acting on it (opening the book detail,
+   closing the dialog) destroys the selection the user just made. */
+export function hasTextSelection() {
+  const selection = window.getSelection?.();
+  return Boolean(selection && !selection.isCollapsed && selection.toString());
+}
+
 export function debounce(fn, ms = 300) {
   let timer = null;
   return (...args) => { clearTimeout(timer); timer = setTimeout(() => fn(...args), ms); };

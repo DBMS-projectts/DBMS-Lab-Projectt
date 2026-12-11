@@ -345,8 +345,16 @@ export async function initAuth() {
     tab.addEventListener("click", () => selectPanel(tab.dataset.panel)));
   $("sign-in-button").addEventListener("click", openAuthDialog);
   $("auth-close").addEventListener("click", () => closeDialog($("auth-dialog")));
+  /* Backdrop click closes, but only when the press also started on the
+     backdrop: selecting text inside the dialog and releasing outside it
+     otherwise fires a backdrop click and closes the dialog mid-selection. */
+  let authBackdropPress = false;
+  $("auth-dialog").addEventListener("mousedown", event => {
+    authBackdropPress = event.target === event.currentTarget;
+  });
   $("auth-dialog").addEventListener("click", event => {
-    if (event.target === event.currentTarget) closeDialog($("auth-dialog"));
+    if (authBackdropPress && event.target === event.currentTarget) closeDialog($("auth-dialog"));
+    authBackdropPress = false;
   });
   $("login-form").addEventListener("submit", submitLogin);
   $("show-register").addEventListener("click", () => showAuthForm("register"));
