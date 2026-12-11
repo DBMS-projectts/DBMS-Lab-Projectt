@@ -46,7 +46,7 @@ class MailServiceTest {
     @Mock private JavaMailSender sender;
 
     private MailService service(String host) {
-        return new MailService(provider, host, "library@iiuc.ac.bd", "");
+        return new MailService(provider, host, "library@iiuc.ac.bd", "", "");
     }
 
     private void stubSender() {
@@ -146,7 +146,8 @@ class MailServiceTest {
         HttpServer server = stubBrevo(201, apiKey, body);
         try {
             MailService service = new MailService(provider, "smtp.gmail.com",
-                "library@iiuc.ac.bd", "test-brevo-key", HttpClient.newHttpClient(),
+                "library@iiuc.ac.bd", "", "test-brevo-key", HttpClient.newHttpClient(),
+                URI.create("http://127.0.0.1:1/emails"),
                 URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/v3/smtp/email"));
 
             service.sendVerificationCode(
@@ -168,7 +169,8 @@ class MailServiceTest {
         HttpServer server = stubBrevo(401, new AtomicReference<>(), new AtomicReference<>());
         try {
             MailService service = new MailService(provider, "",
-                "library@iiuc.ac.bd", "bad-key", HttpClient.newHttpClient(),
+                "library@iiuc.ac.bd", "", "bad-key", HttpClient.newHttpClient(),
+                URI.create("http://127.0.0.1:1/emails"),
                 URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/v3/smtp/email"));
 
             MailSendException ex = assertThrows(MailSendException.class,
@@ -180,11 +182,71 @@ class MailServiceTest {
         }
     }
 
+    /**
+     * Resend transport against a local stub: the API key travels as a
+     * Bearer token, the JSON payload carries from/to/subject and the
+     * code, and SMTP is never touched even with a host configured.
+     * Both keys are set here to pin the precedence: Resend wins, so the
+     * Brevo endpoint (a dead port) is never called.
+     */
+    @Test
+    void resendKeySendsOverHttpAndWinsOverBrevoAndSmtp() throws Exception {
+        AtomicReference<String> authorization = new AtomicReference<>();
+        AtomicReference<String> body = new AtomicReference<>();
+        HttpServer server = stubProvider("/emails", 200, "Authorization", authorization, body);
+        try {
+            MailService service = new MailService(provider, "smtp.gmail.com",
+                "noreply@rakibulhasan.cv", "test-resend-key", "test-brevo-key",
+                HttpClient.newHttpClient(),
+                URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/emails"),
+                URI.create("http://127.0.0.1:1/v3/smtp/email"));
+
+            service.sendVerificationCode(
+                "a@ugrad.iiuc.ac.bd", "123456", VerificationService.PURPOSE_REGISTER, "A Student");
+
+            assertEquals("Bearer test-resend-key", authorization.get());
+            assertTrue(body.get().contains("\"from\":\"LIMS <noreply@rakibulhasan.cv>\""),
+                body.get());
+            assertTrue(body.get().contains("\"to\":[\"a@ugrad.iiuc.ac.bd\"]"), body.get());
+            assertTrue(body.get().contains("Your LIMS Registration Verification Code"), body.get());
+            assertTrue(body.get().contains("123456"), body.get());
+            verify(sender, never()).send(any(MimeMessage.class));
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void resendRejectionPropagatesAsMailSendException() throws Exception {
+        HttpServer server = stubProvider("/emails", 401, "Authorization",
+            new AtomicReference<>(), new AtomicReference<>());
+        try {
+            MailService service = new MailService(provider, "",
+                "noreply@rakibulhasan.cv", "bad-key", "", HttpClient.newHttpClient(),
+                URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/emails"),
+                URI.create("http://127.0.0.1:1/v3/smtp/email"));
+
+            MailSendException ex = assertThrows(MailSendException.class,
+                () -> service.sendVerificationCode(
+                    "a@ugrad.iiuc.ac.bd", "123456", VerificationService.PURPOSE_REGISTER, "A Student"));
+            assertTrue(ex.getMessage().contains("Resend"), ex.getMessage());
+            assertTrue(ex.getMessage().contains("401"), ex.getMessage());
+        } finally {
+            server.stop(0);
+        }
+    }
+
     private static HttpServer stubBrevo(int status, AtomicReference<String> apiKey,
                                         AtomicReference<String> body) throws IOException {
+        return stubProvider("/v3/smtp/email", status, "api-key", apiKey, body);
+    }
+
+    private static HttpServer stubProvider(String path, int status, String authHeader,
+                                           AtomicReference<String> authValue,
+                                           AtomicReference<String> body) throws IOException {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/v3/smtp/email", exchange -> {
-            apiKey.set(exchange.getRequestHeaders().getFirst("api-key"));
+        server.createContext(path, exchange -> {
+            authValue.set(exchange.getRequestHeaders().getFirst(authHeader));
             body.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
             byte[] response = "{}".getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().set("Content-Type", "application/json");
