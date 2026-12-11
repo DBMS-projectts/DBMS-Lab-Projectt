@@ -2,7 +2,6 @@ services:
   - type: web
     name: lims-api
     runtime: docker
-    plan: starter
     rootDir: backend
     dockerfilePath: ./Dockerfile
     envVars:
