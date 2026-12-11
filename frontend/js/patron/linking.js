@@ -86,7 +86,7 @@ async function submitMember(event) {
   await withBusy(form, async () => {
     try {
       const member = await api("/members", { method: "POST", body: JSON.stringify(payload) });
-      await api("/students/" + creatingFor.id + "/link-member", { method: "POST", body: JSON.stringify({ memberId: member.id }) });
+      await api("/students/" + creatingFor.id + "/link-member", { method: "POST", body: JSON.stringify({ memberId: member.memberId ?? member.id }) });
       showPatronMessage("Member created and linked for " + creatingFor.studentId + ".");
       form.reset();
       $("member-panel").hidden = true;

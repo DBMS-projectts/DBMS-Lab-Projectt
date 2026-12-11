@@ -6,6 +6,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -132,6 +134,20 @@ class VerificationServiceTest {
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
         verify(jdbc).update(contains("SET consumed_at = NOW()"), eq(5L));
         verify(jdbc, never()).update(contains("attempts = attempts + 1"), eq(5L));
+    }
+
+    @Test
+    void verifyCodeAttemptCountingSurvivesCallerRollback() throws Exception {
+        // Regression guard: with default propagation the caller's
+        // transaction rolled back the attempts increment on every wrong
+        // guess, so the 5-attempt budget never counted down. The mock
+        // tests above cannot see transaction behaviour, so pin the
+        // annotation that makes the increment commit.
+        Transactional tx = VerificationService.class
+            .getMethod("verifyCode", String.class, String.class, String.class)
+            .getAnnotation(Transactional.class);
+        assertEquals(Propagation.REQUIRES_NEW, tx.propagation());
+        assertEquals(List.of(ResponseStatusException.class), List.of(tx.noRollbackFor()));
     }
 
     @Test

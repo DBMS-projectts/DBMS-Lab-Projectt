@@ -3,6 +3,7 @@ package com.lims.service;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -63,12 +64,28 @@ public class VerificationService {
         mail.sendVerificationCode(normalized, code, purpose, displayName);
     }
 
+    /**
+     * Runs in its OWN transaction that does not roll back on a rejected
+     * code. The callers (register-verify, password reset) are
+     * transactional and let the rejection propagate, so with the default
+     * propagation the attempts increment - and the consume at the attempt
+     * limit - rolled back with the caller's transaction: the 5-attempt
+     * budget never actually counted down and a 6-digit code could be
+     * guessed without limit inside its 10-minute window. REQUIRES_NEW
+     * also means a successfully verified code stays consumed even if
+     * the caller's later work fails; the user requests a fresh code.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW,
+        noRollbackFor = ResponseStatusException.class)
     public void verifyCode(String email, String purpose, String code) {
         String normalized = email.trim().toLowerCase();
+        // FOR UPDATE serialises concurrent guesses against the same code
+        // row, so parallel requests cannot each read attempts < 5 and
+        // slip extra guesses past the budget.
         List<Map<String, Object>> rows = jdbc.queryForList(
             "SELECT verification_id, code_hash, attempts FROM email_verifications "
                 + "WHERE email = ? AND purpose = ? AND consumed_at IS NULL AND expires_at > NOW() "
-                + "ORDER BY verification_id DESC LIMIT 1",
+                + "ORDER BY verification_id DESC LIMIT 1 FOR UPDATE",
             normalized, purpose);
         if (rows.isEmpty()) {
             throw invalidCode();
