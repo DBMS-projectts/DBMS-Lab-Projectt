@@ -336,6 +336,31 @@ class MemberServiceTest {
     }
 
     @Test
+    void importCsvSkipsInvalidEmailsAndHandlesBomAndQuotedNames() {
+        // BOM from an Excel export, a quoted name containing a comma, an
+        // invalid email (used to become an unusable login), and a valid
+        // retry of an email whose first row had an unknown member type.
+        String csv = "\uFEFFfull_name,email,phone,member_type\n"
+            + "\"Hasan, Rakibul\",rakib@x.com,017,STUDENT\n"
+            + "Bad Email,not-an-email,017,STUDENT\n"
+            + "Retry One,retry@x.com,017,WIZARD\n"
+            + "Retry One,retry@x.com,017,STUDENT\n";
+        MockMultipartFile file = new MockMultipartFile(
+            "file", "members.csv", "text/csv", csv.getBytes(StandardCharsets.UTF_8));
+        when(users.existsByEmail(anyString())).thenReturn(false);
+        when(memberTypes.findByTypeName("STUDENT")).thenReturn(Optional.of(studentType));
+        when(memberTypes.findByTypeName("WIZARD")).thenReturn(Optional.empty());
+        when(roles.findByName("STUDENT")).thenReturn(Optional.of(studentRole));
+        when(passwordEncoder.encode(anyString())).thenReturn("HASHED");
+        stubSaves();
+
+        ImportResult result = service.importCsv(file);
+
+        assertEquals(2, result.created());
+        assertEquals(2, result.skipped());
+    }
+
+    @Test
     void importCsvSkipsEmailAlreadyRegistered() {
         String csv = """
             full_name,email,member_type
