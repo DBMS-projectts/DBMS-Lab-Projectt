@@ -89,6 +89,7 @@ class StudentServiceTest {
 
     @Test
     void createRejectsDuplicateStudentId() {
+        when(departments.findById(1L)).thenReturn(Optional.of(law));
         when(students.existsByStudentId("L261001")).thenReturn(true);
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
