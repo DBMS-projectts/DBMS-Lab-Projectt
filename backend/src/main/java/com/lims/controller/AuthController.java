@@ -125,17 +125,14 @@ public class AuthController {
                 "This email domain cannot self-register. Students use their IIUC student "
                     + "email; anyone else can ask the library staff to create an account.");
         }
-        // Deliberate tradeoff (requested 2026-12-11): tell the user the
-        // account already exists instead of silently sending no code,
-        // which left people waiting for an email that never arrives.
-        // This lets the endpoint probe registered IIUC emails; rate
-        // limiting on code requests still applies to real sends.
-        if (users.existsByEmail(email)) {
-            throw new CodedResponseStatusException(HttpStatus.CONFLICT, "ACCOUNT_EXISTS",
-                "An account already exists for this email");
+        // Keep the response identical for existing and new accounts so
+        // this public endpoint cannot be used to enumerate university emails.
+        // Existing accounts receive no registration code; they can sign in
+        // or use the password-reset flow instead.
+        if (!users.existsByEmail(email)) {
+            verifications.requestCode(email, VerificationService.PURPOSE_REGISTER, request.fullName());
         }
-        verifications.requestCode(email, VerificationService.PURPOSE_REGISTER, request.fullName());
-        return Map.of("message", "A verification code has been sent to your email.");
+        return Map.of("message", "If this email can be registered, a verification code has been sent.");
     }
 
     @PostMapping("/register/verify")
