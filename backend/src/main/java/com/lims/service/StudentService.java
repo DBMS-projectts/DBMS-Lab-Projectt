@@ -57,7 +57,7 @@ public class StudentService {
                 "Student ID already exists: " + studentId);
         }
         StudentRecord record = new StudentRecord();
-        apply(record, request, studentId);
+        apply(record, request, studentId, true);
         return toResponse(students.save(record));
     }
 
@@ -96,7 +96,7 @@ public class StudentService {
                         "Student ID already exists: " + studentId);
                 });
         }
-        apply(record, request, studentId);
+        apply(record, request, studentId, idOrDepartmentChanged);
         return toResponse(students.save(record));
     }
 
@@ -171,7 +171,8 @@ public class StudentService {
         return toResponse(students.save(record));
     }
 
-    private void apply(StudentRecord record, StudentRecordRequest request, String studentId) {
+    private void apply(StudentRecord record, StudentRecordRequest request, String studentId,
+                       boolean strictIdConsistency) {
         Department department = getDepartment(request.departmentId());
         // Admission year + session are mandatory so the batch is always
         // known; when a client omits them they are derived from the IIUC
@@ -182,10 +183,17 @@ public class StudentService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                 "Admission year is required");
         }
-        int maxYear = LocalDate.now().getYear() + 1;
+        int maxYear = LocalDate.now().getYear();
         if (admissionYear < 2015 || admissionYear > maxYear) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                "Admission year must be between 2015 and " + maxYear);
+                "Admission year must be between 2015 and " + maxYear
+                    + " (future admission years are not accepted)");
+        }
+        Integer idYear = StudentIdValidator.admissionYearFromId(studentId);
+        if (strictIdConsistency && idYear != null && !idYear.equals(admissionYear)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Admission year " + admissionYear + " does not match student ID "
+                    + studentId + " (ID year is " + idYear + ")");
         }
         String session = trimToNull(request.academicSession());
         if (session == null) {
