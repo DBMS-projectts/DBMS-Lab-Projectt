@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: lims-api
+    runtime: docker
+    plan: starter
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: DB_URL
+        sync: false
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: LIMS_ADMIN_EMAIL
+        sync: false
+      - key: LIMS_ADMIN_PASSWORD
+        sync: false
+      - key: AI_API_KEY
+        sync: false
