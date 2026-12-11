@@ -111,7 +111,7 @@ async function deskReturn(id) {
 async function deskRenew(id) {
   try {
     const result = await api("/borrowings/" + id + "/renew", { method: "POST" });
-    showToast("Renewed. New due date: " + result.dueDate + ".");
+    showToast("Renewed. New due date: " + (result.due_date ?? result.dueDate) + ".");
     await refreshCirculation();
   } catch (error) { setText($("circulation-message"), "Renew failed: " + error.message); }
 }
@@ -125,7 +125,7 @@ async function deskIssue(event) {
       method: "POST",
       body: JSON.stringify({ memberId: Number(data.get("memberId")), copyId: copy.id })
     });
-    showToast("Issued. Due date: " + result.dueDate + " (loan #" + result.id + ").");
+    showToast("Issued. Due date: " + (result.due_date ?? result.dueDate) + " (loan #" + (result.borrowing_id ?? result.id) + ").");
     event.currentTarget.reset();
     await refreshCirculation();
   } catch (error) { setText($("circulation-message"), "Issue failed: " + error.message); }

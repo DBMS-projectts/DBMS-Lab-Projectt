@@ -20,7 +20,7 @@ test("loans page: stats, badges, renewal counts and history tab use real API dat
       { bookTitle: "Clean Architecture", accessionNumber: "ACC-0002", issueDate: day(-13), dueDate: day(2), status: "ACTIVE", renewalCount: 0 },
       { bookTitle: "Operating System Concepts", accessionNumber: "ACC-0003", issueDate: day(-18), dueDate: day(-3), status: "ACTIVE", renewalCount: 2 }
     ] };
-    if (path === "/fines/my") return { body: { unpaidTotal: 40, fines: [] } };
+    if (path === "/fines/my") return { body: [{ fine_id: 1, title: "Clean Code", fine_amount: 40, total_paid: 0, balance_due: 40, fine_status: "UNPAID" }] };
     if (path === "/reservations/my") return { body: [] };
     if (path === "/members/my-history") return { body: [
       { borrowing_id: 9, title: "Clean Code", accession_number: "ACC-0009", issue_date: day(-60), due_date: day(-45), return_date: day(-47), renewal_count: 0, borrowing_status: "RETURNED" },
