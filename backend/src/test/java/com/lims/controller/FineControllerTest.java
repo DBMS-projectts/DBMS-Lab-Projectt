@@ -15,6 +15,8 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.verify;
@@ -57,6 +59,21 @@ class FineControllerTest {
             () -> controller().recordPayment(7L, request, authentication));
 
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+    }
+
+    @Test
+    void paymentAndWaiveAmountsAllowAtMostTwoDecimalPlaces() {
+        // 0.999 against a 1.00 fine stored as 1.00 but left the fine
+        // PARTIALLY_PAID with zero balance: unpayable and unwaivable.
+        try (var factory = jakarta.validation.Validation.buildDefaultValidatorFactory()) {
+            var validator = factory.getValidator();
+            assertFalse(validator.validate(
+                new FineController.PaymentRequest(new BigDecimal("0.999"), "CASH")).isEmpty());
+            assertFalse(validator.validate(
+                new FineController.WaiveRequest(new BigDecimal("1.005"), "reason")).isEmpty());
+            assertTrue(validator.validate(
+                new FineController.PaymentRequest(new BigDecimal("1.00"), "CASH")).isEmpty());
+        }
     }
 
     @Test

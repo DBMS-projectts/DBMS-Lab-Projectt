@@ -3,6 +3,7 @@ package com.lims.controller;
 import com.lims.service.FineService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -31,12 +32,12 @@ public class FineController {
     }
 
     public record PaymentRequest(
-        @NotNull @DecimalMin("0.01") BigDecimal amount,
-        @NotBlank String method
+        @NotNull @DecimalMin("0.01") @Digits(integer = 8, fraction = 2) BigDecimal amount,
+        @NotBlank @Size(max = 30) String method
     ) {}
 
     public record WaiveRequest(
-        @DecimalMin("0.01") BigDecimal amount,
+        @DecimalMin("0.01") @Digits(integer = 8, fraction = 2) BigDecimal amount,
         @Size(max = 255) String reason
     ) {}
 

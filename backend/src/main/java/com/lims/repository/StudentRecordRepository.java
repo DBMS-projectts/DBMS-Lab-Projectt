@@ -38,8 +38,9 @@ public interface StudentRecordRepository extends JpaRepository<StudentRecord, Lo
         WHERE (:departmentId IS NULL OR s.department.id = :departmentId)
           AND (:batch IS NULL OR s.batch = :batch)
           AND (:session IS NULL OR s.academicSession = :session)
-          AND (:q IS NULL OR LOWER(s.fullName) LIKE LOWER(CONCAT('%', :q, '%'))
-               OR s.studentId LIKE CONCAT('%', :q, '%'))
+          AND (:q IS NULL OR LOCATE(LOWER(:q), LOWER(s.fullName)) > 0
+               OR LOCATE(LOWER(:q), LOWER(s.studentId)) > 0
+               OR (s.email IS NOT NULL AND LOCATE(LOWER(:q), LOWER(s.email)) > 0))
         """)
     Page<StudentRecord> search(@Param("departmentId") Long departmentId,
                                @Param("batch") String batch,
