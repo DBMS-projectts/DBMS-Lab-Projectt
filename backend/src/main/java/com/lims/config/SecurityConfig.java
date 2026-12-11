@@ -34,7 +34,7 @@ public class SecurityConfig {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOriginPatterns(Arrays.stream(allowedOrigins.split(","))
             .map(String::trim).filter(origin -> !origin.isEmpty()).toList());
-        configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", configuration);
@@ -96,6 +96,12 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST,
                     "/api/reservations/*/fulfill", "/api/reservations/expire").hasAnyRole(STAFF)
 
+                // Student-submitted reports: members submit and read their own;
+                // the controller enforces owner-or-staff on detail/download.
+                // The staff inbox list and status changes stay staff-only below.
+                .requestMatchers(HttpMethod.POST, "/api/reports/student").authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/reports/student/my",
+                    "/api/reports/student/*", "/api/reports/student/*/attachment").authenticated()
                 .requestMatchers("/api/dashboard/**", "/api/reports/**").hasAnyRole(STAFF)
                 .anyRequest().authenticated());
         return http.build();

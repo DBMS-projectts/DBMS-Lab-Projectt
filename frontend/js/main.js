@@ -11,11 +11,12 @@ import { on } from "./events.js";
 import { initPatron, refreshPatron } from "./patron/index.js";
 import { initProfile } from "./profile.js";
 import { initRouter } from "./router.js";
+import { initStudentReports, refreshStudentReportViews } from "./student-reports.js";
 import { $ } from "./ui.js";
 
 
 async function refreshAll() {
-  await Promise.allSettled([loadBooks(), refreshBookAdmin(), refreshDashboard(), refreshPatron(), refreshMyLibrary(), refreshCirculation()]);
+  await Promise.allSettled([loadBooks(), refreshBookAdmin(), refreshDashboard(), refreshPatron(), refreshMyLibrary(), refreshCirculation(), refreshStudentReportViews()]);
 }
 
 export async function start() {
@@ -26,6 +27,7 @@ export async function start() {
   initPatron();
   initMyLibrary();
   initCirculation();
+  initStudentReports();
   initAiChat();
   on("auth:changed", refreshAll);
   on("catalogue:reload", loadBooks);

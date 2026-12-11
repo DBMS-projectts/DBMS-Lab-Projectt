@@ -98,6 +98,8 @@ export function staffRoutes(overrides = {}) {
     "/member-types": () => ({ status: 404, body: { detail: "Not found" } }),
     "/borrowings": () => ({ body: [] }),
     "/borrowings/returned": () => ({ body: [] }),
+    "/reports/student": () => ({ body: [] }),
+    "/reports/student/my": () => ({ body: [] }),
     "/reports/types": () => ({ body: { types: ["inventory", "borrowing-history", "overdue", "member-activity", "fine-collection", "most-borrowed", "reservations"] } }),
     ...overrides
   };
