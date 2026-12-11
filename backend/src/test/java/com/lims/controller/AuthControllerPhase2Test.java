@@ -35,8 +35,10 @@ import static org.mockito.Mockito.when;
 /**
  * Phase 2 self-registration: the role comes from the verified email
  * domain (ugrad subdomain -> STUDENT, main domain -> TEACHER), never
- * from the request, and code endpoints answer generically so they
- * cannot be used to probe which emails have accounts.
+ * from the request. Registration deliberately answers ACCOUNT_EXISTS
+ * for a registered email (requested 2026-12-11, PRs #80/#81) so people
+ * are not left waiting for a code that never arrives; the
+ * forgot-password endpoint still answers generically.
  */
 @ExtendWith(MockitoExtension.class)
 class AuthControllerPhase2Test {
@@ -87,12 +89,30 @@ class AuthControllerPhase2Test {
     }
 
     @Test
-    void requestCodeForAnExistingAccountSendsNothingButAnswersTheSame() {
+    void requestCodeForAnExistingAccountSendsNothingAndReportsAccountExists() {
         when(users.existsByEmail("a@ugrad.iiuc.ac.bd")).thenReturn(true);
 
-        controller.registerRequestCode(new AuthController.CodeRequest("a@ugrad.iiuc.ac.bd"));
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+            () -> controller.registerRequestCode(new AuthController.CodeRequest("a@ugrad.iiuc.ac.bd")));
 
+        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
         verify(verifications, never()).requestCode(anyString(), anyString(), any());
+    }
+
+    @Test
+    void forgotPasswordRateLimitDoesNotRevealTheAccountExists() {
+        when(users.existsByEmail("a@ugrad.iiuc.ac.bd")).thenReturn(true);
+        when(users.findByEmail("a@ugrad.iiuc.ac.bd")).thenReturn(Optional.empty());
+        org.mockito.Mockito.doThrow(new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS))
+            .when(verifications).requestCode(anyString(), anyString(), any());
+
+        // Same generic answer as an unknown email: a visible 429 would
+        // confirm the account exists after three probes.
+        var response = controller.forgotPasswordRequestCode(
+            new AuthController.CodeRequest("a@ugrad.iiuc.ac.bd"));
+
+        assertEquals("If an account exists for this email, a verification code has been sent.",
+            response.get("message"));
     }
 
     @Test

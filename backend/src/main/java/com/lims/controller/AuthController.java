@@ -161,7 +161,18 @@ public class AuthController {
         String email = request.email().trim().toLowerCase();
         if (users.existsByEmail(email)) {
             String displayName = users.findByEmail(email).map(User::getFullName).orElse(null);
-            verifications.requestCode(email, VerificationService.PURPOSE_PASSWORD_RESET, displayName);
+            try {
+                verifications.requestCode(email, VerificationService.PURPOSE_PASSWORD_RESET, displayName);
+            } catch (ResponseStatusException ex) {
+                // The generic answer below is meant to hide whether the
+                // account exists; a 429 (3 codes/hour) only ever fires
+                // for a real account, so it would give that away after
+                // three probes. Swallow just the rate limit - the user
+                // who really owns the inbox already has a recent code.
+                if (ex.getStatusCode() != HttpStatus.TOO_MANY_REQUESTS) {
+                    throw ex;
+                }
+            }
         }
         return Map.of("message", "If an account exists for this email, a verification code has been sent.");
     }
