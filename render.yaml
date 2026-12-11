@@ -2,8 +2,10 @@ services:
   - type: web
     name: lims-api
     runtime: docker
+    plan: free
     rootDir: backend
     dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/public/categories
     envVars:
       - key: SPRING_PROFILES_ACTIVE
         value: prod
