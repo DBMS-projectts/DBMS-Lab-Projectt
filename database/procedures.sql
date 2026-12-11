@@ -24,6 +24,11 @@ BEGIN
   DECLARE v_due_date DATE;
   DECLARE v_unpaid DECIMAL(10,2);
   DECLARE v_overdue_count INT;
+  DECLARE v_book_id BIGINT;
+  DECLARE v_condition_status VARCHAR(20);
+  DECLARE v_available_copies INT;
+  DECLARE v_ahead_count INT;
+  DECLARE v_own_reservation_id BIGINT;
 
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
@@ -54,13 +59,48 @@ BEGIN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Membership has expired';
   END IF;
 
-  SELECT copy_status INTO v_copy_status
+  SELECT copy_status, condition_status, book_id
+    INTO v_copy_status, v_condition_status, v_book_id
   FROM book_copies
   WHERE copy_id = p_copy_id
   FOR UPDATE;
 
-  IF v_copy_status <> 'AVAILABLE' THEN
+  IF v_copy_status <> 'AVAILABLE' OR v_condition_status = 'DAMAGED' THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Book copy is not available';
+  END IF;
+
+  -- Reservation queue fairness: renewal already refuses to jump a waiting
+  -- member, but issue did not, so a returned copy could be handed to a
+  -- walk-in ahead of the queue (and the reserver's own reservation was
+  -- never fulfilled). Serialize issues of this book on the book row, then
+  -- block only when every available copy is spoken for by members queued
+  -- ahead of this one. Stale pending rows (past the 7-day expiry the
+  -- nightly sweep applies) do not block.
+  SELECT book_id INTO v_book_id FROM books WHERE book_id = v_book_id FOR UPDATE;
+
+  SELECT COUNT(*) INTO v_available_copies
+  FROM book_copies
+  WHERE book_id = v_book_id
+    AND copy_status = 'AVAILABLE'
+    AND condition_status <> 'DAMAGED';
+
+  SELECT MIN(reservation_id) INTO v_own_reservation_id
+  FROM reservations
+  WHERE book_id = v_book_id
+    AND member_id = p_member_id
+    AND reservation_status = 'PENDING'
+    AND reservation_date >= NOW() - INTERVAL 7 DAY;
+
+  SELECT COUNT(*) INTO v_ahead_count
+  FROM reservations
+  WHERE book_id = v_book_id
+    AND member_id <> p_member_id
+    AND reservation_status = 'PENDING'
+    AND reservation_date >= NOW() - INTERVAL 7 DAY
+    AND (v_own_reservation_id IS NULL OR reservation_id < v_own_reservation_id);
+
+  IF v_ahead_count >= v_available_copies THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Another member is waiting for this book; issue is blocked until their reservation is fulfilled or expires';
   END IF;
 
   SELECT COUNT(*) INTO v_active_count
@@ -105,6 +145,15 @@ BEGIN
   VALUES (p_member_id, p_copy_id, p_issued_by, CURRENT_DATE, v_due_date, 'ACTIVE');
 
   SET v_borrowing_id = LAST_INSERT_ID();
+
+  -- Issuing to the reserver fulfils their reservation; leaving it PENDING
+  -- would keep blocking other members' renewals and issues.
+  IF v_own_reservation_id IS NOT NULL THEN
+    UPDATE reservations
+    SET reservation_status = 'FULFILLED'
+    WHERE reservation_id = v_own_reservation_id
+      AND reservation_status = 'PENDING';
+  END IF;
 
   -- trg_borrowings_after_insert updates the physical copy status.
 
@@ -170,6 +219,7 @@ BEGIN
   FROM reservations
   WHERE book_id = v_book_id
     AND reservation_status = 'PENDING'
+    AND reservation_date >= NOW() - INTERVAL 7 DAY
     AND member_id <> v_member_id;
 
   IF v_waiting > 0 THEN
