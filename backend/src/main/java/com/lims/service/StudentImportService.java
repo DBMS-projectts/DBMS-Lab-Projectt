@@ -224,11 +224,25 @@ public class StudentImportService {
             record.setStudentId(row.getStudentId());
             record.setFullName(row.getFullName());
             record.setDepartment(row.getDepartment());
-            record.setBatch(row.getBatchName());
-            record.setAcademicSession(row.getAcademicSession());
+            // Admission year/session are mandatory in the directory; when
+            // the file omits them, derive from the IIUC ID (YY + 1/3) so
+            // existing import files keep working.
+            Integer admissionYear = row.getAdmissionYear() != null
+                ? row.getAdmissionYear()
+                : StudentIdValidator.admissionYearFromId(row.getStudentId());
+            String session = row.getAcademicSession() != null
+                ? row.getAcademicSession()
+                : StudentIdValidator.sessionFromId(row.getStudentId());
+            String batchName = row.getBatchName();
+            if (batchName == null && admissionYear != null && session != null
+                    && row.getDepartment() != null) {
+                batchName = row.getDepartment().getCode() + " " + session + " " + admissionYear;
+            }
+            record.setBatch(batchName);
+            record.setAcademicSession(session);
             record.setEmail(row.getEmail());
             record.setPhone(row.getPhone());
-            record.setAdmissionYear(row.getAdmissionYear());
+            record.setAdmissionYear(admissionYear);
             record.setEnrollmentStatus(row.getEnrollmentStatus());
             record.setImportBatchId(batchId);
             records.add(record);

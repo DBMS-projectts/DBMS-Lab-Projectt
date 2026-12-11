@@ -22,6 +22,9 @@ public interface StudentRecordRepository extends JpaRepository<StudentRecord, Lo
 
     long countByMemberIsNull();
 
+    java.util.List<StudentRecord> findByEnrollmentStatusAndAdmissionYearLessThanEqual(
+        String enrollmentStatus, Integer admissionYear);
+
     @Query("SELECT s.department.id, s.enrollmentStatus, COUNT(s) FROM StudentRecord s "
         + "GROUP BY s.department.id, s.enrollmentStatus")
     java.util.List<Object[]> countGroupedByDepartmentAndStatus();

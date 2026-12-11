@@ -2,7 +2,7 @@
    linking are announced as events and handled in linking.js. */
 import { api } from "../api.js";
 import { emit, on } from "../events.js";
-import { $, actionButton, el, fillSelect, orDash, scrollToNode, setText, textRow, withBusy } from "../ui.js";
+import { $, actionButton, confirmAction, el, fillSelect, orDash, scrollToNode, setText, textRow, withBusy } from "../ui.js";
 import { patronChanged, showPatronMessage } from "./shared.js";
 
 const PAGE_SIZE = 10;
@@ -53,6 +53,7 @@ export async function loadStudents(page = 0) {
         student.enrollmentStatus, student.memberId ? "Member #" + student.memberId : "—"]);
       const actions = el("td");
       actions.append(actionButton("Edit", () => editStudent(student)));
+      actions.append(actionButton("Delete", () => deleteStudent(student)));
       if (student.memberId) {
         actions.append(actionButton("Unlink", () => emit("patron:unlink-request", student)));
       } else {
@@ -72,6 +73,17 @@ export async function loadStudents(page = 0) {
   }
 }
 
+async function deleteStudent(student) {
+  if (!await confirmAction("Delete student record " + student.fullName
+      + " (" + student.studentId + ")? This cannot be undone.")) return;
+  try {
+    await api("/students/" + student.id, { method: "DELETE" });
+    showPatronMessage("Deleted " + student.studentId + ".");
+    if (editingId === student.id) resetForm();
+    patronChanged({ students: "page", analytics: true, departments: true });
+  } catch (error) { showPatronMessage("Delete failed: " + error.message); }
+}
+
 function editStudent(student) {
   editingId = student.id;
   setText($("student-form-title"), "Edit student " + student.studentId);
@@ -80,7 +92,8 @@ function editStudent(student) {
   f.fullName.value = student.fullName;
   f.departmentId.value = student.departmentId;
   f.batch.value = student.batch || "";
-  f.academicSession.value = student.academicSession || "";
+  f.academicSession.value = /autumn/i.test(student.academicSession || "") ? "Autumn"
+    : /spring/i.test(student.academicSession || "") ? "Spring" : "";
   f.email.value = student.email || "";
   f.phone.value = student.phone || "";
   f.admissionYear.value = student.admissionYear || "";

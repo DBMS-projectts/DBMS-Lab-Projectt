@@ -17,6 +17,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -36,6 +37,7 @@ class StudentServiceTest {
     @Mock private StudentRecordRepository students;
     @Mock private DepartmentRepository departments;
     @Mock private MemberRepository members;
+    @Mock private JdbcTemplate jdbc;
 
     @InjectMocks private StudentService service;
 
@@ -82,7 +84,7 @@ class StudentServiceTest {
         assertEquals("new@example.com", response.email());
         assertEquals("ENROLLED", response.enrollmentStatus());
         assertNull(response.memberId());
-        assertNull(response.batch());
+        assertEquals("LAW Autumn 2026", response.batch());
     }
 
     @Test
@@ -217,6 +219,58 @@ class StudentServiceTest {
 
         assertEquals("TE251015", response.studentId());
         assertEquals("ETE", response.departmentCode());
+        // Year/session derived from the ID when omitted.
+        assertEquals(2025, response.admissionYear());
+        assertEquals("Spring", response.academicSession());
+        assertEquals("ETE Spring 2025", response.batch());
+    }
+
+    @Test
+    void createRejectsMissingAdmissionYearAndSession() {
+        when(departments.findById(1L)).thenReturn(Optional.of(law));
+        StudentRecordRequest request = new StudentRecordRequest("L261001", "New Student", 1L,
+            null, "  ", null, null, 1800, null);
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+            () -> service.create(request));
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+    }
+
+    @Test
+    void deleteUnlinkedRecord() {
+        StudentRecord existing = record(10L, "L261001", "Wrong Entry");
+        when(students.findById(10L)).thenReturn(Optional.of(existing));
+        service.delete(10L);
+        verify(students).delete(existing);
+    }
+
+    @Test
+    void deleteLinkedRecordBlocked() {
+        StudentRecord existing = record(10L, "L261001", "Linked");
+        com.lims.entity.Member member = new com.lims.entity.Member();
+        member.setId(5L);
+        existing.setMember(member);
+        when(students.findById(10L)).thenReturn(Optional.of(existing));
+        when(jdbc.queryForObject(anyString(), eq(Long.class), eq(5L))).thenReturn(0L);
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+            () -> service.delete(10L));
+        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
+        assertTrue(ex.getReason().contains("Unlink"));
+        verify(students, never()).delete(any(StudentRecord.class));
+    }
+
+    @Test
+    void deleteWithActiveLoanBlocked() {
+        StudentRecord existing = record(10L, "L261001", "Borrower");
+        com.lims.entity.Member member = new com.lims.entity.Member();
+        member.setId(5L);
+        existing.setMember(member);
+        when(students.findById(10L)).thenReturn(Optional.of(existing));
+        when(jdbc.queryForObject(contains("borrowings"), eq(Long.class), eq(5L)))
+            .thenReturn(1L, 0L);
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+            () -> service.delete(10L));
+        assertTrue(ex.getReason().contains("active loan"));
+        verify(students, never()).delete(any(StudentRecord.class));
     }
 
     @Test

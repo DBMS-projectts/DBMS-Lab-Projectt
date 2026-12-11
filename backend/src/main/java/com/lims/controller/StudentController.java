@@ -46,6 +46,12 @@ public class StudentController {
         return studentService.update(id, request);
     }
 
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable Long id) {
+        studentService.delete(id);
+    }
+
     @PostMapping("/{id}/link-member")
     public StudentRecordResponse linkMember(@PathVariable Long id,
                                             @Valid @RequestBody LinkMemberRequest request) {
