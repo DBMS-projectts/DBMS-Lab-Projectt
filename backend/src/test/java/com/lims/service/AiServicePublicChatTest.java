@@ -60,4 +60,18 @@ class AiServicePublicChatTest {
         assertEquals("MY_FINES", banglish.get("intent"));
         assertTrue(banglish.get("answer").toString().contains("login korte hobe"));
     }
+
+    /**
+     * A rules question phrased with "my" is not personal data: it must reach
+     * the classifier (here unconfigured, so 503), not the login prompt.
+     */
+    @Test
+    void guestRulesQuestionWithMyIsNotTreatedAsPersonal() {
+        AiService service = new AiService(jdbc, books, new ObjectMapper(), "",
+            "gemini-3.5-flash", new GuestRateLimiter());
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+            () -> service.publicChat("What is my borrowing limit?", "203.0.113.10"));
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, ex.getStatusCode());
+    }
 }

@@ -189,7 +189,8 @@ public class ReportController {
         if (columns.isEmpty()) {
             return "";
         }
-        StringBuilder csv = new StringBuilder();
+        // UTF-8 BOM so Excel renders Bangla member names instead of mojibake.
+        StringBuilder csv = new StringBuilder("\uFEFF");
         csv.append(String.join(",", columns.stream().map(ReportController::escape).toList())).append("\r\n");
         if (rows == null) {
             return csv.toString();

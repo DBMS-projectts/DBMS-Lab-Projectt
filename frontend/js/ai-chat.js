@@ -3,6 +3,7 @@
    questions only. Both only read the database through fixed, read-only
    queries on the server. */
 import { api } from "./api.js";
+import { on } from "./events.js";
 import { isSignedIn } from "./state.js";
 import { el } from "./ui.js";
 
@@ -49,16 +50,24 @@ export function initAiChat() {
     if (open) input.focus(); else fab.focus();
   }
 
-  (isSignedIn() ? MEMBER_SUGGESTIONS : GUEST_SUGGESTIONS).forEach(text => {
-    const chip = el("button", null, text);
-    chip.type = "button";
-    chip.addEventListener("click", () => { input.value = text; form.requestSubmit(); });
-    chips.append(chip);
-  });
-
-  add("bot", isSignedIn()
-    ? "Hi! Ask me about finding books, your loans and fines, recommendations, or library rules."
-    : "Hi! Ask me about finding books or the library rules. Log in to see your loans and fines.");
+  /* initAiChat runs before the session is restored, so the greeting and
+     suggestion chips must follow auth changes, not the signed-out state
+     captured at startup. The endpoint choice already checks live. */
+  const greeting = add("bot", "");
+  function renderSuggestions() {
+    chips.replaceChildren();
+    (isSignedIn() ? MEMBER_SUGGESTIONS : GUEST_SUGGESTIONS).forEach(text => {
+      const chip = el("button", null, text);
+      chip.type = "button";
+      chip.addEventListener("click", () => { input.value = text; form.requestSubmit(); });
+      chips.append(chip);
+    });
+    greeting.textContent = isSignedIn()
+      ? "Hi! Ask me about finding books, your loans and fines, recommendations, or library rules."
+      : "Hi! Ask me about finding books or the library rules. Log in to see your loans and fines.";
+  }
+  renderSuggestions();
+  on("auth:changed", renderSuggestions);
 
   fab.addEventListener("click", () => setOpen(panel.hidden));
   panel.addEventListener("keydown", event => { if (event.key === "Escape") setOpen(false); });
@@ -80,11 +89,16 @@ export function initAiChat() {
       });
       pending.textContent = result.answer;
     } catch (error) {
-      pending.textContent = "Sorry, the assistant could not answer just now. ";
-      const retry = el("button", "ai-retry", "Try again");
-      retry.type = "button";
-      retry.addEventListener("click", () => { input.value = question; form.requestSubmit(); });
-      pending.append(retry);
+      /* Show the server's reason (rate limit, not configured, provider
+         down) instead of a generic failure; retrying a 429 only extends it. */
+      pending.textContent = "Sorry, the assistant could not answer just now. "
+        + (error.message || "");
+      if (error.status !== 429) {
+        const retry = el("button", "ai-retry", "Try again");
+        retry.type = "button";
+        retry.addEventListener("click", () => { input.value = question; form.requestSubmit(); });
+        pending.append(retry);
+      }
     } finally {
       send.disabled = false;
       log.scrollTop = log.scrollHeight;

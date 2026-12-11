@@ -15,6 +15,7 @@ let activeGroup = "All";
    Sort is applied client-side to the returned list. */
 let advanced = null;
 let advancedOptionsLoaded = false;
+let loadSeq = 0;
 
 /* Two separate collections, mirroring the library menu: the Catalogue
    holds physical books only; e-Resources is its own section (route
@@ -69,12 +70,20 @@ function sortScope(list) {
   const sort = advanced?.sort;
   if (sort && collection === "physical") {
     const byTitle = (a, b) => String(a.title || "").localeCompare(String(b.title || ""));
-    const byYear = (a, b) => (a.publicationYear || 0) - (b.publicationYear || 0);
+    /* Books with no year sort last in both directions, never as year 0. */
+    const byYear = (a, b) => {
+      if (!a.publicationYear && !b.publicationYear) return byTitle(a, b);
+      if (!a.publicationYear) return 1;
+      if (!b.publicationYear) return -1;
+      return a.publicationYear - b.publicationYear;
+    };
     const sorted = [...list];
     if (sort === "title-asc") sorted.sort(byTitle);
     else if (sort === "title-desc") sorted.sort((a, b) => byTitle(b, a));
     else if (sort === "year-asc") sorted.sort(byYear);
-    else if (sort === "year-desc") sorted.sort((a, b) => byYear(b, a));
+    else if (sort === "year-desc") sorted.sort((a, b) =>
+      (!a.publicationYear || !b.publicationYear) ? byYear(a, b)
+        : b.publicationYear - a.publicationYear);
     return sorted;
   }
   if (collection !== "eresources") return list;
@@ -115,12 +124,24 @@ function renderChips() {
     chip.type = "button";
     chip.setAttribute("aria-pressed", String(name === activeCategory));
     chip.addEventListener("click", () => {
+      /* In e-Resources the hash names the type, and loadBooks re-syncs the
+         chip from it - so a chip click must move the hash, or the next
+         reload silently reverts the user's choice. */
+      if (collection === "eresources") {
+        const target = name === "All" ? "#/eresources"
+          : "#/eresources/" + encodeURIComponent(name);
+        if (window.location.hash !== target) { window.location.hash = target; return; }
+      }
       activeCategory = name;
       if (advanced?.categoryId) {
+        /* The loaded list was server-filtered to the advanced category;
+           clearing it must refetch, or other categories stay missing. */
         advanced = { ...advanced, categoryId: "", categoryName: "" };
         const select = $("adv-category");
         if (select) select.value = "";
         renderAdvancedSummary();
+        loadBooks();
+        return;
       }
       shown = Math.min(CATALOGUE_PAGE_SIZE, filteredBooks().length);
       renderChips();
@@ -148,10 +169,11 @@ function renderBooks() {
   list.replaceChildren();
   const visible = filteredBooks();
   setText($("result-count"), visible.length + (visible.length === 1 ? " book" : " books"));
-  $("catalogue-empty").hidden = books.length !== 0;
-  if (!books.length) { setText($("message"), ""); $("catalogue-more").hidden = true; return; }
+  /* Empty state follows what is visible, not the raw payload: a search,
+     advanced filter or category with no matches all land here. */
+  $("catalogue-empty").hidden = visible.length !== 0;
   if (!visible.length) {
-    setText($("message"), "No books in this category yet. Try another category.");
+    setText($("message"), "");
     $("catalogue-more").hidden = true;
     return;
   }
@@ -276,7 +298,9 @@ async function openBookDetail(book) {
     }
     const links = resourceLinks(info);
     if (links) body.append(links);
-    if (state.me?.memberId && !isStaff()) {
+    /* Reservations are only for physical books with no copy available
+       (the backend rejects the rest), so only offer it then. */
+    if (state.me?.memberId && !isStaff() && copies.length && available === 0) {
       const reserve = el("button", "btn btn-secondary", "Reserve this book");
       reserve.type = "button";
       reserve.addEventListener("click", async () => { await reserveBook(info); closeDialog(dialog); });
@@ -309,7 +333,8 @@ function bookCard(book) {
   if (availability) card.append(el("p", "availability", availability));
   const cardLinks = resourceLinks(book);
   if (cardLinks) card.append(cardLinks);
-  if (state.me?.memberId && !isStaff()) {
+  if (state.me?.memberId && !isStaff() && !isEresource(book)
+      && book.totalCopies > 0 && book.availableCopies === 0) {
     const reserve = el("button", "btn btn-secondary", "Reserve");
     reserve.type = "button";
     reserve.addEventListener("click", () => reserveBook(book));
@@ -366,13 +391,12 @@ function updateAdvancedVisibility() {
 
 async function loadAdvancedOptions() {
   if (advancedOptionsLoaded) return;
-  advancedOptionsLoaded = true;
   const fill = async (path, selectId, idKeys, nameKeys, allLabel) => {
     const select = $(selectId);
-    if (!select) return;
+    if (!select) return false;
     try {
       const rows = await api(path);
-      if (!Array.isArray(rows)) return;
+      if (!Array.isArray(rows)) return false;
       const current = select.value;
       select.replaceChildren(new Option(allLabel, ""));
       rows.forEach(row => {
@@ -383,12 +407,14 @@ async function loadAdvancedOptions() {
         if (id != null && name && !isEresourceCategory) select.append(new Option(name, String(id)));
       });
       select.value = current;
-    } catch (_) { /* dropdowns stay with the "All" option */ }
+      return true;
+    } catch (_) { return false; /* stays retryable on the next panel open */ }
   };
-  await Promise.all([
+  const loaded = await Promise.all([
     fill("/public/categories", "adv-category", ["category_id", "id"], ["category_name", "name"], "All categories"),
     fill("/public/publishers", "adv-publisher", ["publisher_id", "id"], ["publisher_name", "name"], "All publishers")
   ]);
+  advancedOptionsLoaded = loaded.every(Boolean);
 }
 
 function readAdvancedPanel() {
@@ -417,6 +443,7 @@ function clearAdvanced() {
 }
 
 export async function loadBooks() {
+  const seq = ++loadSeq;
   const search = $("search-input").value.trim();
   setText($("message"), "Loading catalogue…");
   setText($("result-count"), "…");
@@ -436,6 +463,7 @@ export async function loadBooks() {
     const query = params.toString();
     const base = hasToken() ? "/books" : "/public/books";
     const result = await api(base + (query ? "?" + query : ""));
+    if (seq !== loadSeq) return; /* a newer load superseded this one */
     if (!Array.isArray(result)) throw new Error("Unexpected API response");
     books = result;
     syncCollectionFromHash();
@@ -446,6 +474,7 @@ export async function loadBooks() {
     renderHeroStats();
     renderBooks();
   } catch (error) {
+    if (seq !== loadSeq) return;
     books = [];
     $("book-list").replaceChildren();
     $("catalogue-more").hidden = true;
@@ -476,7 +505,8 @@ async function deleteBook(book) {
 export function initCatalogue() {
   $("book-dialog-close")?.addEventListener("click", () => closeDialog($("book-dialog")));
   window.addEventListener("hashchange", () => {
-    if (!books.length) return;
+    if (window.location.hash !== ""
+        && !/^#\/(catalogue|eresources)(\/|$)/.test(window.location.hash)) return;
     if (syncCollectionFromHash()) {
       updateAdvancedVisibility();
       if (collection === "eresources" && advanced) {
@@ -484,6 +514,7 @@ export function initCatalogue() {
         loadBooks();
         return;
       }
+      if (!books.length) { loadBooks(); return; }
       shown = Math.min(CATALOGUE_PAGE_SIZE, filteredBooks().length);
       renderChips();
       renderHeroStats();
@@ -527,6 +558,11 @@ export function initCatalogue() {
     clearAdvanced();
     $("search-input").value = "";
     activeCategory = "All";
+    /* A typed e-Resources hash would re-apply its type on reload. */
+    if (collection === "eresources" && window.location.hash !== "#/eresources") {
+      window.location.hash = "#/eresources";
+      return;
+    }
     loadBooks();
   });
 }

@@ -70,6 +70,19 @@ class BookServiceTest {
     }
 
     @Test
+    void plainSearchAlsoMatchesAuthors() {
+        // The hero search box promises title, author or ISBN; the plain
+        // (non-advanced) path must go through the author-aware query.
+        when(books.searchBooks("tolkien", null, null, null, null))
+            .thenReturn(java.util.List.of());
+
+        assertTrue(service.findAll("tolkien").isEmpty());
+        verify(books).searchBooks("tolkien", null, null, null, null);
+        verify(books, never())
+            .findByTitleContainingIgnoreCaseOrIsbnContainingIgnoreCase(any(), any());
+    }
+
+    @Test
     void createBookRejectsDuplicateIsbn() {
         BookRequest request = new BookRequest(
             "9781234567890", "Learning Java", null, 2025, 1L, null);
