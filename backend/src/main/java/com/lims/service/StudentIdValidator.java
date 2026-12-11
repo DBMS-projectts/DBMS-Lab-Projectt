@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  */
 final class StudentIdValidator {
     private static final Pattern IIUC_ID =
-        Pattern.compile("^([A-Z]{1,2})\\d{2}[13]\\d{3}$");
+        Pattern.compile("^([A-Z]{1,2})(\\d{2})([13])\\d{3}$");
 
     private static final Map<String, List<String>> PREFIXES_BY_DEPARTMENT = Map.ofEntries(
         Map.entry("CSE", List.of("C")),
@@ -47,6 +47,18 @@ final class StudentIdValidator {
 
     static String normalize(String studentId) {
         return studentId == null ? null : studentId.trim().toUpperCase();
+    }
+
+    /** Admission year encoded in the ID (C251040 -> 2025), or null. */
+    static Integer admissionYearFromId(String normalizedStudentId) {
+        Matcher m = IIUC_ID.matcher(normalizedStudentId == null ? "" : normalizedStudentId);
+        return m.matches() ? 2000 + Integer.parseInt(m.group(2)) : null;
+    }
+
+    /** Admission session encoded in the ID (1=Spring, 3=Autumn), or null. */
+    static String sessionFromId(String normalizedStudentId) {
+        Matcher m = IIUC_ID.matcher(normalizedStudentId == null ? "" : normalizedStudentId);
+        return m.matches() ? ("1".equals(m.group(3)) ? "Spring" : "Autumn") : null;
     }
 
     static boolean isIiucFormat(String normalizedStudentId) {

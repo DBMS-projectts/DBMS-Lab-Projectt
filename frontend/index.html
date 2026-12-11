@@ -436,7 +436,7 @@
       <form id="student-filter-form" class="form-grid" autocomplete="off">
         <label>Search (name or student ID)<input name="q" type="search"></label>
         <label>Department<select id="student-filter-department" name="departmentId"><option value="">All departments</option></select></label>
-        <label>Batch<input name="batch" maxlength="30"></label>
+        <label>Batch (auto if empty)<input name="batch" maxlength="30" placeholder="e.g. CSE Spring 2025"></label>
         <label>Session<input name="session" maxlength="30"></label>
         <button type="submit" class="btn">Search</button>
       </form>
@@ -479,10 +479,10 @@
         <label>Full name<input name="fullName" maxlength="150" autocomplete="off" required></label>
         <label>Department<select id="student-department" name="departmentId" required><option value="">Choose department</option></select></label>
         <label>Batch<input name="batch" maxlength="30"></label>
-        <label>Academic session<input name="academicSession" maxlength="30"></label>
+        <label>Admission session<select name="academicSession" required><option value="">Choose session</option><option>Spring</option><option>Autumn</option></select></label>
         <label>Email<input name="email" type="email" maxlength="150" autocomplete="off"></label>
         <label>Phone<input name="phone" maxlength="25" autocomplete="off"></label>
-        <label>Admission year<input name="admissionYear" type="number" min="1950" max="2100"></label>
+        <label>Admission year<input name="admissionYear" type="number" min="2015" max="2100" required></label>
         <label>Enrollment status<select name="enrollmentStatus"><option value="">ENROLLED (default)</option><option>ENROLLED</option><option>GRADUATED</option><option>DROPPED</option><option>SUSPENDED</option></select></label>
         <button type="submit" class="btn">Save student</button>
         <button id="student-cancel-edit" type="button" class="btn btn-secondary" hidden>Cancel edit</button>

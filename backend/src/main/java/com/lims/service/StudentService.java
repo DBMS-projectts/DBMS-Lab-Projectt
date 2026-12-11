@@ -12,10 +12,12 @@ import com.lims.repository.StudentRecordRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDate;
 import java.util.Set;
 
 /**
@@ -33,12 +35,14 @@ public class StudentService {
     private final StudentRecordRepository students;
     private final DepartmentRepository departments;
     private final MemberRepository members;
+    private final JdbcTemplate jdbc;
 
     public StudentService(StudentRecordRepository students, DepartmentRepository departments,
-                          MemberRepository members) {
+                          MemberRepository members, JdbcTemplate jdbc) {
         this.students = students;
         this.departments = departments;
         this.members = members;
+        this.jdbc = jdbc;
     }
 
     public StudentRecordResponse create(StudentRecordRequest request) {
@@ -121,6 +125,42 @@ public class StudentService {
         return toResponse(students.save(record));
     }
 
+    /**
+     * Deletes a directory record (wrong entry, student left/died). Only the
+     * student_records row is removed - never the member account or history.
+     * A linked member must be unlinked first; active loans / unpaid fines
+     * block deletion with an explanation.
+     */
+    public void delete(Long id) {
+        StudentRecord record = getRecord(id);
+        if (record.getMember() != null) {
+            Long memberId = record.getMember().getId();
+            long activeLoans = count("SELECT COUNT(*) FROM borrowings "
+                + "WHERE member_id = ? AND return_date IS NULL", memberId);
+            long unpaidFines = count("SELECT COUNT(*) FROM fines f "
+                + "JOIN borrowings b ON b.borrowing_id = f.borrowing_id "
+                + "WHERE b.member_id = ? AND f.fine_status IN ('UNPAID','PARTIALLY_PAID')",
+                memberId);
+            if (activeLoans > 0 || unpaidFines > 0) {
+                throw new CodedResponseStatusException(HttpStatus.CONFLICT,
+                    "STUDENT_HAS_OBLIGATIONS",
+                    "Cannot delete " + record.getStudentId() + ": linked member has "
+                        + activeLoans + " active loan(s) and " + unpaidFines
+                        + " unpaid fine(s). Clear those first.");
+            }
+            throw new CodedResponseStatusException(HttpStatus.CONFLICT, "STUDENT_LINKED",
+                "Cannot delete " + record.getStudentId()
+                    + ": it is linked to member " + memberId
+                    + ". Unlink the member first, then delete.");
+        }
+        students.delete(record);
+    }
+
+    private long count(String sql, Long memberId) {
+        Long value = jdbc.queryForObject(sql, Long.class, memberId);
+        return value == null ? 0 : value;
+    }
+
     public StudentRecordResponse unlinkMember(Long studentRecordId) {
         StudentRecord record = getRecord(studentRecordId);
         if (record.getMember() == null) {
@@ -132,15 +172,44 @@ public class StudentService {
     }
 
     private void apply(StudentRecord record, StudentRecordRequest request, String studentId) {
+        Department department = getDepartment(request.departmentId());
+        // Admission year + session are mandatory so the batch is always
+        // known; when a client omits them they are derived from the IIUC
+        // ID itself (C251040 -> 2025, Spring) rather than stored blank.
+        Integer admissionYear = request.admissionYear() != null
+            ? request.admissionYear() : StudentIdValidator.admissionYearFromId(studentId);
+        if (admissionYear == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Admission year is required");
+        }
+        int maxYear = LocalDate.now().getYear() + 1;
+        if (admissionYear < 2015 || admissionYear > maxYear) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Admission year must be between 2015 and " + maxYear);
+        }
+        String session = trimToNull(request.academicSession());
+        if (session == null) {
+            session = StudentIdValidator.sessionFromId(studentId);
+        }
+        if (session == null || !(session.toLowerCase().contains("spring")
+                || session.toLowerCase().contains("autumn"))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Admission session is required (Spring or Autumn)");
+        }
         record.setStudentId(studentId);
         record.setFullName(request.fullName().trim());
-        record.setDepartment(getDepartment(request.departmentId()));
-        record.setBatch(trimToNull(request.batch()));
-        record.setAcademicSession(trimToNull(request.academicSession()));
+        record.setDepartment(department);
+        String batch = trimToNull(request.batch());
+        if (batch == null) {
+            String sessionWord = session.toLowerCase().contains("autumn") ? "Autumn" : "Spring";
+            batch = department.getCode() + " " + sessionWord + " " + admissionYear;
+        }
+        record.setBatch(batch);
+        record.setAcademicSession(session);
         String email = trimToNull(request.email());
         record.setEmail(email == null ? null : email.toLowerCase());
         record.setPhone(trimToNull(request.phone()));
-        record.setAdmissionYear(request.admissionYear());
+        record.setAdmissionYear(admissionYear);
         record.setEnrollmentStatus(normalizeStatus(request.enrollmentStatus()));
     }
 
