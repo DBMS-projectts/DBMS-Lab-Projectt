@@ -6,9 +6,10 @@ import { isStaff, state } from "./state.js";
 import { $, actionButton, downloadBlob, el, orDash, setText, showToast, textRow } from "./ui.js";
 
 const REPORT_LABELS = {
-  "available-books": "Available books", "borrowed-books": "Borrowed books",
-  "overdue-books": "Overdue books", "members": "Members",
-  "fine-collection": "Fine collection", "top-borrowed": "Most borrowed books"
+  "inventory": "Available books", "borrowing-history": "Borrowing history",
+  "overdue": "Overdue books", "member-activity": "Member activity",
+  "fine-collection": "Fine collection", "most-borrowed": "Most borrowed books",
+  "reservations": "Reservations"
 };
 let reportTypes = [];
 
@@ -95,22 +96,38 @@ async function deskIssue(event) {
   } catch (error) { setText($("circulation-message"), "Issue failed: " + error.message); }
 }
 
+let lastFineMemberId = null;
+
 async function fineLookup(event) {
   event.preventDefault();
-  const memberId = Number(new FormData(event.currentTarget).get("memberId"));
+  lastFineMemberId = Number(new FormData(event.currentTarget).get("memberId"));
+  await loadFines();
+}
+
+async function loadFines() {
+  if (!lastFineMemberId) return;
   try {
-    const result = await api("/fines/member/" + memberId);
-    setText($("desk-fine-total"), "Unpaid total: " + result.unpaidTotal + " BDT");
+    const result = await api("/fines/member/" + lastFineMemberId);
+    setText($("desk-fine-total"), "Unpaid total: " + result.totalOutstanding + " BDT");
     const fines = result.fines || [];
     setTableEmpty("desk-fines-body", "desk-fines-empty", fines.length === 0, "No fines for this member.");
     fillRows("desk-fines-body", fines, fine => {
-      const row = textRow([fine.id, fine.borrowingId, fine.amount, orDash(fine.paidAmount), fine.status]);
+      const row = textRow([fine.fine_id, fine.borrowing_id, fine.title, fine.fine_amount,
+        orDash(fine.total_paid), orDash(fine.balance_due), fine.fine_status]);
       const cell = document.createElement("td");
-      if (fine.status !== "PAID" && fine.status !== "WAIVED") {
+      if (fine.fine_status !== "PAID" && fine.fine_status !== "WAIVED") {
+        const amount = document.createElement("input");
+        amount.type = "number";
+        amount.min = "0.01";
+        amount.step = "0.01";
+        amount.max = fine.balance_due;
+        amount.value = fine.balance_due;
+        amount.setAttribute("aria-label", "Payment amount for fine " + fine.fine_id);
         cell.append(
-          actionButton("Pay cash", () => payFine(fine.id)),
+          amount, document.createTextNode(" "),
+          actionButton("Pay cash", () => payFine(fine, amount)),
           document.createTextNode(" "),
-          actionButton("Waive", () => waiveFine(fine.id)));
+          actionButton("Waive", () => waiveFine(fine.fine_id)));
       }
       row.append(cell);
       return row;
@@ -118,12 +135,20 @@ async function fineLookup(event) {
   } catch (error) { setText($("circulation-message"), "Fine lookup failed: " + error.message); }
 }
 
-async function payFine(fineId) {
+async function payFine(fine, amountInput) {
+  const amount = Number(amountInput.value);
+  if (!(amount > 0) || amount > Number(fine.balance_due)) {
+    setText($("circulation-message"),
+      "Payment amount must be between 0.01 and the balance " + fine.balance_due + " BDT.");
+    return;
+  }
   try {
-    const result = await api("/fines/" + fineId + "/pay", {
-      method: "POST", body: JSON.stringify({ paymentMethod: "CASH" })
+    const result = await api("/fines/" + fine.fine_id + "/payments", {
+      method: "POST", body: JSON.stringify({ amount, method: "CASH" })
     });
-    showToast("Payment recorded. Fine status: " + result.status + ".");
+    showToast("Payment recorded. Fine status: " + result.status +
+      ", balance due: " + result.balanceDue + " BDT.");
+    await loadFines();
   } catch (error) { setText($("circulation-message"), "Payment failed: " + error.message); }
 }
 
@@ -137,7 +162,8 @@ async function waiveFine(fineId) {
     const result = await api("/fines/" + fineId + "/waive", {
       method: "POST", body: JSON.stringify({ reason: reason.trim() })
     });
-    showToast("Fine waived. Status: " + result.status + ".");
+    showToast("Fine waived. Status: " + (result.fineStatus || result.status) + ".");
+    await loadFines();
   } catch (error) { setText($("circulation-message"), "Waiver failed: " + error.message); }
 }
 

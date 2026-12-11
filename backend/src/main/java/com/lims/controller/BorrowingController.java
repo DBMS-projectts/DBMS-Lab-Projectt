@@ -7,6 +7,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -88,8 +90,17 @@ public class BorrowingController {
     }
 
     @PostMapping("/{id}/return")
-    public Map<String, String> returnBook(@PathVariable @Positive Long id) {
+    public Map<String, Object> returnBook(@PathVariable @Positive Long id) {
         jdbc.update("CALL sp_return_book(?)", id);
-        return Map.of("message", "Book returned successfully");
+        /* The overdue trigger assesses any late fine during the return, so
+           report it back: the desk toast must not claim "no fine" when a
+           fine was just created. */
+        List<Map<String, Object>> fines = jdbc.queryForList(
+            "SELECT fine_id, fine_amount FROM fines WHERE borrowing_id = ? ORDER BY fine_id DESC LIMIT 1", id);
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("message", "Book returned successfully");
+        result.put("fineId", fines.isEmpty() ? null : fines.get(0).get("fine_id"));
+        result.put("fineAmount", fines.isEmpty() ? BigDecimal.ZERO : fines.get(0).get("fine_amount"));
+        return result;
     }
 }
