@@ -70,6 +70,13 @@ function loanRow(loan, dateField) {
   statusCell.append(el("span", badgeClass, badgeText));
   row.append(statusCell);
   row.append(el("td", null, (loan.renewalCount ?? 0) + " of " + MAX_RENEWALS));
+  if (!loan.returnDate) {
+    /* Accruing fine grows automatically each overdue day; the final fine
+       is assessed when the book is returned. */
+    row.append(el("td", null, Number(loan.accruingFine) > 0
+      ? loan.accruingFine + " BDT so far (finalized on return)"
+      : "0 BDT"));
+  }
   return row;
 }
 
@@ -93,7 +100,9 @@ function fillLoanSummary(loans, fines) {
   setText($("loans-stat-active"), String(loans.length));
   setText($("loans-stat-soon"), String(soon));
   setText($("loans-stat-overdue"), String(overdue));
-  setText($("loans-stat-fines"), (fines.unpaidTotal ?? 0) + " BDT");
+  const accruing = loans.reduce((sum, loan) => sum + (Number(loan.accruingFine) || 0), 0);
+  setText($("loans-stat-fines"), (fines.unpaidTotal ?? 0) + " BDT" +
+    (accruing > 0 ? " + " + accruing + " BDT accruing" : ""));
   const type = String(state.me?.memberType ?? "").toUpperCase();
   if (MAX_BOOKS[type]) {
     setText($("loans-stat-active-label"), "Active loans (max " + MAX_BOOKS[type] + ")");
