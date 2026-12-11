@@ -100,6 +100,7 @@ function editStudent(student) {
   f.email.value = student.email || "";
   f.phone.value = student.phone || "";
   f.admissionYear.value = student.admissionYear || "";
+  fillAdmissionFromId();
   f.enrollmentStatus.value = student.enrollmentStatus;
   $("student-cancel-edit").hidden = false;
   scrollToNode($("student-form"));
@@ -153,6 +154,16 @@ async function submitStudent(event) {
   });
 }
 
+/* Admission year/session are encoded in the ID (E251042 -> 2025, Spring);
+   fill them in so the mandatory fields never block a correct insert. */
+function fillAdmissionFromId() {
+  const f = $("student-form").elements;
+  const match = /^[A-Z]{1,2}(\d{2})([13])\d{3}$/.exec(f.studentId.value.trim().toUpperCase());
+  if (!match) return;
+  if (!f.admissionYear.value) f.admissionYear.value = 2000 + Number(match[1]);
+  if (!f.academicSession.value) f.academicSession.value = match[2] === "1" ? "Spring" : "Autumn";
+}
+
 export function initStudents() {
   $("student-filter-form").addEventListener("submit", event => { event.preventDefault(); loadStudents(0); });
   $("student-prev").addEventListener("click", () => { if (pageNumber > 0) loadStudents(pageNumber - 1); });
@@ -171,6 +182,7 @@ export function initStudents() {
     const start = input.selectionStart;
     input.value = input.value.toUpperCase();
     if (start !== null) input.setSelectionRange(start, start);
+    fillAdmissionFromId();
   });
   $("student-cancel-edit").addEventListener("click", resetForm);
   on("patron:departments-loaded", rows => {

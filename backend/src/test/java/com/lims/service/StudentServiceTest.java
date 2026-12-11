@@ -89,6 +89,7 @@ class StudentServiceTest {
 
     @Test
     void createRejectsDuplicateStudentId() {
+        when(departments.findById(1L)).thenReturn(Optional.of(law));
         when(students.existsByStudentId("L261001")).thenReturn(true);
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
@@ -139,6 +140,7 @@ class StudentServiceTest {
     void updateRejectsStudentIdTakenByAnotherRecord() {
         StudentRecord existing = record(10L, "L261001", "Old Name");
         when(students.findById(10L)).thenReturn(Optional.of(existing));
+        when(departments.findById(1L)).thenReturn(Optional.of(law));
         when(students.findByStudentId("L263002"))
             .thenReturn(Optional.of(record(11L, "L263002", "Someone Else")));
 
@@ -320,4 +322,25 @@ class StudentServiceTest {
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
         assertTrue(ex.getReason().contains("does not match department LAW"));
     }
+
+    @Test
+    void createAcceptsEeeIdWithEPrefix() {
+        // Real EEE records carry E... IDs (e.g. E251070), not only ET...
+        Department eee = new Department();
+        eee.setId(4L);
+        eee.setName("Electrical & Electronic Engineering");
+        eee.setCode("EEE");
+        when(students.existsByStudentId("E251042")).thenReturn(false);
+        when(departments.findById(4L)).thenReturn(Optional.of(eee));
+        when(students.save(any(StudentRecord.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        StudentRecordRequest request = new StudentRecordRequest("E251042", "EEE Student", 4L,
+            "EEE-59", "Spring", null, null, 2025, null);
+        StudentRecordResponse response = service.create(request);
+
+        assertEquals("E251042", response.studentId());
+        assertEquals("EEE", response.departmentCode());
+        assertEquals("EEE-59", response.batch());
+    }
+
 }
