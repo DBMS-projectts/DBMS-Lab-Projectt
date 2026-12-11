@@ -4,6 +4,7 @@ import com.lims.dto.ImportResult;
 import com.lims.dto.MemberCreateRequest;
 import com.lims.dto.MemberResponse;
 import com.lims.dto.MemberUpdateRequest;
+import com.lims.exception.CodedResponseStatusException;
 import com.lims.entity.Member;
 import com.lims.entity.MemberType;
 import com.lims.entity.Role;
@@ -63,7 +64,8 @@ public class MemberService {
     public MemberResponse create(MemberCreateRequest request) {
         String email = request.email().trim().toLowerCase();
         if (users.existsByEmail(email)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email is already registered");
+            throw new CodedResponseStatusException(HttpStatus.CONFLICT, "ACCOUNT_EXISTS",
+                "An account already exists for this email");
         }
         MemberType memberType = getMemberType(request.memberTypeName());
         User user = newUser(request.fullName(), email, request.password(), request.phone(),

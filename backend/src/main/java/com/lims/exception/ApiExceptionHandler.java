@@ -36,7 +36,12 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(ResponseStatusException.class)
     public ProblemDetail handleStatus(ResponseStatusException ex) {
-        return ProblemDetail.forStatusAndDetail(ex.getStatusCode(), ex.getReason() == null ? "Request failed" : ex.getReason());
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(ex.getStatusCode(),
+            ex.getReason() == null ? "Request failed" : ex.getReason());
+        if (ex instanceof CodedResponseStatusException coded) {
+            problem.setProperty("code", coded.getCode());
+        }
+        return problem;
     }
 
     /**
