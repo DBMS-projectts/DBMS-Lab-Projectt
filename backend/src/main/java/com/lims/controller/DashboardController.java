@@ -21,11 +21,19 @@ public class DashboardController {
         Map<String, Object> stats = new LinkedHashMap<>();
         stats.put("totalBooks", count("SELECT COUNT(*) FROM books"));
         stats.put("totalCopies", count("SELECT COUNT(*) FROM book_copies"));
-        stats.put("availableCopies", count(
-            "SELECT COUNT(*) FROM book_copies WHERE copy_status = 'AVAILABLE'"));
+        // Borrowed/available are derived from active loans, not copy_status alone:
+        // imported copies can carry a stale BORROWED status with no loan row,
+        // which made "Borrowed copies" disagree with "Active loans".
+        stats.put("availableCopies", count("""
+            SELECT COUNT(*) FROM book_copies bc
+            WHERE bc.copy_status = 'AVAILABLE'
+              AND NOT EXISTS (SELECT 1 FROM borrowings br
+                              WHERE br.copy_id = bc.copy_id AND br.return_date IS NULL)
+            """));
         stats.put("borrowedCopies", count(
-            "SELECT COUNT(*) FROM book_copies WHERE copy_status = 'BORROWED'"));
+            "SELECT COUNT(DISTINCT copy_id) FROM borrowings WHERE return_date IS NULL"));
         stats.put("totalMembers", count("SELECT COUNT(*) FROM members"));
+        stats.put("studentRecords", count("SELECT COUNT(*) FROM student_records"));
         stats.put("activeMembers", count(
             "SELECT COUNT(*) FROM members WHERE membership_status = 'ACTIVE'"));
         stats.put("activeBorrowings", count(
