@@ -37,9 +37,13 @@ public class BorrowingController {
                b.title AS bookTitle, bc.accession_number AS accessionNumber,
                br.issue_date AS issueDate, br.due_date AS dueDate,
                br.renewal_count AS renewalCount,
+               GREATEST(DATEDIFF(CURRENT_DATE, br.due_date), 0) AS overdueDays,
+               GREATEST(DATEDIFF(CURRENT_DATE, br.due_date), 0) * mt.fine_per_day
+                   AS accruingFine,
                CASE WHEN br.due_date < CURRENT_DATE THEN 'OVERDUE' ELSE 'ACTIVE' END AS status
         FROM borrowings br
         JOIN members m ON m.member_id = br.member_id
+        JOIN member_types mt ON mt.member_type_id = m.member_type_id
         JOIN users u ON u.user_id = m.user_id
         JOIN book_copies bc ON bc.copy_id = br.copy_id
         JOIN books b ON b.book_id = bc.book_id
@@ -69,6 +73,38 @@ public class BorrowingController {
     @GetMapping
     public List<Map<String, Object>> getActiveBorrowings() {
         return jdbc.queryForList(ACTIVE_LOANS_SQL + " ORDER BY br.due_date");
+    }
+
+    /* Recently returned loans for the desk's Returned section, with the
+       fine the return trigger assessed (if any) and its balance, so staff
+       can record payment or waive it right there. Returned loans cannot be
+       renewed: sp_renew_book only accepts ACTIVE borrowings. */
+    @GetMapping("/returned")
+    public List<Map<String, Object>> getReturnedBorrowings() {
+        return jdbc.queryForList("""
+            SELECT br.borrowing_id AS id, br.member_id AS memberId,
+                   u.full_name AS memberName, bc.book_id AS bookId,
+                   b.title AS bookTitle, bc.accession_number AS accessionNumber,
+                   br.issue_date AS issueDate, br.due_date AS dueDate,
+                   br.return_date AS returnDate,
+                   br.renewal_count AS renewalCount,
+                   f.fine_id AS fineId, f.fine_amount AS fineAmount,
+                   f.fine_status AS fineStatus,
+                   COALESCE(p.total_paid, 0) AS finePaid,
+                   CASE WHEN f.fine_id IS NULL THEN 0
+                        ELSE f.fine_amount - COALESCE(p.total_paid, 0) END AS fineBalance
+            FROM borrowings br
+            JOIN members m ON m.member_id = br.member_id
+            JOIN users u ON u.user_id = m.user_id
+            JOIN book_copies bc ON bc.copy_id = br.copy_id
+            JOIN books b ON b.book_id = bc.book_id
+            LEFT JOIN fines f ON f.borrowing_id = br.borrowing_id
+            LEFT JOIN (SELECT fine_id, SUM(amount_paid) AS total_paid
+                       FROM payments GROUP BY fine_id) p ON p.fine_id = f.fine_id
+            WHERE br.return_date IS NOT NULL
+            ORDER BY br.return_date DESC, br.borrowing_id DESC
+            LIMIT 50
+            """);
     }
 
     @PostMapping("/issue")
