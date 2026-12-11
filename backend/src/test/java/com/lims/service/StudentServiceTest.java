@@ -226,6 +226,26 @@ class StudentServiceTest {
     }
 
     @Test
+    void createAcceptsEeeIdWithEPrefix() {
+        // Real EEE records carry E... IDs (e.g. E251070), not only ET...
+        Department eee = new Department();
+        eee.setId(4L);
+        eee.setName("Electrical & Electronic Engineering");
+        eee.setCode("EEE");
+        when(students.existsByStudentId("E251042")).thenReturn(false);
+        when(departments.findById(4L)).thenReturn(Optional.of(eee));
+        when(students.save(any(StudentRecord.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        StudentRecordRequest request = new StudentRecordRequest("E251042", "EEE Student", 4L,
+            "EEE-59", "Spring", null, null, 2025, null);
+        StudentRecordResponse response = service.create(request);
+
+        assertEquals("E251042", response.studentId());
+        assertEquals("EEE", response.departmentCode());
+        assertEquals("EEE-59", response.batch());
+    }
+
+    @Test
     void createRejectsMissingAdmissionYearAndSession() {
         when(departments.findById(1L)).thenReturn(Optional.of(law));
         StudentRecordRequest request = new StudentRecordRequest("L261001", "New Student", 1L,

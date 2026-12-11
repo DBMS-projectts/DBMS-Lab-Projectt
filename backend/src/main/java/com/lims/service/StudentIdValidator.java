@@ -13,7 +13,11 @@ import java.util.regex.Pattern;
  * be inserted as a CSE student.
  *
  * Prefixes per department code; variants listed where IIUC uses more than
- * one form. SIS (Shariah & Islamic Studies) has no confirmed ID prefix, so
+ * one form. Real EEE records in use carry both ET... and E... IDs (e.g.
+ * E251070 filed under EEE), and E is also an ELL prefix, so E is accepted
+ * for both departments - rejecting it blocked correct EEE inserts. The
+ * same applies to the ELL/ALL/SHIS/EB/CE variants seen in IIUC lists.
+ * SIS (Shariah & Islamic Studies) has no confirmed ID prefix, so
  * it is absent from the map and any well-formed ID is accepted for it rather
  * than blocking real students. LAW is the legacy code for LLB.
  */
@@ -23,22 +27,22 @@ final class StudentIdValidator {
 
     private static final Map<String, List<String>> PREFIXES_BY_DEPARTMENT = Map.ofEntries(
         Map.entry("CSE", List.of("C")),
-        Map.entry("EEE", List.of("ET")),
+        Map.entry("EEE", List.of("ET", "E")),
         Map.entry("ETE", List.of("T", "TE")),
         Map.entry("CCE", List.of("CC", "M")),
-        Map.entry("CE", List.of("CE")),
+        Map.entry("CE", List.of("CE", "V")),
         Map.entry("PHARM", List.of("P")),
         Map.entry("BBA", List.of("B")),
         Map.entry("FIN", List.of("F")),
-        Map.entry("EB", List.of("EB")),
+        Map.entry("EB", List.of("EB", "K")),
         Map.entry("LIS", List.of("LI")),
-        Map.entry("ELL", List.of("E", "EL")),
-        Map.entry("ALL", List.of("A")),
+        Map.entry("ELL", List.of("E", "EL", "N")),
+        Map.entry("ALL", List.of("A", "I")),
         Map.entry("LLB", List.of("L")),
         Map.entry("LAW", List.of("L")),
         Map.entry("QSIS", List.of("Q")),
         Map.entry("DIS", List.of("D")),
-        Map.entry("SHIS", List.of("H"))
+        Map.entry("SHIS", List.of("H", "HS"))
         // SIS intentionally absent: prefix unconfirmed, accept any.
     );
 
