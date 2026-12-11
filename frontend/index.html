@@ -235,7 +235,7 @@
             <p>Books you borrow will appear here with their due dates.</p>
             <a href="#/catalogue" class="btn btn-secondary">Find a book</a>
           </div>
-          <div class="table-scroll"><table><thead><tr><th scope="col">Book</th><th scope="col">Accession</th><th scope="col">Issued</th><th scope="col">Due</th><th scope="col">Status</th><th scope="col">Renewals</th></tr></thead><tbody id="my-loans-body"></tbody></table></div>
+          <div class="table-scroll"><table><thead><tr><th scope="col">Book</th><th scope="col">Accession</th><th scope="col">Issued</th><th scope="col">Due</th><th scope="col">Status</th><th scope="col">Renewals</th><th scope="col">Accruing fine</th></tr></thead><tbody id="my-loans-body"></tbody></table></div>
         </div>
         <div id="loans-panel-history" role="tabpanel" aria-labelledby="loans-tab-history" hidden>
           <div id="history-empty" class="empty-state" hidden>
@@ -347,8 +347,12 @@
           <button type="submit" class="btn">Issue</button>
         </form>
         <h3>Active loans</h3>
-        <div class="table-scroll"><table><thead><tr><th scope="col">Member</th><th scope="col">Book</th><th scope="col">Accession</th><th scope="col">Issued</th><th scope="col">Due</th><th scope="col">Renewals</th><th scope="col">Actions</th></tr></thead><tbody id="desk-loans-body"></tbody></table></div>
+        <div class="table-scroll"><table><thead><tr><th scope="col">Member</th><th scope="col">Book</th><th scope="col">Accession</th><th scope="col">Issued</th><th scope="col">Due</th><th scope="col">Renewals</th><th scope="col">Accruing fine</th><th scope="col">Actions</th></tr></thead><tbody id="desk-loans-body"></tbody></table></div>
         <p id="desk-loans-empty" class="empty-line" hidden>No active loans.</p>
+        <h3>Returned books</h3>
+        <p class="view-sub">Recently returned books. A returned book cannot be renewed; close any late fine here by recording payment or waiving it.</p>
+        <div class="table-scroll"><table><thead><tr><th scope="col">Member</th><th scope="col">Book</th><th scope="col">Accession</th><th scope="col">Due</th><th scope="col">Returned</th><th scope="col">Fine</th><th scope="col">Fine status</th><th scope="col">Actions</th></tr></thead><tbody id="desk-returned-body"></tbody></table></div>
+        <p id="desk-returned-empty" class="empty-line" hidden>No returned books yet.</p>
       </section>
       <section id="view-desk-fines" class="catalogue view" aria-labelledby="desk-fines-title">
         <div class="section-head"><div><h2 id="desk-fines-title">Member fines</h2><p class="view-sub">Look up a member's fines and record payments or waivers.</p></div></div>
