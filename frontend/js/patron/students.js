@@ -113,6 +113,9 @@ async function submitStudent(event) {
       } else {
         await api("/students", { method: "POST", body: JSON.stringify(payload) });
         showPatronMessage("Student record added.");
+        const filter = $("student-filter-form");
+        filter.reset();
+        filter.elements.q.value = payload.studentId;
       }
       resetForm();
       patronChanged({ students: "first", analytics: true, departments: true });
