@@ -140,6 +140,7 @@ class StudentServiceTest {
     void updateRejectsStudentIdTakenByAnotherRecord() {
         StudentRecord existing = record(10L, "L261001", "Old Name");
         when(students.findById(10L)).thenReturn(Optional.of(existing));
+        when(departments.findById(1L)).thenReturn(Optional.of(law));
         when(students.findByStudentId("L263002"))
             .thenReturn(Optional.of(record(11L, "L263002", "Someone Else")));
 
