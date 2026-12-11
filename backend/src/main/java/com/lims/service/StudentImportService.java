@@ -288,7 +288,10 @@ public class StudentImportService {
                                 int rowNumber,
                                 List<ImportErrorDto> rowErrors) {
         boolean duplicate = false;
-        String studentId = values.get("studentId");
+        String studentId = StudentIdValidator.normalize(values.get("studentId"));
+        if (studentId != null) {
+            values.put("studentId", studentId);
+        }
         if (studentId == null) {
             rowErrors.add(new ImportErrorDto(rowNumber, "studentId", "Student ID is required"));
         } else if (studentId.length() > 30 || !STUDENT_ID_PATTERN.matcher(studentId).matches()) {
@@ -314,11 +317,19 @@ public class StudentImportService {
             rowErrors.add(new ImportErrorDto(rowNumber, "fullName", "Full name is longer than 150 characters"));
         }
         String departmentValue = values.get("department");
+        Department department = departmentValue == null
+            ? null : resolveDepartment(departmentValue, byCode, byName);
         if (departmentValue == null) {
             rowErrors.add(new ImportErrorDto(rowNumber, "department", "Department is required"));
-        } else if (resolveDepartment(departmentValue, byCode, byName) == null) {
+        } else if (department == null) {
             rowErrors.add(new ImportErrorDto(rowNumber, "department",
                 "Unknown department (use a department code or exact name)"));
+        } else if (studentId != null) {
+            String idError = StudentIdValidator.validatePrefixIfIiucFormat(
+                studentId, department.getCode());
+            if (idError != null) {
+                rowErrors.add(new ImportErrorDto(rowNumber, "studentId", idError));
+            }
         }
         String email = values.get("email");
         if (email != null) {
