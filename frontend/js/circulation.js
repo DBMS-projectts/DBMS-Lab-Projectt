@@ -89,6 +89,14 @@ async function refreshCirculation() {
   } catch (error) {
     setText($("circulation-message"), "Could not load returned books: " + error.message);
   }
+  await loadReportTypes();
+}
+
+/* Load the report list for the dropdown. This runs on every refresh AND
+   whenever the reports view is opened: a single failed fetch during a
+   backend deploy/cold start must not leave the dropdown empty for the
+   whole session (the old code swallowed the error and never retried). */
+async function loadReportTypes() {
   try {
     const result = await api("/reports/types");
     reportTypes = result.types || [];
@@ -97,7 +105,13 @@ async function refreshCirculation() {
     select.replaceChildren();
     reportTypes.forEach(type => select.add(new Option(REPORT_LABELS[type] || type, type)));
     if (reportTypes.includes(previous)) select.value = previous;
-  } catch (_) { /* the reports viewer stays empty; the message above covers outages */ }
+    if (reportTypes.length) setText($("report-empty"), "Choose a report, then select View.");
+  } catch (error) {
+    if (!$("report-type").options.length) {
+      setText($("report-empty"),
+        "Could not load the report list: " + error.message + " Reopen this page to retry.");
+    }
+  }
 }
 
 async function deskReturn(id) {
@@ -239,6 +253,7 @@ async function waiveReturnedFine(fineId) {
 }
 
 async function viewReport() {
+  if (!$("report-type").options.length) await loadReportTypes();
   const type = $("report-type").value;
   if (!type) return;
   try {
@@ -278,6 +293,9 @@ export function initCirculation() {
   $("report-body").closest(".table-scroll").hidden = true;
   $("issue-form").addEventListener("submit", deskIssue);
   $("fine-lookup-form").addEventListener("submit", fineLookup);
+  window.addEventListener("hashchange", () => {
+    if (window.location.hash === "#/reports" && isStaff()) loadReportTypes();
+  });
   $("report-view").addEventListener("click", viewReport);
   $("report-download").addEventListener("click", downloadReport);
 }
