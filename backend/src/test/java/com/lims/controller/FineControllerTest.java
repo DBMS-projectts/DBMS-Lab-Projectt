@@ -64,12 +64,15 @@ class FineControllerTest {
         when(authentication.getName()).thenReturn("librarian@lims.local");
         when(jdbc.queryForList(anyString(), anyString()))
             .thenReturn(List.of(Map.of("user_id", 5L)));
+        when(jdbc.queryForMap(anyString(), org.mockito.ArgumentMatchers.eq(7L)))
+            .thenReturn(Map.of("fine_status", "PAID", "balance_due", BigDecimal.ZERO));
         FineController.PaymentRequest request =
             new FineController.PaymentRequest(new BigDecimal("3.00"), "CASH");
 
-        Map<String, String> result = controller().recordPayment(7L, request, authentication);
+        Map<String, Object> result = controller().recordPayment(7L, request, authentication);
 
         assertEquals("Payment recorded", result.get("message"));
+        assertEquals("PAID", result.get("status"));
         verify(jdbc).update("CALL sp_record_fine_payment(?, ?, ?, ?)",
             7L, new BigDecimal("3.00"), "CASH", 5L);
     }
