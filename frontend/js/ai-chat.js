@@ -6,7 +6,8 @@ import { api } from "./api.js";
 import { isSignedIn } from "./state.js";
 import { el } from "./ui.js";
 
-const SUGGESTIONS = ["Do you have books on databases?", "How many loans do I have?", "What is my fine balance?", "Suggest something to read"];
+const MEMBER_SUGGESTIONS = ["Do you have books on databases?", "How many loans do I have?", "What is my fine balance?", "Suggest something to read"];
+const GUEST_SUGGESTIONS = ["Do you have books on databases?", "What are the borrowing rules?", "How many books can a student borrow?"];
 
 export function initAiChat() {
   const fab = el("button", "ai-fab", "Ask Library AI");
@@ -48,14 +49,16 @@ export function initAiChat() {
     if (open) input.focus(); else fab.focus();
   }
 
-  SUGGESTIONS.forEach(text => {
+  (isSignedIn() ? MEMBER_SUGGESTIONS : GUEST_SUGGESTIONS).forEach(text => {
     const chip = el("button", null, text);
     chip.type = "button";
     chip.addEventListener("click", () => { input.value = text; form.requestSubmit(); });
     chips.append(chip);
   });
 
-  add("bot", "Hi! Ask me about finding books, your loans and fines, recommendations, or library rules.");
+  add("bot", isSignedIn()
+    ? "Hi! Ask me about finding books, your loans and fines, recommendations, or library rules."
+    : "Hi! Ask me about finding books or the library rules. Log in to see your loans and fines.");
 
   fab.addEventListener("click", () => setOpen(panel.hidden));
   panel.addEventListener("keydown", event => { if (event.key === "Escape") setOpen(false); });
@@ -70,10 +73,18 @@ export function initAiChat() {
     send.disabled = true;
     try {
       const endpoint = isSignedIn() ? "/ai/chat" : "/ai/public-chat";
-      const result = await api(endpoint, { method: "POST", body: JSON.stringify({ question }) });
+      const result = await api(endpoint, {
+        method: "POST",
+        body: JSON.stringify({ question }),
+        signal: AbortSignal.timeout(45000)
+      });
       pending.textContent = result.answer;
     } catch (error) {
-      pending.textContent = "Sorry, could not answer: " + error.message;
+      pending.textContent = "Sorry, the assistant could not answer just now. ";
+      const retry = el("button", "ai-retry", "Try again");
+      retry.type = "button";
+      retry.addEventListener("click", () => { input.value = question; form.requestSubmit(); });
+      pending.append(retry);
     } finally {
       send.disabled = false;
       log.scrollTop = log.scrollHeight;

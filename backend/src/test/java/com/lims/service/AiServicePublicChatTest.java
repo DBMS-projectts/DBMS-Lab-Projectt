@@ -11,7 +11,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Guest chat is throttled by IP BEFORE any provider call: with the AI
@@ -37,5 +39,25 @@ class AiServicePublicChatTest {
         ResponseStatusException sixth = assertThrows(ResponseStatusException.class,
             () -> service.publicChat("database book ache?", "203.0.113.7"));
         assertEquals(HttpStatus.TOO_MANY_REQUESTS, sixth.getStatusCode());
+    }
+
+    /**
+     * Personal questions from a guest get an instant login prompt in the
+     * question's own language - with the provider unconfigured, any model
+     * call would fail 503, so a normal reply proves no call was made.
+     */
+    @Test
+    void guestPersonalQuestionsGetLoginPromptWithoutProviderCall() {
+        AiService service = new AiService(jdbc, books, new ObjectMapper(), "",
+            "gemini-3.5-flash", new GuestRateLimiter());
+
+        var english = service.publicChat("What is my fine balance?", "203.0.113.8");
+        assertEquals("MY_FINES", english.get("intent"));
+        assertTrue(english.get("answer").toString().contains("log in"));
+        assertFalse(english.get("answer").toString().contains("login korun"));
+
+        var banglish = service.publicChat("amar fine koto ache?", "203.0.113.9");
+        assertEquals("MY_FINES", banglish.get("intent"));
+        assertTrue(banglish.get("answer").toString().contains("login korte hobe"));
     }
 }
