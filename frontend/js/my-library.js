@@ -94,6 +94,39 @@ function normaliseHistoryRow(row) {
   };
 }
 
+/* /fines/my answers with a bare array of JDBC rows (fine_id, title,
+   fine_amount, total_paid, balance_due, fine_status) - there is no
+   unpaidTotal wrapper and no created-at column. Normalise to the shape
+   this page renders; the unpaid total is the outstanding balance of
+   UNPAID / PARTIALLY_PAID fines, matching FineService.finesForMember. */
+function normaliseFines(payload) {
+  const rows = Array.isArray(payload) ? payload : (payload?.fines || []);
+  const fines = rows.map(fine => ({
+    fineId: fine.fine_id ?? fine.fineId ?? fine.id,
+    title: fine.title,
+    amount: fine.fine_amount ?? fine.amount,
+    paidAmount: fine.total_paid ?? fine.paidAmount,
+    balanceDue: fine.balance_due ?? fine.balanceDue,
+    status: fine.fine_status ?? fine.status
+  }));
+  const unpaidTotal = fines
+    .filter(fine => fine.status === "UNPAID" || fine.status === "PARTIALLY_PAID")
+    .reduce((sum, fine) => sum + (Number(fine.balanceDue) || 0), 0);
+  return { unpaidTotal, fines };
+}
+
+/* /reservations/my likewise answers with JDBC column names
+   (reservation_id, book_id, title, reservation_date, reservation_status). */
+function normaliseReservation(row) {
+  return {
+    id: row.reservation_id ?? row.id,
+    bookId: row.book_id ?? row.bookId,
+    bookTitle: row.title ?? row.bookTitle,
+    reservationDate: row.reservation_date ?? row.reservationDate,
+    status: row.reservation_status ?? row.status
+  };
+}
+
 function fillLoanSummary(loans, fines) {
   const soon = loans.filter(loan => { const d = daysUntil(loan.dueDate); return d !== null && d >= 0 && d <= 3; }).length;
   const overdue = loans.filter(loan => { const d = daysUntil(loan.dueDate); return d !== null && d < 0; }).length;
@@ -126,14 +159,17 @@ async function refreshMyLibrary() {
   if (!state.me?.memberId) { section.hidden = true; return; }
   section.hidden = false;
   try {
-    const [loans, fines, reservations] = await Promise.all([
+    const [loans, finesPayload, reservationRows] = await Promise.all([
       api("/borrowings/my"), api("/fines/my"), api("/reservations/my")
     ]);
+    const fines = normaliseFines(finesPayload);
+    const reservations = (reservationRows || []).map(normaliseReservation);
     setText($("my-fine-total"), "Unpaid fines: " + fines.unpaidTotal + " BDT");
     fillLoanSummary(loans, fines);
     fillMemberTable("my-loans-body", "loans-empty", loans, loan => loanRow(loan, "dueDate"));
-    fillMemberTable("my-fines-body", "fines-empty", fines.fines || [], fine => textRow([
-      fine.borrowingId, fine.amount, orDash(fine.paidAmount), fine.status, orDash(fine.createdAt)
+    fillMemberTable("my-fines-body", "fines-empty", fines.fines, fine => textRow([
+      fine.title || ("Fine #" + fine.fineId), fine.amount, orDash(fine.paidAmount),
+      fine.status, orDash(fine.balanceDue)
     ]));
     fillMemberTable("my-reservations-body", "reservations-empty", reservations, reservation => {
       const row = textRow([

@@ -8,7 +8,7 @@ test("member: login lands on #/loans and the router shows one view at a time", a
     if (path === "/auth/me") return { body: me };
     if (path.startsWith("/books")) return { body: makeBooks(2) };
     if (path === "/borrowings/my") return { body: [] };
-    if (path === "/fines/my") return { body: { unpaidTotal: 0, fines: [] } };
+    if (path === "/fines/my") return { body: [] };
     if (path === "/reservations/my") return { body: [] };
     if (path.startsWith("/public/books")) return { body: makeBooks(2) };
     return { status: 404, body: { detail: "No route " + path } };

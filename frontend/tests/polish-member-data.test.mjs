@@ -14,11 +14,11 @@ test("polish: member with a loan, a fine and a reservation sees tables, not empt
     if (path === "/borrowings/my") return { body: [
       { bookTitle: "Database System Concepts", accessionNumber: "ACC-0001", issueDate: "2026-01-01", dueDate: "2026-01-15", status: "ACTIVE", renewalCount: 0 }
     ] };
-    if (path === "/fines/my") return { body: { unpaidTotal: 25, fines: [
-      { borrowingId: 9, amount: 25, paidAmount: 0, status: "UNPAID", createdAt: "2026-01-20" }
-    ] } };
+    if (path === "/fines/my") return { body: [
+      { fine_id: 4, title: "Clean Code", fine_amount: 25, total_paid: 0, balance_due: 25, fine_status: "UNPAID" }
+    ] };
     if (path === "/reservations/my") return { body: [
-      { id: 3, bookTitle: "Clean Code", reservationDate: "2026-01-10", status: "PENDING" }
+      { reservation_id: 3, book_id: 7, title: "Clean Code", reservation_date: "2026-01-10", reservation_status: "PENDING" }
     ] };
     if (path.startsWith("/public/books")) return { body: makeBooks(2) };
     return { status: 404, body: { detail: "No route " + path } };
@@ -39,12 +39,17 @@ test("polish: member with a loan, a fine and a reservation sees tables, not empt
   await waitFor(() => viewShown(document, "view-reservations"), "reservations view");
   assert.equal(document.getElementById("my-reservations-body").children.length, 1, "reservation row renders");
   assert.equal(document.getElementById("reservations-empty").hidden, true, "reservations empty card hides");
+  assert.match(document.getElementById("my-reservations-body").textContent, /Clean Code/);
+  assert.match(document.getElementById("my-reservations-body").textContent, /PENDING/);
+  assert.match(document.getElementById("my-reservations-body").textContent, /Cancel/, "pending reservation offers cancel");
   assert.equal(wrapOf(document, "my-reservations-body").hidden, false, "reservations table shows");
 
   window.location.hash = "#/fines";
   await waitFor(() => viewShown(document, "view-fines-member"), "fines view");
   assert.equal(document.getElementById("my-fines-body").children.length, 1, "fine row renders");
   assert.equal(document.getElementById("fines-empty").hidden, true, "fines empty card hides");
+  assert.match(document.getElementById("my-fines-body").textContent, /Clean Code/);
+  assert.match(document.getElementById("my-fine-total").textContent, /25/, "unpaid total sums balance_due");
   assert.equal(wrapOf(document, "my-fines-body").hidden, false, "fines table shows");
 
   assert.doesNotMatch(document.body.textContent, BANGLISH, "no Banglish text anywhere on the page");
