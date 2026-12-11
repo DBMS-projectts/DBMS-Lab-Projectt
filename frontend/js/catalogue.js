@@ -191,10 +191,18 @@ function renderBooks() {
    when the image fails to load), so no card is ever left picture-less. */
 function coverNode(book, className) {
   const fallback = () => {
-    const words = (book.title || "Book").trim().split(/\s+/);
-    const initials = (words[0]?.[0] || "B") + (words[1]?.[0] || "");
-    const node = el("div", (className || "cover") + " cover-fallback", initials.toUpperCase());
+    /* Generated cover: title + author on a category-coloured spine, so a
+       book without a real cover still looks like a book, never blank. */
+    const node = el("div", (className || "cover") + " cover-fallback");
     node.setAttribute("aria-hidden", "true");
+    const seed = (book.categoryName || "") + (book.title || "");
+    let hash = 0;
+    for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) % 360;
+    node.style.background = `linear-gradient(150deg, hsl(${hash} 55% 32%), hsl(${(hash + 40) % 360} 60% 16%))`;
+    node.append(el("span", "cover-fallback-title", book.title || "Book"));
+    const author = Array.isArray(book.authors) && book.authors.length
+      ? book.authors.map(a => a.name).join(", ") : (book.categoryName || "");
+    if (author) node.append(el("span", "cover-fallback-author", author));
     return node;
   };
   if (!book.coverImageUrl) return fallback();
