@@ -56,13 +56,14 @@ public class BookService {
                                       Long categoryId, Long publisherId, boolean availableOnly) {
         String searchText = blankToNull(search);
         String authorText = blankToNull(author);
-        String isbnText = blankToNull(isbn);
+        String isbnText = normalizeIsbn(isbn);
         List<Book> result;
         if (authorText == null && isbnText == null && categoryId == null && publisherId == null && !availableOnly) {
-            // Original catalogue behaviour: plain list or title/ISBN search.
+            // Plain list, or title/ISBN/author search (the hero search box
+            // promises all three, so it must not stop at title/ISBN).
             result = searchText == null
                 ? books.findAll()
-                : books.findByTitleContainingIgnoreCaseOrIsbnContainingIgnoreCase(searchText, searchText);
+                : books.searchBooks(searchText, null, null, null, null);
         } else if (availableOnly) {
             result = books.searchAvailableBooks(searchText, authorText, isbnText, categoryId, publisherId);
         } else {
@@ -77,11 +78,13 @@ public class BookService {
                                      Pageable pageable) {
         String searchText = blankToNull(search);
         String authorText = blankToNull(author);
-        String isbnText = blankToNull(isbn);
+        String isbnText = normalizeIsbn(isbn);
         Page<Book> page = availableOnly
             ? books.searchAvailableBooks(searchText, authorText, isbnText, categoryId, publisherId, pageable)
             : books.searchBooks(searchText, authorText, isbnText, categoryId, publisherId, pageable);
-        return page.map(book -> toResponse(book, countsFor(List.of(book))));
+        // One grouped count query for the whole page, not one per book.
+        Map<Long, long[]> counts = countsFor(page.getContent());
+        return page.map(book -> toResponse(book, counts));
     }
 
     @Transactional(readOnly = true)
@@ -207,6 +210,13 @@ public class BookService {
             book.getContentUrl(),
             book.getDownloadUrl()
         );
+    }
+
+    /** Advanced-search ISBNs are typed with hyphens/spaces as often as not;
+        the repository compares against the stored ISBN stripped the same way. */
+    private static String normalizeIsbn(String value) {
+        String text = blankToNull(value);
+        return text == null ? null : text.replace("-", "").replace(" ", "");
     }
 
     private static String blankToNull(String value) {

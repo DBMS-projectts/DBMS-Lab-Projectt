@@ -280,17 +280,19 @@ public class AiService {
             found = new ArrayList<>(merged.values());
         }
         List<Map<String, Object>> out = new ArrayList<>();
-        for (BookResponse book : found.stream().limit(8).toList()) {
-            Integer available = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM book_copies WHERE book_id = ? AND copy_status = 'AVAILABLE'",
-                Integer.class, book.id());
+        // Catalogue scope is physical books only (e-resources are a separate
+        // section), and BookResponse already carries the batch-fetched
+        // available count - no per-book count query here.
+        for (BookResponse book : found.stream()
+                .filter(book -> !isEresourceCategory(book.categoryName()))
+                .limit(8).toList()) {
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("title", book.title());
             row.put("authors", book.authors() == null ? List.of()
                 : book.authors().stream().map(BookResponse.AuthorSummary::name).toList());
             row.put("category", book.categoryName());
             row.put("year", book.publicationYear());
-            row.put("available_copies", available);
+            row.put("available_copies", book.availableCopies());
             out.add(row);
         }
         return out;
@@ -414,7 +416,7 @@ public class AiService {
         if (question.codePoints().anyMatch(cp -> cp >= 0x0980 && cp <= 0x09FF)) {
             return Language.BANGLA;
         }
-        String q = " " + question.toLowerCase() + " ";
+        String q = " " + question.toLowerCase().replaceAll("[^a-z]+", " ") + " ";
         for (String marker : new String[] {" amar ", " ami ", " apnar ", " koto ", " ache ",
                 " boi ", " niyom ", " lagbe ", " chai ", " kivabe ", " kobe ", " den ", " dao "}) {
             if (q.contains(marker)) {
@@ -454,6 +456,14 @@ public class AiService {
         if (!mine) {
             return null;
         }
+        // Rules questions phrased with "my" are still rules, which guests
+        // may ask - not personal loan/fine data.
+        if (q.contains("borrowing limit") || q.contains("how many books")
+                || q.contains("fine rate") || q.contains("fine per day")
+                || (q.contains("renewal") && (q.contains("how") || q.contains("limit")
+                    || q.contains("allowed")))) {
+            return null;
+        }
         if (q.contains("fine") || q.contains("জরিমানা") || q.contains("jorimana")) {
             return Intent.MY_FINES;
         }
@@ -466,6 +476,12 @@ public class AiService {
             return Intent.RECOMMEND;
         }
         return null;
+    }
+
+    private static boolean isEresourceCategory(String categoryName) {
+        String name = categoryName == null ? "" : categoryName;
+        return name.regionMatches(true, 0, "e-", 0, 2)
+            || name.regionMatches(true, 0, "E-Books:", 0, 8);
     }
 
     private static boolean needsMember(Intent intent) {
