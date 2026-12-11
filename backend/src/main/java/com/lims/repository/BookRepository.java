@@ -8,11 +8,24 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface BookRepository extends JpaRepository<Book, Long> {
     List<Book> findByTitleContainingIgnoreCaseOrIsbnContainingIgnoreCase(String title, String isbn);
     boolean existsByIsbn(String isbn);
     boolean existsByIsbnAndIdNot(String isbn, Long id);
+
+    /** Detail view in ONE query: category, publisher and authors fetched
+        eagerly instead of three extra lazy-load round trips (each one is
+        expensive when the DB is in another region). */
+    @Query("""
+        SELECT DISTINCT b FROM Book b
+        JOIN FETCH b.category
+        LEFT JOIN FETCH b.publisher
+        LEFT JOIN FETCH b.authors
+        WHERE b.id = :id
+        """)
+    Optional<Book> findDetailById(@Param("id") Long id);
     List<Book> findDistinctByAuthors_Id(Long authorId);
 
     @Query("""

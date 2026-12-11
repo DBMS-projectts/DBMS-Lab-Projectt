@@ -95,13 +95,20 @@ public class BookService {
     /** One book plus every copy with its live status (the copy tracker). */
     @Transactional(readOnly = true)
     public BookDetailResponse findDetail(Long id) {
-        Book book = getBook(id);
+        // Two queries total: book+category+publisher+authors (fetch join)
+        // and its copies. Copy counts come from the copy list itself, so
+        // no grouped-count query and no lazy-load round trips.
+        Book book = books.findDetailById(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Book not found"));
         List<BookDetailResponse.CopySummary> copyList = copies.findByBookId(id).stream()
             .map(copy -> new BookDetailResponse.CopySummary(
                 copy.getId(), copy.getAccessionNumber(), copy.getCopyStatus(), copy.getConditionStatus()))
             .sorted(Comparator.comparing(BookDetailResponse.CopySummary::accessionNumber))
             .toList();
-        return new BookDetailResponse(toResponse(book), copyList);
+        long available = copyList.stream()
+            .filter(copy -> "AVAILABLE".equals(copy.copyStatus())).count();
+        Map<Long, long[]> counts = Map.of(id, new long[]{copyList.size(), available});
+        return new BookDetailResponse(toResponse(book, counts), copyList);
     }
 
     public BookResponse create(BookRequest request) {
