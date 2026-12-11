@@ -95,7 +95,7 @@ async function submitStudent(event) {
   const data = new FormData(form);
   const text = key => String(data.get(key) ?? "").trim();
   const payload = {
-    studentId: text("studentId"),
+    studentId: text("studentId").toUpperCase(),
     fullName: text("fullName"),
     departmentId: Number(data.get("departmentId")),
     batch: text("batch") || null,
@@ -132,6 +132,12 @@ export function initStudents() {
     });
   });
   $("student-form").addEventListener("submit", submitStudent);
+  $("student-form").elements.studentId.addEventListener("input", event => {
+    const input = event.currentTarget;
+    const start = input.selectionStart;
+    input.value = input.value.toUpperCase();
+    if (start !== null) input.setSelectionRange(start, start);
+  });
   $("student-cancel-edit").addEventListener("click", resetForm);
   on("patron:departments-loaded", rows => {
     fillSelect($("student-filter-department"), "All departments", rows, d => d.id, d => d.code + " — " + d.name);

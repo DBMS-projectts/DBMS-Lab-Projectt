@@ -287,4 +287,22 @@ class StudentImportServiceTest {
         assertTrue(csv.contains("3,email,\"Unknown department, check mapping\""));
         assertFalse(csv.contains("row_data"));
     }
+
+    @Test
+    void previewRejectsIiucIdFiledUnderWrongDepartment() {
+        stubPreviewBasics();
+        when(students.existsByStudentId(anyString())).thenReturn(false);
+        String csv = "Student ID,Full Name,Department\n"
+            + "et251042,EEE Student,CSE\n"
+            + "c251040,CSE Student,CSE\n";
+
+        ImportPreviewResponse response = service.preview(
+            csv("students.csv", csv), null, "librarian@lims.local");
+
+        assertEquals(1, response.validRows());
+        assertEquals("C251040", response.previewRows().get(0).studentId());
+        assertTrue(response.errors().stream()
+            .anyMatch(e -> e.rowNumber() == 2 && e.field().equals("studentId")
+                && e.message().contains("does not match department CSE")));
+    }
 }

@@ -42,7 +42,12 @@ public class StudentService {
     }
 
     public StudentRecordResponse create(StudentRecordRequest request) {
-        String studentId = request.studentId().trim();
+        String studentId = StudentIdValidator.normalize(request.studentId());
+        Department department = getDepartment(request.departmentId());
+        String idError = StudentIdValidator.validate(studentId, department.getCode());
+        if (idError != null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, idError);
+        }
         if (students.existsByStudentId(studentId)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                 "Student ID already exists: " + studentId);
@@ -66,7 +71,19 @@ public class StudentService {
 
     public StudentRecordResponse update(Long id, StudentRecordRequest request) {
         StudentRecord record = getRecord(id);
-        String studentId = request.studentId().trim();
+        String studentId = StudentIdValidator.normalize(request.studentId());
+        Department department = getDepartment(request.departmentId());
+        // Validate only when the ID or department actually changes, so
+        // editing an existing record is never blocked by a legacy ID.
+        boolean idOrDepartmentChanged = !studentId.equalsIgnoreCase(record.getStudentId())
+            || record.getDepartment() == null
+            || !department.getId().equals(record.getDepartment().getId());
+        if (idOrDepartmentChanged) {
+            String idError = StudentIdValidator.validate(studentId, department.getCode());
+            if (idError != null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, idError);
+            }
+        }
         if (!studentId.equals(record.getStudentId())) {
             students.findByStudentId(studentId)
                 .filter(other -> !other.getId().equals(id))
