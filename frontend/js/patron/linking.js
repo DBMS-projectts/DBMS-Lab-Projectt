@@ -72,6 +72,7 @@ async function submitMember(event) {
       const member = await api("/members", { method: "POST", body: JSON.stringify(payload) });
       await api("/students/" + creatingFor.id + "/link-member", { method: "POST", body: JSON.stringify({ memberId: member.id }) });
       showPatronMessage("Member created and linked for " + creatingFor.studentId + ".");
+      form.reset();
       $("member-panel").hidden = true;
       creatingFor = null;
       patronChanged({ students: "page", analytics: true });
