@@ -2,6 +2,7 @@ package com.lims.service;
 
 import com.lims.dto.StudentRecordRequest;
 import com.lims.dto.StudentRecordResponse;
+import com.lims.exception.CodedResponseStatusException;
 import com.lims.entity.Department;
 import com.lims.entity.Member;
 import com.lims.entity.StudentRecord;
@@ -87,7 +88,7 @@ public class StudentService {
     public StudentRecordResponse linkMember(Long studentRecordId, Long memberId) {
         StudentRecord record = getRecord(studentRecordId);
         if (record.getMember() != null) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT,
+            throw new CodedResponseStatusException(HttpStatus.CONFLICT, "ALREADY_LINKED",
                 "Student record is already linked to member " + record.getMember().getId()
                     + " - unlink it first");
         }
@@ -96,7 +97,7 @@ public class StudentService {
                 "Member not found: " + memberId));
         students.findByMemberId(memberId)
             .ifPresent(other -> {
-                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                throw new CodedResponseStatusException(HttpStatus.CONFLICT, "MEMBER_ALREADY_LINKED",
                     "Member " + memberId + " is already linked to student record " + other.getId());
             });
         record.setMember(member);

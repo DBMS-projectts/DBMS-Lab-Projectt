@@ -3,7 +3,9 @@ import { API_BASE, SESSION_KEY } from "./config.js";
 import { emit } from "./events.js";
 
 export class ApiError extends Error {
-  constructor(message, status) { super(message); this.name = "ApiError"; this.status = status; }
+  constructor(message, status, code) {
+    super(message); this.name = "ApiError"; this.status = status; this.code = code || null;
+  }
 }
 
 /* HTTP Basic expects UTF-8 credentials; plain btoa() throws on non-Latin-1
@@ -27,11 +29,13 @@ function authHeader() {
 
 async function errorFrom(response) {
   let detail = "HTTP " + response.status;
+  let code = null;
   try {
     const body = await response.json();
     detail = body.detail || body.message || detail;
+    code = body.code || null;
   } catch (_) { /* body was not JSON */ }
-  return new ApiError(detail, response.status);
+  return new ApiError(detail, response.status, code);
 }
 
 /* A 401 while we hold a token means the session is no longer valid. */

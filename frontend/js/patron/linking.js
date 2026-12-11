@@ -3,7 +3,7 @@
    the member API (staff set the first password) and then linked. */
 import { api } from "../api.js";
 import { on } from "../events.js";
-import { $, confirmAction, scrollToNode, setText, showToast, withBusy } from "../ui.js";
+import { $, closeDialog, confirmAction, openDialog, scrollToNode, setText, showToast, withBusy } from "../ui.js";
 import { patronChanged, showPatronMessage } from "./shared.js";
 
 const FALLBACK_MEMBER_TYPES = ["STUDENT", "TEACHER", "GENERAL", "ADMIN_STAFF"];
@@ -55,6 +55,22 @@ function openMemberPanel(student) {
   scrollToNode($("member-panel"));
 }
 
+/* Popup (not just an inline line) when the email already has an account:
+   creating again can never work, linking the existing account can. */
+function showAccountExistsPopup(student, email) {
+  $("member-exists-link").hidden = false;
+  setText($("member-exists-message"),
+    "Account already exists for " + email + ". Use Link member to connect "
+    + "the existing account to " + student.fullName + " (" + student.studentId + ") instead.");
+  openDialog($("member-exists-dialog"));
+}
+
+function showAlreadyLinkedPopup(message) {
+  setText($("member-exists-message"), message);
+  $("member-exists-link").hidden = true;
+  openDialog($("member-exists-dialog"));
+}
+
 async function submitMember(event) {
   event.preventDefault();
   if (!creatingFor) return;
@@ -76,7 +92,17 @@ async function submitMember(event) {
       $("member-panel").hidden = true;
       creatingFor = null;
       patronChanged({ students: "page", analytics: true });
-    } catch (error) { showPatronMessage("Create member failed: " + error.message); }
+    } catch (error) {
+      if (error.code === "ACCOUNT_EXISTS") {
+        showPatronMessage("Create member failed: " + error.message);
+        showAccountExistsPopup(creatingFor, payload.email);
+      } else if (error.code === "ALREADY_LINKED" || error.code === "MEMBER_ALREADY_LINKED") {
+        showPatronMessage("Create member failed: " + error.message);
+        showAlreadyLinkedPopup(error.message);
+      } else {
+        showPatronMessage("Create member failed: " + error.message);
+      }
+    }
   });
 }
 
@@ -96,6 +122,11 @@ export function initLinking() {
   $("link-cancel").addEventListener("click", () => { $("link-panel").hidden = true; linking = null; });
   $("member-cancel").addEventListener("click", () => { $("member-panel").hidden = true; creatingFor = null; });
   $("member-form").addEventListener("submit", submitMember);
+  $("member-exists-close").addEventListener("click", () => closeDialog($("member-exists-dialog")));
+  $("member-exists-link").addEventListener("click", () => {
+    closeDialog($("member-exists-dialog"));
+    if (creatingFor) openLinkPanel(creatingFor);
+  });
   on("patron:link-request", openLinkPanel);
   on("patron:unlink-request", unlink);
   on("patron:create-member-request", openMemberPanel);
