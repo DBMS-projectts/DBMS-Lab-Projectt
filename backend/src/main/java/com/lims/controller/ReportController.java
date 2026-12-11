@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -27,13 +28,35 @@ public class ReportController {
         this.jdbc = jdbc;
     }
 
+    /** Report names the staff reports viewer can request, in display order. */
+    @GetMapping("/types")
+    public Map<String, Object> types() {
+        return Map.of("types", List.of(
+            "inventory", "borrowing-history", "overdue", "member-activity",
+            "fine-collection", "most-borrowed", "reservations"));
+    }
+
+    /* The viewer renders a generic table, so every tabular report carries
+       its column order alongside the rows (rows alone lose the header when
+       a report is empty). CSV export uses the raw row lists below. */
+    private Map<String, Object> tabular(String name, List<Map<String, Object>> rows) {
+        Map<String, Object> report = new LinkedHashMap<>();
+        report.put("columns", REPORT_COLUMNS.getOrDefault(name, List.of()));
+        report.put("rows", rows);
+        return report;
+    }
+
     @GetMapping("/inventory")
-    public List<Map<String, Object>> inventory() {
+    public Map<String, Object> inventory() { return tabular("inventory", inventoryRows()); }
+
+    private List<Map<String, Object>> inventoryRows() {
         return jdbc.queryForList("SELECT * FROM vw_available_books ORDER BY title");
     }
 
     @GetMapping("/borrowing-history")
-    public List<Map<String, Object>> borrowingHistory() {
+    public Map<String, Object> borrowingHistory() { return tabular("borrowing-history", borrowingHistoryRows()); }
+
+    private List<Map<String, Object>> borrowingHistoryRows() {
         return jdbc.queryForList("""
             SELECT br.borrowing_id, u.full_name AS member_name, b.title,
                    bc.accession_number, br.issue_date, br.due_date, br.return_date,
@@ -48,17 +71,23 @@ public class ReportController {
     }
 
     @GetMapping("/overdue")
-    public List<Map<String, Object>> overdue() {
+    public Map<String, Object> overdue() { return tabular("overdue", overdueRows()); }
+
+    private List<Map<String, Object>> overdueRows() {
         return jdbc.queryForList("SELECT * FROM vw_overdue_books ORDER BY days_overdue DESC");
     }
 
     @GetMapping("/member-activity")
-    public List<Map<String, Object>> memberActivity() {
+    public Map<String, Object> memberActivity() { return tabular("member-activity", memberActivityRows()); }
+
+    private List<Map<String, Object>> memberActivityRows() {
         return jdbc.queryForList("SELECT * FROM vw_member_activity ORDER BY member_name");
     }
 
     @GetMapping("/fine-collection")
-    public List<Map<String, Object>> fineCollection() {
+    public Map<String, Object> fineCollection() { return tabular("fine-collection", fineCollectionRows()); }
+
+    private List<Map<String, Object>> fineCollectionRows() {
         return jdbc.queryForList("""
             SELECT p.payment_id, p.payment_date, p.payment_method, p.amount_paid,
                    f.fine_id, u.full_name AS member_name, b.title
@@ -86,13 +115,17 @@ public class ReportController {
     }
 
     @GetMapping("/most-borrowed")
-    public List<Map<String, Object>> mostBorrowed() {
+    public Map<String, Object> mostBorrowed() { return tabular("most-borrowed", mostBorrowedRows()); }
+
+    private List<Map<String, Object>> mostBorrowedRows() {
         return jdbc.queryForList(
             "SELECT * FROM vw_most_borrowed_books ORDER BY borrow_count DESC LIMIT 20");
     }
 
     @GetMapping("/reservations")
-    public List<Map<String, Object>> reservations() {
+    public Map<String, Object> reservations() { return tabular("reservations", reservationsRows()); }
+
+    private List<Map<String, Object>> reservationsRows() {
         return jdbc.queryForList("""
             SELECT r.reservation_id, u.full_name AS member_name, b.title,
                    r.reservation_date, r.reservation_status
@@ -114,13 +147,13 @@ public class ReportController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown report: " + name);
         }
         List<Map<String, Object>> rows = switch (name) {
-            case "inventory" -> inventory();
-            case "overdue" -> overdue();
-            case "member-activity" -> memberActivity();
-            case "fine-collection" -> fineCollection();
-            case "most-borrowed" -> mostBorrowed();
-            case "reservations" -> reservations();
-            case "borrowing-history" -> borrowingHistory();
+            case "inventory" -> inventoryRows();
+            case "overdue" -> overdueRows();
+            case "member-activity" -> memberActivityRows();
+            case "fine-collection" -> fineCollectionRows();
+            case "most-borrowed" -> mostBorrowedRows();
+            case "reservations" -> reservationsRows();
+            case "borrowing-history" -> borrowingHistoryRows();
             default -> throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown report: " + name);
         };
         return ResponseEntity.ok()
