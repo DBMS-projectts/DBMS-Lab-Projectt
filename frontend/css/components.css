@@ -318,3 +318,22 @@
   .profile-form-footer { align-items: stretch; flex-direction: column; }
   .profile-form-footer .btn { width: 100%; }
 }
+
+/* ---- advanced search panel ------------------------------------------- */
+.advanced-panel {
+  margin-top: 14px; max-width: 760px; padding: 18px;
+  background: var(--surface); border: 1px solid var(--line-panel);
+  border-radius: var(--radius-md);
+}
+.advanced-panel .advanced-check {
+  display: flex; align-items: center; gap: 9px; align-self: end;
+  min-height: 44px; color: var(--text); font-size: var(--fs-sm); font-weight: 700;
+}
+.advanced-panel .advanced-check input { width: 20px; height: 20px; accent-color: var(--accent); }
+.advanced-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+.advanced-summary { color: var(--text-muted); font-size: var(--fs-sm); margin: 12px 0 0; min-height: 20px; }
+@media (max-width: 640px) {
+  .hero-search { flex-wrap: wrap; }
+  .hero-search input { flex-basis: calc(100% - 40px); }
+  .advanced-panel { padding: 14px; }
+}

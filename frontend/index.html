@@ -166,7 +166,29 @@
           <h1>Find your next<br><span>great read.</span></h1>
           <p class="sub">Search the library catalogue by title, author or ISBN.</p>
           <form id="search-form" class="search hero-search" role="search">
-            <span aria-hidden="true">⌕</span><input id="search-input" type="search" placeholder="Search by title, author, ISBN…" aria-label="Search books"><button class="btn">Search</button>
+            <span aria-hidden="true">⌕</span><input id="search-input" type="search" placeholder="Search by title, author, ISBN…" aria-label="Search books"><button class="btn">Search</button><button id="advanced-toggle" type="button" class="btn btn-secondary" aria-expanded="false" aria-controls="advanced-panel">Advanced search</button>
+          </form>
+          <form id="advanced-panel" class="advanced-panel" hidden autocomplete="off">
+            <div class="form-grid">
+              <label>Title / keyword<input id="adv-title" type="search" placeholder="e.g. Database"></label>
+              <label>Author<input id="adv-author" type="search" placeholder="Author name"></label>
+              <label>ISBN<input id="adv-isbn" type="search" placeholder="ISBN"></label>
+              <label>Category<select id="adv-category"><option value="">All categories</option></select></label>
+              <label>Publisher<select id="adv-publisher"><option value="">All publishers</option></select></label>
+              <label>Sort by<select id="adv-sort">
+                <option value="">Catalogue order</option>
+                <option value="title-asc">Title A–Z</option>
+                <option value="title-desc">Title Z–A</option>
+                <option value="year-desc">Newest first</option>
+                <option value="year-asc">Oldest first</option>
+              </select></label>
+              <label class="advanced-check"><input id="adv-available" type="checkbox"> Available only</label>
+            </div>
+            <div class="advanced-actions">
+              <button class="btn" type="submit">Search</button>
+              <button id="adv-clear" type="button" class="btn btn-secondary">Clear / Reset</button>
+            </div>
+            <p id="adv-summary" class="advanced-summary" role="status"></p>
           </form>
           <div id="category-chips" class="chip-row" aria-label="Filter by category"></div>
           <p id="hero-stats" class="hero-stats" role="status"></p>
