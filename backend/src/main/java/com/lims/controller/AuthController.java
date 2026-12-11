@@ -8,6 +8,7 @@ import com.lims.entity.Member;
 import com.lims.entity.MemberType;
 import com.lims.entity.Role;
 import com.lims.entity.User;
+import com.lims.exception.CodedResponseStatusException;
 import com.lims.repository.MemberRepository;
 import com.lims.repository.MemberTypeRepository;
 import com.lims.repository.RoleRepository;
@@ -124,12 +125,17 @@ public class AuthController {
                 "This email domain cannot self-register. Students use their IIUC student "
                     + "email; anyone else can ask the library staff to create an account.");
         }
-        // Generic answer either way, so the endpoint cannot be used to
-        // probe which emails already have accounts.
-        if (!users.existsByEmail(email)) {
-            verifications.requestCode(email, VerificationService.PURPOSE_REGISTER, request.fullName());
+        // Deliberate tradeoff (requested 2026-12-11): tell the user the
+        // account already exists instead of silently sending no code,
+        // which left people waiting for an email that never arrives.
+        // This lets the endpoint probe registered IIUC emails; rate
+        // limiting on code requests still applies to real sends.
+        if (users.existsByEmail(email)) {
+            throw new CodedResponseStatusException(HttpStatus.CONFLICT, "ACCOUNT_EXISTS",
+                "An account already exists for this email");
         }
-        return Map.of("message", "If this email can be registered, a verification code has been sent.");
+        verifications.requestCode(email, VerificationService.PURPOSE_REGISTER, request.fullName());
+        return Map.of("message", "A verification code has been sent to your email.");
     }
 
     @PostMapping("/register/verify")
@@ -143,7 +149,8 @@ public class AuthController {
                 "This email domain cannot self-register.");
         }
         if (users.existsByEmail(email)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email is already registered");
+            throw new CodedResponseStatusException(HttpStatus.CONFLICT, "ACCOUNT_EXISTS",
+                "An account already exists for this email");
         }
         verifications.verifyCode(email, VerificationService.PURPOSE_REGISTER, request.code());
         return createAccount(request.fullName(), email, request.password(), request.phone(), roleName);

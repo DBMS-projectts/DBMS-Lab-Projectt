@@ -177,7 +177,7 @@ function startCodeCountdown(elementId) {
 
 /* The full name is sent only when the caller has one (registration); the
    backend treats it as an optional greeting personalisation. */
-async function requestCode(path, email, messageId, fullName = null) {
+async function requestCode(path, email, messageId, fullName = null, onAccountExists = null) {
   setText($(messageId), "Sending code…");
   try {
     const payload = { email };
@@ -186,6 +186,11 @@ async function requestCode(path, email, messageId, fullName = null) {
     setText($(messageId), result.message || "If the email is eligible, a code has been sent.");
     return true;
   } catch (error) {
+    if (onAccountExists && error instanceof ApiError && error.code === "ACCOUNT_EXISTS") {
+      setText($(messageId), "An account already exists for " + email + ".");
+      onAccountExists(email);
+      return false;
+    }
     setText($(messageId), "Could not send code: " + error.message);
     return false;
   }
@@ -193,6 +198,18 @@ async function requestCode(path, email, messageId, fullName = null) {
 
 /* Details captured at step 1; posted once, with the code, at verify time. */
 let pendingRegistration = null;
+
+/* Popup when registering with an email that already has an account:
+   point the user at sign-in or password reset instead of leaving them
+   waiting for a code that will never arrive. */
+let registerExistsEmail = "";
+function showRegisterExistsPopup(email) {
+  registerExistsEmail = email;
+  setText($("register-exists-message"),
+    "Account already exists for " + email
+    + ". Please sign in instead, or reset your password if you forgot it.");
+  openDialog($("register-exists-dialog"));
+}
 
 async function submitRegisterRequest(event) {
   event.preventDefault();
@@ -211,7 +228,7 @@ async function submitRegisterRequest(event) {
     setText($("register-message"), "Passwords do not match.");
     return;
   }
-  if (await requestCode("/auth/register/request-code", details.email, "register-message", details.fullName)) {
+  if (await requestCode("/auth/register/request-code", details.email, "register-message", details.fullName, showRegisterExistsPopup)) {
     pendingRegistration = details;
     setRegisterStep(2);
     startCodeCountdown("register-countdown");
@@ -240,6 +257,11 @@ async function submitRegisterVerify(event) {
     setText($("auth-message"), "Account created as " + result.role + ". You can sign in now.");
     showAuthForm("login");
   } catch (error) {
+    if (error instanceof ApiError && error.code === "ACCOUNT_EXISTS") {
+      setText($("register-message"), "An account already exists for " + pendingRegistration.email + ".");
+      showRegisterExistsPopup(pendingRegistration.email);
+      return;
+    }
     setText($("register-message"), "Registration failed: " + error.message);
   }
 }
@@ -247,7 +269,7 @@ async function submitRegisterVerify(event) {
 async function resendRegisterCode() {
   if (!pendingRegistration) return;
   if (await requestCode("/auth/register/request-code", pendingRegistration.email,
-      "register-message", pendingRegistration.fullName)) {
+      "register-message", pendingRegistration.fullName, showRegisterExistsPopup)) {
     startCodeCountdown("register-countdown");
   }
 }
@@ -338,6 +360,19 @@ export async function initAuth() {
   const registerCodeInput = $("register-code-form").elements.code;
   registerCodeInput.addEventListener("input", () => {
     $("register-verify-button").disabled = !/^\d{6}$/.test(registerCodeInput.value.trim());
+  });
+  $("register-exists-close").addEventListener("click", () =>
+    closeDialog($("register-exists-dialog")));
+  $("register-exists-signin").addEventListener("click", () => {
+    closeDialog($("register-exists-dialog"));
+    showAuthForm("login");
+    $("login-form").elements.email.value = registerExistsEmail;
+    $("login-form").elements.password?.focus();
+  });
+  $("register-exists-reset").addEventListener("click", () => {
+    closeDialog($("register-exists-dialog"));
+    showAuthForm("forgot");
+    $("forgot-request-form").elements.email.value = registerExistsEmail;
   });
   $("forgot-request-form").addEventListener("submit", submitForgotRequest);
   $("forgot-reset-form").addEventListener("submit", submitForgotReset);
