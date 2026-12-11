@@ -300,7 +300,7 @@
         </form>
         <p id="student-report-message" class="message" role="status"></p>
         <h3>My reports</h3>
-        <div class="table-scroll"><table><thead><tr><th scope="col">Subject</th><th scope="col">Submitted</th><th scope="col">Attachment</th><th scope="col">Status</th></tr></thead><tbody id="my-reports-body"></tbody></table></div>
+        <div class="table-scroll"><table class="data-table reports-table my-reports-table"><caption class="sr-only">Reports you submitted</caption><thead><tr><th scope="col">Subject</th><th scope="col">Submitted</th><th scope="col">Attachment</th><th scope="col">Status</th></tr></thead><tbody id="my-reports-body"></tbody></table></div>
         <p id="my-reports-empty" class="empty-line" hidden>You have not submitted any reports yet.</p>
       </section>
     </div>
@@ -404,16 +404,16 @@
         <div class="section-head"><div><h2 id="student-reports-title">Reports</h2><p class="view-sub">Reports received from students, newest first. Students submit them from their panel; resolve them here.</p></div></div>
         <div class="form-grid">
           <label>Status<select id="student-reports-filter">
-            <option value="UNRESOLVED" selected>Unresolved</option>
-            <option value="RESOLVED">Resolved</option>
-            <option value="">All</option><option value="NEW">New</option>
+            <option value="" selected>All</option>
+            <option value="NEW">Not solved</option>
             <option value="READ">Read</option>
+            <option value="RESOLVED">Solved</option>
           </select></label>
           <button id="student-reports-refresh" type="button" class="btn btn-secondary">Refresh</button>
         </div>
         <p id="student-reports-counts" class="message" role="status"></p>
         <p id="student-reports-message" class="message" role="status"></p>
-        <div class="table-scroll"><table><thead><tr><th scope="col">From</th><th scope="col">Subject</th><th scope="col">Report</th><th scope="col">Attachment</th><th scope="col">Submitted</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody id="student-reports-body"></tbody></table></div>
+        <div class="table-scroll"><table class="data-table reports-table"><caption class="sr-only">Reports received from students</caption><thead><tr><th scope="col">From</th><th scope="col">Subject</th><th scope="col">Report</th><th scope="col">Attachment</th><th scope="col">Submitted</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody id="student-reports-body"></tbody></table></div>
         <p id="student-reports-empty" class="empty-line" hidden>No reports in this group.</p>
       </section>
 
