@@ -93,8 +93,10 @@ async function refreshCirculation() {
     const result = await api("/reports/types");
     reportTypes = result.types || [];
     const select = $("report-type");
+    const previous = select.value;
     select.replaceChildren();
     reportTypes.forEach(type => select.add(new Option(REPORT_LABELS[type] || type, type)));
+    if (reportTypes.includes(previous)) select.value = previous;
   } catch (_) { /* the reports viewer stays empty; the message above covers outages */ }
 }
 
@@ -125,8 +127,7 @@ async function deskIssue(event) {
       method: "POST",
       body: JSON.stringify({ memberId: Number(data.get("memberId")), copyId: copy.id })
     });
-    showToast("Issued. Due date: " + (result.due_date ?? result.dueDate)
-      + " (loan #" + (result.borrowing_id ?? result.id) + ").");
+    showToast("Issued. Due date: " + (result.due_date ?? result.dueDate) + " (loan #" + (result.borrowing_id ?? result.id) + ").");
     event.currentTarget.reset();
     await refreshCirculation();
   } catch (error) { setText($("circulation-message"), "Issue failed: " + error.message); }
@@ -252,7 +253,14 @@ async function viewReport() {
     setTableEmpty("report-body", "report-empty", rows.length === 0, "No rows in this report.");
     fillRows("report-body", rows,
       row => textRow(columns.map(column => orDash(row[column]))));
-  } catch (error) { setText($("circulation-message"), "Report failed: " + error.message); }
+    setText($("circulation-message"), "");
+  } catch (error) {
+    /* Never leave the previous report on screen under a new selection. */
+    $("report-head").replaceChildren();
+    fillRows("report-body", [], row => row);
+    setTableEmpty("report-body", "report-empty", true, "Report failed: " + error.message);
+    setText($("circulation-message"), "Report failed: " + error.message);
+  }
 }
 
 async function downloadReport() {
