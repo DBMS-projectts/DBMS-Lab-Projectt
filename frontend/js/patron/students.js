@@ -7,7 +7,6 @@ import { patronChanged, showPatronMessage } from "./shared.js";
 
 const PAGE_SIZE = 10;
 let editingId = null;
-let editingStudentId = null;
 let pageNumber = 0;
 let totalPages = 0;
 let sort = "studentId,asc";
@@ -16,7 +15,6 @@ export function currentStudentPage() { return pageNumber; }
 
 function resetForm() {
   editingId = null;
-  editingStudentId = null;
   setText($("student-form-title"), "Add a student record");
   $("student-cancel-edit").hidden = true;
   $("student-form").reset();
@@ -88,7 +86,6 @@ async function deleteStudent(student) {
 
 function editStudent(student) {
   editingId = student.id;
-  editingStudentId = student.studentId;
   setText($("student-form-title"), "Edit student " + student.studentId);
   const f = $("student-form").elements;
   f.studentId.value = student.studentId;
@@ -111,23 +108,6 @@ async function submitStudent(event) {
   const form = event.currentTarget;
   const data = new FormData(form);
   const text = key => String(data.get(key) ?? "").trim();
-  /* Catch invalid values before submit with a visible message: a 20-character
-     ID or a future admission year must never look like a silent failure.
-     Unchanged legacy IDs on edit are exempt (backend applies the same rule). */
-  const rawId = text("studentId").toUpperCase();
-  if (!(editingId && rawId === String(editingStudentId || "").toUpperCase())
-      && !/^[A-Z]{1,2}\d{2}[13]\d{3}$/.test(rawId)) {
-    showPatronMessage("Could not save student: Invalid student ID format: " + rawId
-      + " (expected department prefix + year + semester 1/3 + 3-digit roll, e.g. C251040)");
-    return;
-  }
-  const yearText = text("admissionYear");
-  const currentYear = new Date().getFullYear();
-  if (yearText && (Number(yearText) < 2015 || Number(yearText) > currentYear)) {
-    showPatronMessage("Could not save student: Admission year must be between 2015 and "
-      + currentYear + " (future admission years are not accepted)");
-    return;
-  }
   const payload = {
     studentId: text("studentId").toUpperCase(),
     fullName: text("fullName"),
@@ -175,7 +155,6 @@ export function initStudents() {
       loadStudents(0);
     });
   });
-  $("student-form").elements.admissionYear.max = String(new Date().getFullYear());
   $("student-form").addEventListener("submit", submitStudent);
   $("student-form").elements.studentId.addEventListener("input", event => {
     const input = event.currentTarget;

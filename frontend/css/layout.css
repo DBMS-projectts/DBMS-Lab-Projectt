@@ -2,10 +2,9 @@
 .topbar {
   height: 76px; border-bottom: 1px solid var(--line);
   display: flex; align-items: center; justify-content: space-between;
-  flex-wrap: nowrap; gap: 16px;
   padding: 0 max(calc((100% - var(--content-width)) / 2), 24px);
 }
-.brand { display: flex; gap: 12px; align-items: center; flex: none; min-width: 0; }
+.brand { display: flex; gap: 12px; align-items: center; }
 .brand-mark {
   width: 38px; height: 38px; display: grid; place-items: center;
   background: var(--accent); color: var(--accent-ink);
@@ -16,15 +15,13 @@
 .status, .count { color: var(--text-dim); font-size: var(--fs-xs); }
 .status i { display: inline-block; width: 7px; height: 7px; background: var(--ok); border-radius: 50%; margin-right: 7px; }
 
-.topbar-side { display: flex; align-items: center; gap: 16px; flex-wrap: nowrap; justify-content: flex-end; flex: none; min-width: 0; }
+.topbar-side { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; justify-content: flex-end; }
 #user-box:not([hidden]) { position: relative; display: flex; align-items: center; }
 .user-chip {
   display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 5px 5px;
   border-radius: 999px; border: 1px solid var(--line-panel); background: var(--surface);
   color: var(--text); font: inherit; font-weight: 700; cursor: pointer;
-  max-width: 220px; min-width: 0;
 }
-#current-user { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .user-chip:hover { background: var(--surface-hover); }
 .user-chip .session-avatar { margin-right: 0; }
 .user-menu {
@@ -38,11 +35,10 @@
 .user-menu-item { padding: 8px 10px; border-radius: 8px; color: var(--text); text-decoration: none; font-weight: 600; }
 .user-menu-item:hover { background: var(--surface-hover); }
 .user-menu-logout { margin-top: 6px; }
-.app-nav { display: flex; gap: 4px; flex-wrap: nowrap; flex: 1 1 auto; min-width: 0; justify-content: center; }
+.app-nav { display: flex; gap: 4px; flex-wrap: wrap; }
 .app-nav a {
   color: var(--text-soft); text-decoration: none; font-size: var(--fs-sm); font-weight: 700;
   padding: 10px 12px; border-radius: var(--radius); min-height: 44px; display: inline-flex; align-items: center;
-  white-space: nowrap; flex: none;
 }
 .app-nav a:hover { background: var(--surface-hover); color: var(--text); }
 .app-nav a.active { background: var(--surface-action); color: var(--text); }
@@ -70,33 +66,8 @@
 
 footer { text-align: center; border-top: 1px solid var(--line); padding: 25px; color: var(--text-faint); font-size: var(--fs-xs); }
 
-/* Staff nav has eight items plus the user chip: compact it before it can
-   wrap onto a second line (Students used to drop below the header rule). */
-@media (max-width: 1500px) {
-  .topbar { padding: 0 24px; }
-  .app-nav { gap: 2px; }
-  .app-nav a { padding: 9px 8px; }
-}
-@media (max-width: 1180px) {
-  .topbar { padding: 0 16px; gap: 10px; }
-  .brand small { display: none; }
-  .app-nav a { font-size: 12px; padding: 8px 6px; }
-  .user-chip { max-width: 160px; }
-}
-@media (max-width: 900px) {
-  .brand strong { display: none; }
-  .app-nav { justify-content: flex-start; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
-  .app-nav::-webkit-scrollbar { display: none; }
-  .app-nav .nav-dropdown { position: static; }
-  .app-nav .nav-submenu { position: fixed; top: 68px; left: 16px; }
-  .user-chip { max-width: 132px; }
-}
-
 @media (max-width: 600px) {
   .topbar { padding: 0 16px; height: auto; min-height: 76px; flex-wrap: wrap; gap: 8px; padding-top: 10px; padding-bottom: 10px; }
-  .brand strong { display: block; }
-  .app-nav { order: 3; flex-basis: 100%; }
-  .app-nav .nav-submenu { top: 124px; }
   .container { padding: 38px 16px 55px; }
   .hero { min-height: 180px; }
   .section-head h2 { font-size: 22px; }

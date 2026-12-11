@@ -400,25 +400,8 @@
         <div class="table-scroll"><table><thead><tr><th scope="col">Fine</th><th scope="col">Loan</th><th scope="col">Book</th><th scope="col">Amount</th><th scope="col">Paid</th><th scope="col">Balance</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody id="desk-fines-body"></tbody></table></div>
         <p id="desk-fines-empty" class="empty-line">Enter a member ID to look up fines.</p>
       </section>
-      <section id="view-student-reports" class="catalogue view" aria-labelledby="student-reports-title">
-        <div class="section-head"><div><h2 id="student-reports-title">Reports</h2><p class="view-sub">Reports received from students, newest first. Students submit them from their panel; resolve them here.</p></div></div>
-        <div class="form-grid">
-          <label>Status<select id="student-reports-filter">
-            <option value="UNRESOLVED" selected>Unresolved</option>
-            <option value="RESOLVED">Resolved</option>
-            <option value="">All</option><option value="NEW">New</option>
-            <option value="READ">Read</option>
-          </select></label>
-          <button id="student-reports-refresh" type="button" class="btn btn-secondary">Refresh</button>
-        </div>
-        <p id="student-reports-counts" class="message" role="status"></p>
-        <p id="student-reports-message" class="message" role="status"></p>
-        <div class="table-scroll"><table><thead><tr><th scope="col">From</th><th scope="col">Subject</th><th scope="col">Report</th><th scope="col">Attachment</th><th scope="col">Submitted</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody id="student-reports-body"></tbody></table></div>
-        <p id="student-reports-empty" class="empty-line" hidden>No reports in this group.</p>
-      </section>
-
       <section id="view-reports" class="catalogue view" aria-labelledby="reports-title">
-        <div class="section-head"><div><h2 id="reports-title">Library summaries</h2><p class="view-sub">Library activity summaries (available books, overdue books, fines and more).</p></div></div>
+        <div class="section-head"><div><h2 id="reports-title">Library reports</h2><p class="view-sub">Library activity summaries.</p></div></div>
         <div class="form-grid">
           <label>Report<select id="report-type"></select></label>
           <button id="report-view" type="button" class="btn">View</button>
@@ -426,6 +409,20 @@
         </div>
         <div class="table-scroll"><table><thead id="report-head"></thead><tbody id="report-body"></tbody></table></div>
         <p id="report-empty" class="empty-line">Choose a report, then select View.</p>
+      </section>
+
+      <section id="view-student-reports" class="catalogue view" aria-labelledby="student-reports-title">
+        <div class="section-head"><div><h2 id="student-reports-title">Student reports</h2><p class="view-sub">Reports submitted by students, newest first.</p></div></div>
+        <div class="form-grid">
+          <label>Status<select id="student-reports-filter">
+            <option value="">All</option><option value="NEW">New</option>
+            <option value="READ">Read</option><option value="RESOLVED">Resolved</option>
+          </select></label>
+          <button id="student-reports-refresh" type="button" class="btn btn-secondary">Refresh</button>
+        </div>
+        <p id="student-reports-message" class="message" role="status"></p>
+        <div class="table-scroll"><table><thead><tr><th scope="col">From</th><th scope="col">Subject</th><th scope="col">Report</th><th scope="col">Attachment</th><th scope="col">Submitted</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody id="student-reports-body"></tbody></table></div>
+        <p id="student-reports-empty" class="empty-line" hidden>No student reports yet.</p>
       </section>
     </div>
 
@@ -506,14 +503,14 @@
 
       <h3 id="student-form-title">Add a student record</h3>
       <form id="student-form" class="form-grid" autocomplete="off">
-        <label>Student ID<input name="studentId" maxlength="8" autocomplete="off" required placeholder="e.g. C251040" title="IIUC ID: department prefix + year + semester 1/3 + 3-digit roll, e.g. C251040"></label>
+        <label>Student ID<input name="studentId" maxlength="30" autocomplete="off" required></label>
         <label>Full name<input name="fullName" maxlength="150" autocomplete="off" required></label>
         <label>Department<select id="student-department" name="departmentId" required><option value="">Choose department</option></select></label>
         <label>Batch<input name="batch" maxlength="30"></label>
         <label>Admission session<select name="academicSession" required><option value="">Choose session</option><option>Spring</option><option>Autumn</option></select></label>
         <label>Email<input name="email" type="email" maxlength="150" autocomplete="off"></label>
         <label>Phone<input name="phone" maxlength="25" autocomplete="off"></label>
-        <label>Admission year<input name="admissionYear" type="number" min="2015" required></label>
+        <label>Admission year<input name="admissionYear" type="number" min="2015" max="2100" required></label>
         <label>Enrollment status<select name="enrollmentStatus"><option value="">ENROLLED (default)</option><option>ENROLLED</option><option>GRADUATED</option><option>DROPPED</option><option>SUSPENDED</option></select></label>
         <button type="submit" class="btn">Save student</button>
         <button id="student-cancel-edit" type="button" class="btn btn-secondary" hidden>Cancel edit</button>

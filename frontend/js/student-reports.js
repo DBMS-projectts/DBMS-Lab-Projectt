@@ -1,6 +1,6 @@
-/* One Reports flow: members submit text and/or a DOC/PDF/TXT attachment
-   from their panel; staff receive them in the admin Reports inbox and
-   mark them resolved. Library summaries sit below the inbox. */
+/* Student-submitted reports: members submit text and/or a DOC/PDF/TXT
+   attachment from their panel; staff read them in the Student reports
+   inbox. Separate from the library summary reports. */
 import { api, apiBlob, apiUpload } from "./api.js";
 import { state, isStaff } from "./state.js";
 import { $, actionButton, el, orDash, setText, textRow, withBusy } from "./ui.js";
@@ -47,31 +47,17 @@ export async function refreshMyReports() {
     body.closest(".table-scroll").hidden = reports.length === 0;
     reports.forEach(report => {
       const row = textRow([report.subject, formatWhen(report.createdAt)]);
-      row.append(attachmentCell(report), el("td", null, statusLabel(report.status)));
+      row.append(attachmentCell(report), el("td", null, report.status));
       body.append(row);
     });
   } catch (_) { /* message area stays as-is; form still usable */ }
-}
-
-function statusLabel(status) {
-  if (status === "RESOLVED") return "Resolved";
-  if (status === "READ") return "Unresolved (read)";
-  return "Unresolved (new)";
 }
 
 export async function refreshStudentReports() {
   if (!state.me || !isStaff()) return;
   const filter = $("student-reports-filter").value;
   try {
-    const all = await api("/reports/student");
-    const unresolved = all.filter(report => report.status !== "RESOLVED");
-    const resolved = all.filter(report => report.status === "RESOLVED");
-    setText($("student-reports-counts"),
-      unresolved.length + " unresolved · " + resolved.length + " resolved");
-    const reports = filter === "UNRESOLVED" ? unresolved
-      : filter === "RESOLVED" ? resolved
-      : filter ? all.filter(report => report.status === filter)
-      : all;
+    const reports = await api("/reports/student" + (filter ? "?status=" + filter : ""));
     const body = $("student-reports-body");
     body.replaceChildren();
     $("student-reports-empty").hidden = reports.length > 0;
@@ -84,7 +70,7 @@ export async function refreshStudentReports() {
       ]);
       row.append(attachmentCell(report),
         el("td", null, formatWhen(report.createdAt)),
-        el("td", null, statusLabel(report.status)));
+        el("td", null, report.status));
       const actions = el("td");
       if (report.status === "NEW") {
         actions.append(actionButton("Mark read", () => setStatus(report.id, "READ")));
@@ -97,7 +83,7 @@ export async function refreshStudentReports() {
     });
     setText($("student-reports-message"), "");
   } catch (error) {
-    setText($("student-reports-message"), "Could not load reports: " + error.message);
+    setText($("student-reports-message"), "Could not load student reports: " + error.message);
   }
 }
 

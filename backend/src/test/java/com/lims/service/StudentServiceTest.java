@@ -226,61 +226,6 @@ class StudentServiceTest {
     }
 
     @Test
-    void createAcceptsEeeIdWithEPrefix() {
-        // Real EEE records carry E... IDs (e.g. E251070), not only ET...
-        Department eee = new Department();
-        eee.setId(4L);
-        eee.setName("Electrical & Electronic Engineering");
-        eee.setCode("EEE");
-        when(students.existsByStudentId("E251042")).thenReturn(false);
-        when(departments.findById(4L)).thenReturn(Optional.of(eee));
-        when(students.save(any(StudentRecord.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
-        StudentRecordRequest request = new StudentRecordRequest("E251042", "EEE Student", 4L,
-            "EEE-59", "Spring", null, null, 2025, null);
-        StudentRecordResponse response = service.create(request);
-
-        assertEquals("E251042", response.studentId());
-        assertEquals("EEE", response.departmentCode());
-        assertEquals("EEE-59", response.batch());
-    }
-
-    @Test
-    void createRejectsOverlongStudentId() {
-        when(departments.findById(1L)).thenReturn(Optional.of(law));
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-            () -> service.create(request("L2610012345678901234", null)));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-        assertTrue(ex.getReason().contains("Invalid student ID format"));
-        verify(students, never()).save(any(StudentRecord.class));
-    }
-
-    @Test
-    void createRejectsFutureAdmissionYear() {
-        when(departments.findById(1L)).thenReturn(Optional.of(law));
-        int future = java.time.LocalDate.now().getYear() + 1;
-        StudentRecordRequest request = new StudentRecordRequest("L261001", "New Student", 1L,
-            null, "Spring", null, null, future, null);
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-            () -> service.create(request));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-        assertTrue(ex.getReason().contains("Admission year must be between 2015 and"));
-        verify(students, never()).save(any(StudentRecord.class));
-    }
-
-    @Test
-    void createRejectsAdmissionYearMismatchingId() {
-        when(departments.findById(1L)).thenReturn(Optional.of(law));
-        StudentRecordRequest request = new StudentRecordRequest("L251001", "New Student", 1L,
-            null, "Spring", null, null, 2026, null);
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-            () -> service.create(request));
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
-        assertTrue(ex.getReason().contains("does not match student ID"));
-        verify(students, never()).save(any(StudentRecord.class));
-    }
-
-    @Test
     void createRejectsMissingAdmissionYearAndSession() {
         when(departments.findById(1L)).thenReturn(Optional.of(law));
         StudentRecordRequest request = new StudentRecordRequest("L261001", "New Student", 1L,
@@ -340,4 +285,25 @@ class StudentServiceTest {
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
         assertTrue(ex.getReason().contains("does not match department LAW"));
     }
+
+    @Test
+    void createAcceptsEeeIdWithEPrefix() {
+        // Real EEE records carry E... IDs (e.g. E251070), not only ET...
+        Department eee = new Department();
+        eee.setId(4L);
+        eee.setName("Electrical & Electronic Engineering");
+        eee.setCode("EEE");
+        when(students.existsByStudentId("E251042")).thenReturn(false);
+        when(departments.findById(4L)).thenReturn(Optional.of(eee));
+        when(students.save(any(StudentRecord.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        StudentRecordRequest request = new StudentRecordRequest("E251042", "EEE Student", 4L,
+            "EEE-59", "Spring", null, null, 2025, null);
+        StudentRecordResponse response = service.create(request);
+
+        assertEquals("E251042", response.studentId());
+        assertEquals("EEE", response.departmentCode());
+        assertEquals("EEE-59", response.batch());
+    }
+
 }

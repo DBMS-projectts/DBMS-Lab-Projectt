@@ -12,26 +12,11 @@ function resetForm() {
   $("dept-form").reset();
 }
 
-/* The student form/filter selects are fed only by the full (unfiltered)
-   department list. If that fetch fails during a backend deploy/cold start,
-   the selects must not stay empty for the whole session: callers retry via
-   ensureDepartmentOptions() when the Students view opens or a select is
-   focused, and the failure is shown instead of swallowed. */
-export function departmentOptionsMissing() {
-  const select = $("student-department");
-  return !select || select.options.length <= 1;
-}
-
-export async function ensureDepartmentOptions() {
-  if (departmentOptionsMissing()) await loadDepartments(true);
-}
-
-export async function loadDepartments(fullListOnly = false) {
-  const q = fullListOnly ? "" : $("dept-search").value.trim();
+export async function loadDepartments() {
+  const q = $("dept-search").value.trim();
   try {
     const rows = await api("/departments" + (q ? "?q=" + encodeURIComponent(q) : ""));
     if (!q) emit("patron:departments-loaded", rows);   // full list feeds the student selects
-    else if (departmentOptionsMissing()) ensureDepartmentOptions();
     const body = $("dept-table-body");
     body.replaceChildren();
     rows.forEach(dept => {
@@ -47,12 +32,7 @@ export async function loadDepartments(fullListOnly = false) {
     body.closest(".table-scroll").hidden = rows.length === 0;
     $("dept-table-empty").hidden = rows.length !== 0;
   } catch (error) {
-    showPatronMessage("Departments failed: " + error.message
-      + " Reopen the Students page or click the Department field to retry.");
-    const select = $("student-department");
-    if (select && select.options.length <= 1 && select.options[0]) {
-      select.options[0].text = "Departments failed to load — click to retry";
-    }
+    showPatronMessage("Departments failed: " + error.message);
   }
 }
 
