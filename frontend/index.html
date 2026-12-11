@@ -400,8 +400,25 @@
         <div class="table-scroll"><table><thead><tr><th scope="col">Fine</th><th scope="col">Loan</th><th scope="col">Book</th><th scope="col">Amount</th><th scope="col">Paid</th><th scope="col">Balance</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody id="desk-fines-body"></tbody></table></div>
         <p id="desk-fines-empty" class="empty-line">Enter a member ID to look up fines.</p>
       </section>
+      <section id="view-student-reports" class="catalogue view" aria-labelledby="student-reports-title">
+        <div class="section-head"><div><h2 id="student-reports-title">Reports</h2><p class="view-sub">Reports received from students, newest first. Students submit them from their panel; resolve them here.</p></div></div>
+        <div class="form-grid">
+          <label>Status<select id="student-reports-filter">
+            <option value="UNRESOLVED" selected>Unresolved</option>
+            <option value="RESOLVED">Resolved</option>
+            <option value="">All</option><option value="NEW">New</option>
+            <option value="READ">Read</option>
+          </select></label>
+          <button id="student-reports-refresh" type="button" class="btn btn-secondary">Refresh</button>
+        </div>
+        <p id="student-reports-counts" class="message" role="status"></p>
+        <p id="student-reports-message" class="message" role="status"></p>
+        <div class="table-scroll"><table><thead><tr><th scope="col">From</th><th scope="col">Subject</th><th scope="col">Report</th><th scope="col">Attachment</th><th scope="col">Submitted</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody id="student-reports-body"></tbody></table></div>
+        <p id="student-reports-empty" class="empty-line" hidden>No reports in this group.</p>
+      </section>
+
       <section id="view-reports" class="catalogue view" aria-labelledby="reports-title">
-        <div class="section-head"><div><h2 id="reports-title">Library reports</h2><p class="view-sub">Library activity summaries.</p></div></div>
+        <div class="section-head"><div><h2 id="reports-title">Library summaries</h2><p class="view-sub">Library activity summaries (available books, overdue books, fines and more).</p></div></div>
         <div class="form-grid">
           <label>Report<select id="report-type"></select></label>
           <button id="report-view" type="button" class="btn">View</button>
@@ -409,20 +426,6 @@
         </div>
         <div class="table-scroll"><table><thead id="report-head"></thead><tbody id="report-body"></tbody></table></div>
         <p id="report-empty" class="empty-line">Choose a report, then select View.</p>
-      </section>
-
-      <section id="view-student-reports" class="catalogue view" aria-labelledby="student-reports-title">
-        <div class="section-head"><div><h2 id="student-reports-title">Student reports</h2><p class="view-sub">Reports submitted by students, newest first.</p></div></div>
-        <div class="form-grid">
-          <label>Status<select id="student-reports-filter">
-            <option value="">All</option><option value="NEW">New</option>
-            <option value="READ">Read</option><option value="RESOLVED">Resolved</option>
-          </select></label>
-          <button id="student-reports-refresh" type="button" class="btn btn-secondary">Refresh</button>
-        </div>
-        <p id="student-reports-message" class="message" role="status"></p>
-        <div class="table-scroll"><table><thead><tr><th scope="col">From</th><th scope="col">Subject</th><th scope="col">Report</th><th scope="col">Attachment</th><th scope="col">Submitted</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody id="student-reports-body"></tbody></table></div>
-        <p id="student-reports-empty" class="empty-line" hidden>No student reports yet.</p>
       </section>
     </div>
 

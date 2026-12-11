@@ -294,7 +294,7 @@ export function initCirculation() {
   $("issue-form").addEventListener("submit", deskIssue);
   $("fine-lookup-form").addEventListener("submit", fineLookup);
   window.addEventListener("hashchange", () => {
-    if (window.location.hash === "#/reports" && isStaff()) loadReportTypes();
+    if ((window.location.hash === "#/reports" || window.location.hash === "#/studentreports") && isStaff()) loadReportTypes();
   });
   $("report-view").addEventListener("click", viewReport);
   $("report-download").addEventListener("click", downloadReport);
