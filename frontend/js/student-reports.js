@@ -1,9 +1,9 @@
 /* One Reports flow: members submit text and/or a DOC/PDF/TXT attachment
    from their panel; staff receive them in the admin Reports inbox and
-   mark them resolved. Library summaries sit below the inbox. */
+   mark them read or solved. Library summaries sit below the inbox. */
 import { api, apiBlob, apiUpload } from "./api.js";
 import { state, isStaff } from "./state.js";
-import { $, actionButton, el, orDash, setText, textRow, withBusy } from "./ui.js";
+import { $, actionButton, el, setText, textRow, withBusy } from "./ui.js";
 
 function formatWhen(value) {
   if (!value) return "–";
@@ -26,14 +26,42 @@ async function downloadAttachment(report) {
 }
 
 function attachmentCell(report) {
-  const cell = el("td");
+  const cell = el("td", "report-attachment");
   if (report.hasAttachment) {
-    cell.append(actionButton(report.attachmentFilename || "Download",
+    const chip = actionButton(report.attachmentFilename || "Download",
       () => downloadAttachment(report).catch(error =>
-        setText($("student-reports-message"), error.message))));
+        setText($("student-reports-message"), error.message)));
+    chip.classList.add("attachment-chip");
+    chip.title = "Download attachment";
+    cell.append(chip);
   } else {
     cell.textContent = "–";
   }
+  return cell;
+}
+
+function statusBadge(status) {
+  const kind = status === "RESOLVED" ? "solved"
+    : status === "READ" ? "read" : "not-solved";
+  return el("span", "report-status report-status-" + kind, statusLabel(status));
+}
+
+function reportBodyCell(report) {
+  const cell = el("td", "report-body");
+  const body = (report.body || "").trim();
+  if (!body) {
+    cell.textContent = "–";
+    return cell;
+  }
+  if (body.length <= 120) {
+    cell.textContent = body;
+    return cell;
+  }
+  const details = el("details", "report-body-details");
+  const summary = el("summary", null, body.slice(0, 117).trimEnd() + "…");
+  summary.title = "Show full report";
+  details.append(summary, el("p", null, body));
+  cell.append(details);
   return cell;
 }
 
@@ -47,16 +75,18 @@ export async function refreshMyReports() {
     body.closest(".table-scroll").hidden = reports.length === 0;
     reports.forEach(report => {
       const row = textRow([report.subject, formatWhen(report.createdAt)]);
-      row.append(attachmentCell(report), el("td", null, statusLabel(report.status)));
+      const status = el("td");
+      status.append(statusBadge(report.status));
+      row.append(attachmentCell(report), status);
       body.append(row);
     });
   } catch (_) { /* message area stays as-is; form still usable */ }
 }
 
 function statusLabel(status) {
-  if (status === "RESOLVED") return "Resolved";
-  if (status === "READ") return "Unresolved (read)";
-  return "Unresolved (new)";
+  if (status === "RESOLVED") return "Solved";
+  if (status === "READ") return "Read";
+  return "Not solved";
 }
 
 export async function refreshStudentReports() {
@@ -64,33 +94,37 @@ export async function refreshStudentReports() {
   const filter = $("student-reports-filter").value;
   try {
     const all = await api("/reports/student");
-    const unresolved = all.filter(report => report.status !== "RESOLVED");
-    const resolved = all.filter(report => report.status === "RESOLVED");
+    const count = status => all.filter(report => report.status === status).length;
     setText($("student-reports-counts"),
-      unresolved.length + " unresolved · " + resolved.length + " resolved");
-    const reports = filter === "UNRESOLVED" ? unresolved
-      : filter === "RESOLVED" ? resolved
-      : filter ? all.filter(report => report.status === filter)
-      : all;
+      count("NEW") + " not solved · " + count("READ") + " read · "
+      + count("RESOLVED") + " solved");
+    const reports = filter ? all.filter(report => report.status === filter) : all;
     const body = $("student-reports-body");
     body.replaceChildren();
     $("student-reports-empty").hidden = reports.length > 0;
     body.closest(".table-scroll").hidden = reports.length === 0;
     reports.forEach(report => {
-      const row = textRow([
-        (report.reporterName || "") + " (" + (report.reporterEmail || "") + ")",
-        report.subject,
-        orDash(report.body)
-      ]);
-      row.append(attachmentCell(report),
-        el("td", null, formatWhen(report.createdAt)),
-        el("td", null, statusLabel(report.status)));
-      const actions = el("td");
-      if (report.status === "NEW") {
+      const row = el("tr");
+      const from = el("td", "report-from");
+      from.append(el("strong", null, report.reporterName || "–"),
+        el("span", "report-from-email", report.reporterEmail || ""));
+      const status = el("td");
+      status.append(statusBadge(report.status));
+      row.append(from,
+        el("td", "report-subject", report.subject),
+        reportBodyCell(report),
+        attachmentCell(report),
+        el("td", "report-submitted", formatWhen(report.createdAt)),
+        status);
+      const actions = el("td", "report-actions");
+      if (report.status !== "READ") {
         actions.append(actionButton("Mark read", () => setStatus(report.id, "READ")));
       }
       if (report.status !== "RESOLVED") {
-        actions.append(actionButton("Resolve", () => setStatus(report.id, "RESOLVED")));
+        actions.append(actionButton("Mark solved", () => setStatus(report.id, "RESOLVED")));
+      }
+      if (report.status !== "NEW") {
+        actions.append(actionButton("Mark not solved", () => setStatus(report.id, "NEW")));
       }
       row.append(actions);
       body.append(row);
