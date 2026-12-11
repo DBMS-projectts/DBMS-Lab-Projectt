@@ -169,7 +169,7 @@
 
       <section id="admin-panel" class="admin-panel" hidden aria-labelledby="admin-title">
         <h2 id="admin-title">Add a book</h2>
-        <form id="book-form" class="form-grid">
+        <form id="book-form" class="form-grid" autocomplete="off">
           <label>ISBN<input name="isbn" maxlength="20" required></label>
           <label>Book title<input name="title" maxlength="255" required></label>
           <label>Edition<input name="edition" maxlength="50"></label>
@@ -324,7 +324,7 @@
       <section id="view-desk" class="catalogue view" aria-labelledby="circulation-title">
         <div class="section-head"><div><h2 id="circulation-title">Circulation desk</h2><p class="view-sub">Issue and return books at the desk.</p></div></div>
         <h3>Issue a book</h3>
-        <form id="issue-form" class="form-grid">
+        <form id="issue-form" class="form-grid" autocomplete="off">
           <label>Member ID<input name="memberId" type="number" min="1" required></label>
           <label>Accession number<input name="accession" required placeholder="e.g. ACC-0001"></label>
           <button type="submit" class="btn">Issue</button>
@@ -335,7 +335,7 @@
       </section>
       <section id="view-desk-fines" class="catalogue view" aria-labelledby="desk-fines-title">
         <div class="section-head"><div><h2 id="desk-fines-title">Member fines</h2><p class="view-sub">Look up a member's fines and record payments or waivers.</p></div></div>
-        <form id="fine-lookup-form" class="form-grid">
+        <form id="fine-lookup-form" class="form-grid" autocomplete="off">
           <label>Member ID<input name="memberId" type="number" min="1" required></label>
           <button type="submit" class="btn">Look up fines</button>
         </form>
@@ -371,7 +371,7 @@
       <p id="dept-analytics-empty" class="empty-line" hidden>No department data yet.</p>
 
       <h3>Departments</h3>
-      <form id="dept-search-form" class="search" role="search"><span aria-hidden="true">⌕</span><input id="dept-search" type="search" placeholder="Search departments…" aria-label="Search departments"></form>
+      <form id="dept-search-form" class="search" role="search" autocomplete="off"><span aria-hidden="true">⌕</span><input id="dept-search" type="search" placeholder="Search departments…" aria-label="Search departments"></form>
       <div class="table-scroll">
         <table class="data-table">
           <caption class="sr-only">Departments</caption>
@@ -381,7 +381,7 @@
       </div>
       <p id="dept-table-empty" class="empty-line" hidden>No departments found.</p>
       <h3 id="dept-form-title">Add a department</h3>
-      <form id="dept-form" class="form-grid">
+      <form id="dept-form" class="form-grid" autocomplete="off">
         <label>Department name<input name="name" maxlength="150" required></label>
         <label>Code<input name="code" maxlength="20" required></label>
         <label>Description<input name="description" maxlength="255"></label>
@@ -390,7 +390,7 @@
       </form>
 
       <h3>Student directory</h3>
-      <form id="student-filter-form" class="form-grid">
+      <form id="student-filter-form" class="form-grid" autocomplete="off">
         <label>Search (name or student ID)<input name="q" type="search"></label>
         <label>Department<select id="student-filter-department" name="departmentId"><option value="">All departments</option></select></label>
         <label>Batch<input name="batch" maxlength="30"></label>
@@ -413,16 +413,16 @@
 
       <div id="link-panel" class="subpanel" hidden>
         <p id="link-text"></p>
-        <label>Member ID<input id="link-member-id" type="number" min="1"></label>
+        <label>Member ID<input id="link-member-id" type="number" min="1" autocomplete="off"></label>
         <button id="link-confirm" type="button" class="btn">Link</button>
         <button id="link-cancel" type="button" class="btn btn-secondary">Cancel</button>
       </div>
       <div id="member-panel" class="subpanel" hidden>
         <h3 id="member-panel-title">Create member</h3>
-        <form id="member-form" class="form-grid">
-          <label>Full name<input name="fullName" maxlength="150" required></label>
-          <label>Email<input name="email" type="email" maxlength="150" required></label>
-          <label>Phone<input name="phone" maxlength="25"></label>
+        <form id="member-form" class="form-grid" autocomplete="off">
+          <label>Full name<input name="fullName" maxlength="150" autocomplete="off" required></label>
+          <label>Email<input name="email" type="email" maxlength="150" autocomplete="off" required></label>
+          <label>Phone<input name="phone" maxlength="25" autocomplete="off"></label>
           <label>Member type<select name="memberTypeName"></select></label>
           <label>Password (set by librarian)<input name="password" type="password" autocomplete="new-password" required></label>
           <button type="submit" class="btn">Create member &amp; link</button>
@@ -431,14 +431,14 @@
       </div>
 
       <h3 id="student-form-title">Add a student record</h3>
-      <form id="student-form" class="form-grid">
-        <label>Student ID<input name="studentId" maxlength="30" required></label>
-        <label>Full name<input name="fullName" maxlength="150" required></label>
+      <form id="student-form" class="form-grid" autocomplete="off">
+        <label>Student ID<input name="studentId" maxlength="30" autocomplete="off" required></label>
+        <label>Full name<input name="fullName" maxlength="150" autocomplete="off" required></label>
         <label>Department<select id="student-department" name="departmentId" required><option value="">Choose department</option></select></label>
         <label>Batch<input name="batch" maxlength="30"></label>
         <label>Academic session<input name="academicSession" maxlength="30"></label>
-        <label>Email<input name="email" type="email" maxlength="150"></label>
-        <label>Phone<input name="phone" maxlength="25"></label>
+        <label>Email<input name="email" type="email" maxlength="150" autocomplete="off"></label>
+        <label>Phone<input name="phone" maxlength="25" autocomplete="off"></label>
         <label>Admission year<input name="admissionYear" type="number" min="1950" max="2100"></label>
         <label>Enrollment status<select name="enrollmentStatus"><option value="">ENROLLED (default)</option><option>ENROLLED</option><option>GRADUATED</option><option>DROPPED</option><option>SUSPENDED</option></select></label>
         <button type="submit" class="btn">Save student</button>
@@ -446,7 +446,7 @@
       </form>
 
       <h3>Import students (Excel / CSV)</h3>
-      <form id="import-form" class="form-grid">
+      <form id="import-form" class="form-grid" autocomplete="off">
         <label>File (.xlsx, .xls or .csv, max 5 MB)<input id="import-file" type="file" accept=".csv,.xls,.xlsx" required></label>
         <details><summary>Advanced: column mapping (JSON)</summary>
           <label>Mapping, e.g. {"studentId":"Reg No","fullName":"Student Name","department":"Dept Code"}<textarea id="import-mapping" rows="3"></textarea></label>
