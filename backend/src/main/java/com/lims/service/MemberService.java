@@ -21,9 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -165,20 +163,22 @@ public class MemberService {
         if (file == null || file.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "CSV file is required");
         }
-        List<String> lines = new ArrayList<>();
-        try (BufferedReader reader = new BufferedReader(
-                new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                lines.add(line);
-            }
+        String content;
+        try {
+            content = new String(file.getBytes(), StandardCharsets.UTF_8);
         } catch (IOException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Could not read the uploaded file");
         }
-        if (lines.isEmpty()) {
+        // Excel exports often start with a UTF-8 BOM; without stripping it
+        // the first header cell is "\uFEFFfull_name" and every import fails.
+        if (content.startsWith("\uFEFF")) {
+            content = content.substring(1);
+        }
+        List<List<String>> rows = parseCsv(content);
+        if (rows.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "CSV file is empty");
         }
-        Map<String, Integer> columns = headerIndex(lines.get(0));
+        Map<String, Integer> columns = headerIndex(rows.get(0));
         for (String required : List.of("full_name", "email", "member_type")) {
             if (!columns.containsKey(required)) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
@@ -190,13 +190,12 @@ public class MemberService {
         int skipped = 0;
         List<String> errors = new ArrayList<>();
         Set<String> seenInFile = new HashSet<>();
-        for (int i = 1; i < lines.size(); i++) {
-            String raw = lines.get(i);
-            if (raw == null || raw.isBlank()) {
+        for (int i = 1; i < rows.size(); i++) {
+            List<String> cells = rows.get(i);
+            if (cells.stream().allMatch(String::isBlank)) {
                 continue;
             }
             int lineNumber = i + 1;
-            String[] cells = raw.split(",", -1);
             String fullName = cell(cells, columns.get("full_name"));
             String email = cell(cells, columns.get("email"));
             String phone = columns.containsKey("phone") ? cell(cells, columns.get("phone")) : null;
@@ -209,7 +208,17 @@ public class MemberService {
                 continue;
             }
             String normalizedEmail = email.toLowerCase();
-            if (!seenInFile.add(normalizedEmail) || users.existsByEmail(normalizedEmail)) {
+            // Validate before creating anything: an invalid email used to
+            // become a login that can never sign in or reset its password,
+            // and an over-long field failed at the database and rolled
+            // back the whole import instead of skipping one row.
+            String invalid = validateImportRow(fullName, normalizedEmail, phone);
+            if (invalid != null) {
+                skipped++;
+                addError(errors, "Line " + lineNumber + ": " + invalid);
+                continue;
+            }
+            if (seenInFile.contains(normalizedEmail) || users.existsByEmail(normalizedEmail)) {
                 skipped++;
                 addError(errors, "Line " + lineNumber + ": duplicate email " + normalizedEmail + " skipped");
                 continue;
@@ -232,12 +241,79 @@ public class MemberService {
                     continue;
                 }
             }
+            // Only a row that will actually be created marks the email as
+            // seen, so a valid later row is not lost to an invalid first one.
+            seenInFile.add(normalizedEmail);
             User user = newUser(fullName, normalizedEmail, randomInitialPassword(), phone,
                 roleFor(memberType.getTypeName()));
             newMember(user, memberType, joinDate);
             created++;
         }
         return new ImportResult(created, skipped, errors);
+    }
+
+    private static final java.util.regex.Pattern IMPORT_EMAIL =
+        java.util.regex.Pattern.compile("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$");
+
+    /** Same field limits MemberCreateRequest enforces for single creates. */
+    private static String validateImportRow(String fullName, String email, String phone) {
+        if (fullName.length() > 120) {
+            return "full_name is longer than 120 characters";
+        }
+        if (email.length() > 150 || !IMPORT_EMAIL.matcher(email).matches()) {
+            return "invalid email " + email;
+        }
+        if (phone != null && phone.length() > 25) {
+            return "phone is longer than 25 characters";
+        }
+        return null;
+    }
+
+    /**
+     * Minimal RFC 4180 reader: quoted cells may contain commas, quotes
+     * (doubled) and newlines. The old split(",") shifted every column
+     * after a name like "Hasan, Rakibul" and imported garbage.
+     */
+    private static List<List<String>> parseCsv(String content) {
+        List<List<String>> rows = new ArrayList<>();
+        List<String> row = new ArrayList<>();
+        StringBuilder cell = new StringBuilder();
+        boolean inQuotes = false;
+        for (int i = 0; i < content.length(); i++) {
+            char c = content.charAt(i);
+            if (inQuotes) {
+                if (c == '"') {
+                    if (i + 1 < content.length() && content.charAt(i + 1) == '"') {
+                        cell.append('"');
+                        i++;
+                    } else {
+                        inQuotes = false;
+                    }
+                } else {
+                    cell.append(c);
+                }
+            } else if (c == '"' && cell.length() == 0) {
+                inQuotes = true;
+            } else if (c == ',') {
+                row.add(cell.toString());
+                cell.setLength(0);
+            } else if (c == '\n' || c == '\r') {
+                if (c == '\r' && i + 1 < content.length() && content.charAt(i + 1) == '\n') {
+                    i++;
+                }
+                row.add(cell.toString());
+                cell.setLength(0);
+                rows.add(row);
+                row = new ArrayList<>();
+            } else {
+                cell.append(c);
+            }
+        }
+        if (cell.length() > 0 || !row.isEmpty()) {
+            row.add(cell.toString());
+            rows.add(row);
+        }
+        return rows;
     }
 
     /**
@@ -376,20 +452,19 @@ public class MemberService {
         );
     }
 
-    private static Map<String, Integer> headerIndex(String headerLine) {
+    private static Map<String, Integer> headerIndex(List<String> headerCells) {
         Map<String, Integer> index = new HashMap<>();
-        String[] cells = headerLine.split(",", -1);
-        for (int i = 0; i < cells.length; i++) {
-            index.put(cells[i].trim().toLowerCase(), i);
+        for (int i = 0; i < headerCells.size(); i++) {
+            index.put(headerCells.get(i).trim().toLowerCase(), i);
         }
         return index;
     }
 
-    private static String cell(String[] cells, int index) {
-        if (index < 0 || index >= cells.length) {
+    private static String cell(List<String> cells, int index) {
+        if (index < 0 || index >= cells.size()) {
             return null;
         }
-        String value = cells[index].trim();
+        String value = cells.get(index).trim();
         return value.isEmpty() ? null : value;
     }
 
