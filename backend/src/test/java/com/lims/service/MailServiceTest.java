@@ -14,7 +14,15 @@ import org.springframework.mail.MailAuthenticationException;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSender;
 
+import com.sun.net.httpserver.HttpServer;
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.nio.charset.StandardCharsets;
 import java.util.Properties;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -38,7 +46,7 @@ class MailServiceTest {
     @Mock private JavaMailSender sender;
 
     private MailService service(String host) {
-        return new MailService(provider, host, "library@iiuc.ac.bd");
+        return new MailService(provider, host, "library@iiuc.ac.bd", "");
     }
 
     private void stubSender() {
@@ -123,5 +131,68 @@ class MailServiceTest {
 
         verify(sender, never()).createMimeMessage();
         verify(sender, never()).send(any(MimeMessage.class));
+    }
+
+    /**
+     * Brevo transport against a local stub: the API key travels in the
+     * api-key header, the JSON payload carries sender/recipient/subject
+     * and the code, and SMTP is never touched even with a host configured
+     * (production sets BREVO_API_KEY precisely because SMTP is blocked).
+     */
+    @Test
+    void brevoKeySendsOverHttpAndSkipsSmtp() throws Exception {
+        AtomicReference<String> apiKey = new AtomicReference<>();
+        AtomicReference<String> body = new AtomicReference<>();
+        HttpServer server = stubBrevo(201, apiKey, body);
+        try {
+            MailService service = new MailService(provider, "smtp.gmail.com",
+                "library@iiuc.ac.bd", "test-brevo-key", HttpClient.newHttpClient(),
+                URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/v3/smtp/email"));
+
+            service.sendVerificationCode(
+                "a@ugrad.iiuc.ac.bd", "123456", VerificationService.PURPOSE_REGISTER, "A Student");
+
+            assertEquals("test-brevo-key", apiKey.get());
+            assertTrue(body.get().contains("\"email\":\"library@iiuc.ac.bd\""), body.get());
+            assertTrue(body.get().contains("\"email\":\"a@ugrad.iiuc.ac.bd\""), body.get());
+            assertTrue(body.get().contains("Your LIMS Registration Verification Code"), body.get());
+            assertTrue(body.get().contains("123456"), body.get());
+            verify(sender, never()).send(any(MimeMessage.class));
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void brevoRejectionPropagatesAsMailSendException() throws Exception {
+        HttpServer server = stubBrevo(401, new AtomicReference<>(), new AtomicReference<>());
+        try {
+            MailService service = new MailService(provider, "",
+                "library@iiuc.ac.bd", "bad-key", HttpClient.newHttpClient(),
+                URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/v3/smtp/email"));
+
+            MailSendException ex = assertThrows(MailSendException.class,
+                () -> service.sendVerificationCode(
+                    "a@ugrad.iiuc.ac.bd", "123456", VerificationService.PURPOSE_REGISTER, "A Student"));
+            assertTrue(ex.getMessage().contains("401"), ex.getMessage());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    private static HttpServer stubBrevo(int status, AtomicReference<String> apiKey,
+                                        AtomicReference<String> body) throws IOException {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v3/smtp/email", exchange -> {
+            apiKey.set(exchange.getRequestHeaders().getFirst("api-key"));
+            body.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            byte[] response = "{}".getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(status, response.length);
+            exchange.getResponseBody().write(response);
+            exchange.close();
+        });
+        server.start();
+        return server;
     }
 }
