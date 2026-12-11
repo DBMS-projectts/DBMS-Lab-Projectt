@@ -29,10 +29,13 @@ import java.util.Map;
  *
  * <p>Transport, in priority order:
  * <ol>
- *   <li><b>Brevo HTTP API</b> when {@code BREVO_API_KEY} is set. Hosts such
- *       as Render's free tier block outbound SMTP ports, so production
- *       sends over HTTPS instead; the sender address
- *       ({@code MAIL_FROM}) must be a verified sender (or on a verified
+ *   <li><b>Resend HTTP API</b> when {@code RESEND_API_KEY} is set. Hosts
+ *       such as Render's free tier block outbound SMTP ports, so
+ *       production sends over HTTPS instead; the sender address
+ *       ({@code MAIL_FROM}) must be on a domain verified in the Resend
+ *       account (e.g. {@code noreply@rakibulhasan.cv}).</li>
+ *   <li><b>Brevo HTTP API</b> when {@code BREVO_API_KEY} is set; the
+ *       sender address must be a verified sender (or on a verified
  *       domain) in the Brevo account.</li>
  *   <li><b>SMTP</b> when {@code MAIL_HOST} is configured (local dev).</li>
  *   <li><b>Dev console mode</b> otherwise: the code is written to the
@@ -50,33 +53,41 @@ import java.util.Map;
 @Service
 public class MailService {
     private static final Logger log = LoggerFactory.getLogger(MailService.class);
+    private static final URI RESEND_ENDPOINT = URI.create("https://api.resend.com/emails");
     private static final URI BREVO_ENDPOINT = URI.create("https://api.brevo.com/v3/smtp/email");
-    private static final Duration BREVO_TIMEOUT = Duration.ofSeconds(10);
+    private static final Duration HTTP_TIMEOUT = Duration.ofSeconds(10);
 
     private final ObjectProvider<JavaMailSender> mailSender;
     private final String smtpHost;
     private final String from;
+    private final String resendApiKey;
     private final String brevoApiKey;
     private final HttpClient httpClient;
+    private final URI resendEndpoint;
     private final URI brevoEndpoint;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public MailService(ObjectProvider<JavaMailSender> mailSender,
                        @Value("${spring.mail.host:}") String smtpHost,
                        @Value("${lims.mail.from:no-reply@lims.local}") String from,
+                       @Value("${lims.mail.resend-api-key:}") String resendApiKey,
                        @Value("${lims.mail.brevo-api-key:}") String brevoApiKey) {
-        this(mailSender, smtpHost, from, brevoApiKey,
-            HttpClient.newBuilder().connectTimeout(BREVO_TIMEOUT).build(), BREVO_ENDPOINT);
+        this(mailSender, smtpHost, from, resendApiKey, brevoApiKey,
+            HttpClient.newBuilder().connectTimeout(HTTP_TIMEOUT).build(),
+            RESEND_ENDPOINT, BREVO_ENDPOINT);
     }
 
-    // Package-private so tests can point the Brevo transport at a local stub.
+    // Package-private so tests can point the HTTP transports at local stubs.
     MailService(ObjectProvider<JavaMailSender> mailSender, String smtpHost, String from,
-                String brevoApiKey, HttpClient httpClient, URI brevoEndpoint) {
+                String resendApiKey, String brevoApiKey, HttpClient httpClient,
+                URI resendEndpoint, URI brevoEndpoint) {
         this.mailSender = mailSender;
         this.smtpHost = smtpHost;
         this.from = from;
+        this.resendApiKey = resendApiKey;
         this.brevoApiKey = brevoApiKey;
         this.httpClient = httpClient;
+        this.resendEndpoint = resendEndpoint;
         this.brevoEndpoint = brevoEndpoint;
     }
 
@@ -85,6 +96,11 @@ public class MailService {
         String subject = reset
             ? "Your LIMS Password Reset Verification Code"
             : "Your LIMS Registration Verification Code";
+        if (resendApiKey != null && !resendApiKey.isBlank()) {
+            sendViaResend(email, subject, plainText(code, reset, displayName),
+                htmlText(code, reset, displayName));
+            return;
+        }
         if (brevoApiKey != null && !brevoApiKey.isBlank()) {
             sendViaBrevo(email, subject, plainText(code, reset, displayName),
                 htmlText(code, reset, displayName));
@@ -112,6 +128,17 @@ public class MailService {
         sender.send(message);
     }
 
+    private void sendViaResend(String email, String subject, String text, String html) {
+        Map<String, Object> payload = Map.of(
+            "from", "LIMS <" + from + ">",
+            "to", List.of(email),
+            "subject", subject,
+            "text", text,
+            "html", html);
+        postToProvider("Resend", resendEndpoint,
+            Map.of("Authorization", "Bearer " + resendApiKey.trim()), payload);
+    }
+
     private void sendViaBrevo(String email, String subject, String text, String html) {
         Map<String, Object> payload = Map.of(
             "sender", Map.of("email", from, "name", "LIMS"),
@@ -119,32 +146,41 @@ public class MailService {
             "subject", subject,
             "textContent", text,
             "htmlContent", html);
+        postToProvider("Brevo", brevoEndpoint,
+            Map.of("api-key", brevoApiKey.trim()), payload);
+    }
+
+    private void postToProvider(String provider, URI endpoint,
+                                Map<String, String> authHeaders,
+                                Map<String, Object> payload) {
         String body;
         try {
             body = objectMapper.writeValueAsString(payload);
         } catch (JsonProcessingException ex) {
             throw new MailSendException("Could not build the verification email", ex);
         }
-        HttpRequest request = HttpRequest.newBuilder(brevoEndpoint)
-            .timeout(BREVO_TIMEOUT)
-            .header("api-key", brevoApiKey.trim())
+        HttpRequest.Builder builder = HttpRequest.newBuilder(endpoint)
+            .timeout(HTTP_TIMEOUT)
             .header("Content-Type", "application/json")
             .header("Accept", "application/json")
-            .POST(HttpRequest.BodyPublishers.ofString(body))
-            .build();
+            .POST(HttpRequest.BodyPublishers.ofString(body));
+        authHeaders.forEach(builder::header);
         HttpResponse<String> response;
         try {
-            response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            response = httpClient.send(builder.build(), HttpResponse.BodyHandlers.ofString());
         } catch (IOException ex) {
-            throw new MailSendException("Could not send the verification email via Brevo", ex);
+            throw new MailSendException(
+                "Could not send the verification email via " + provider, ex);
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
-            throw new MailSendException("Could not send the verification email via Brevo", ex);
+            throw new MailSendException(
+                "Could not send the verification email via " + provider, ex);
         }
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            // Status + Brevo's error body (never the API key or the code),
-            // so a rejected sender / bad key is diagnosable from the log.
-            throw new MailSendException("Brevo rejected the verification email (HTTP "
+            // Status + the provider's error body (never the API key or the
+            // code), so a rejected sender / bad key is diagnosable from
+            // the log.
+            throw new MailSendException(provider + " rejected the verification email (HTTP "
                 + response.statusCode() + "): " + abbreviate(response.body()));
         }
     }
