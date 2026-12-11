@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -66,7 +67,7 @@ public class FineController {
     }
 
     @PostMapping("/{id}/payments")
-    public Map<String, String> recordPayment(@PathVariable @Positive Long id, @Valid @RequestBody PaymentRequest request,
+    public Map<String, Object> recordPayment(@PathVariable @Positive Long id, @Valid @RequestBody PaymentRequest request,
                                              Authentication authentication) {
         if (request.amount() == null || request.method() == null || request.method().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Amount and payment method are required");
@@ -79,7 +80,14 @@ public class FineController {
         }
         jdbc.update("CALL sp_record_fine_payment(?, ?, ?, ?)",
             id, request.amount(), request.method(), currentUserId(authentication));
-        return Map.of("message", "Payment recorded");
+        Map<String, Object> balance = jdbc.queryForMap(
+            "SELECT fine_status, balance_due FROM vw_fine_balances WHERE fine_id = ?", id);
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("message", "Payment recorded");
+        result.put("fineId", id);
+        result.put("status", balance.get("fine_status"));
+        result.put("balanceDue", balance.get("balance_due"));
+        return result;
     }
 
     @PostMapping("/{id}/waive")
