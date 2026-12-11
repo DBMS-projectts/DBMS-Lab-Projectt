@@ -1,5 +1,7 @@
 package com.lims.service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import org.slf4j.Logger;
@@ -11,42 +13,88 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+
 /**
  * Sends verification-code email as a multipart message: a plain-text part
  * plus a branded HTML alternative (table layout, inline styles, so it
- * renders in mail clients that strip <style> blocks). When no SMTP host is
- * configured (MAIL_HOST unset), the service runs in dev console mode: the
- * code is written to the server log instead of being mailed. That mode
- * exists for local development and demonstrations only - a real deployment
- * must configure SMTP, because anyone who can read the log can read the
- * codes.
+ * renders in mail clients that strip <style> blocks).
+ *
+ * <p>Transport, in priority order:
+ * <ol>
+ *   <li><b>Brevo HTTP API</b> when {@code BREVO_API_KEY} is set. Hosts such
+ *       as Render's free tier block outbound SMTP ports, so production
+ *       sends over HTTPS instead; the sender address
+ *       ({@code MAIL_FROM}) must be a verified sender (or on a verified
+ *       domain) in the Brevo account.</li>
+ *   <li><b>SMTP</b> when {@code MAIL_HOST} is configured (local dev).</li>
+ *   <li><b>Dev console mode</b> otherwise: the code is written to the
+ *       server log instead of being mailed. That mode exists for local
+ *       development and demonstrations only - a real deployment must
+ *       configure one of the transports above, because anyone who can
+ *       read the log can read the codes.</li>
+ * </ol>
+ *
+ * <p>Send failures throw {@link MailSendException} on every transport, so
+ * the failure surfaces through ApiExceptionHandler as a 502 and the
+ * caller's transaction rolls back: no code row survives an email that was
+ * never sent.
  */
 @Service
 public class MailService {
     private static final Logger log = LoggerFactory.getLogger(MailService.class);
+    private static final URI BREVO_ENDPOINT = URI.create("https://api.brevo.com/v3/smtp/email");
+    private static final Duration BREVO_TIMEOUT = Duration.ofSeconds(10);
 
     private final ObjectProvider<JavaMailSender> mailSender;
     private final String smtpHost;
     private final String from;
+    private final String brevoApiKey;
+    private final HttpClient httpClient;
+    private final URI brevoEndpoint;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     public MailService(ObjectProvider<JavaMailSender> mailSender,
                        @Value("${spring.mail.host:}") String smtpHost,
-                       @Value("${lims.mail.from:no-reply@lims.local}") String from) {
+                       @Value("${lims.mail.from:no-reply@lims.local}") String from,
+                       @Value("${lims.mail.brevo-api-key:}") String brevoApiKey) {
+        this(mailSender, smtpHost, from, brevoApiKey,
+            HttpClient.newBuilder().connectTimeout(BREVO_TIMEOUT).build(), BREVO_ENDPOINT);
+    }
+
+    // Package-private so tests can point the Brevo transport at a local stub.
+    MailService(ObjectProvider<JavaMailSender> mailSender, String smtpHost, String from,
+                String brevoApiKey, HttpClient httpClient, URI brevoEndpoint) {
         this.mailSender = mailSender;
         this.smtpHost = smtpHost;
         this.from = from;
+        this.brevoApiKey = brevoApiKey;
+        this.httpClient = httpClient;
+        this.brevoEndpoint = brevoEndpoint;
     }
 
     public void sendVerificationCode(String email, String code, String purpose, String displayName) {
         boolean reset = VerificationService.PURPOSE_PASSWORD_RESET.equals(purpose);
+        String subject = reset
+            ? "Your LIMS Password Reset Verification Code"
+            : "Your LIMS Registration Verification Code";
+        if (brevoApiKey != null && !brevoApiKey.isBlank()) {
+            sendViaBrevo(email, subject, plainText(code, reset, displayName),
+                htmlText(code, reset, displayName));
+            return;
+        }
         JavaMailSender sender = mailSender.getIfAvailable();
         if (sender == null || smtpHost == null || smtpHost.isBlank()) {
             log.warn("DEV CONSOLE MAIL (no SMTP configured) to={} purpose={} code={}", email, purpose, code);
             return;
         }
-        String subject = reset
-            ? "Your LIMS Password Reset Verification Code"
-            : "Your LIMS Registration Verification Code";
         MimeMessage message = sender.createMimeMessage();
         try {
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
@@ -62,6 +110,50 @@ public class MailService {
             throw new MailSendException("Could not build the verification email", ex);
         }
         sender.send(message);
+    }
+
+    private void sendViaBrevo(String email, String subject, String text, String html) {
+        Map<String, Object> payload = Map.of(
+            "sender", Map.of("email", from, "name", "LIMS"),
+            "to", List.of(Map.of("email", email)),
+            "subject", subject,
+            "textContent", text,
+            "htmlContent", html);
+        String body;
+        try {
+            body = objectMapper.writeValueAsString(payload);
+        } catch (JsonProcessingException ex) {
+            throw new MailSendException("Could not build the verification email", ex);
+        }
+        HttpRequest request = HttpRequest.newBuilder(brevoEndpoint)
+            .timeout(BREVO_TIMEOUT)
+            .header("api-key", brevoApiKey.trim())
+            .header("Content-Type", "application/json")
+            .header("Accept", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(body))
+            .build();
+        HttpResponse<String> response;
+        try {
+            response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+        } catch (IOException ex) {
+            throw new MailSendException("Could not send the verification email via Brevo", ex);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new MailSendException("Could not send the verification email via Brevo", ex);
+        }
+        if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            // Status + Brevo's error body (never the API key or the code),
+            // so a rejected sender / bad key is diagnosable from the log.
+            throw new MailSendException("Brevo rejected the verification email (HTTP "
+                + response.statusCode() + "): " + abbreviate(response.body()));
+        }
+    }
+
+    private static String abbreviate(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value.length() <= 300 ? value : value.substring(0, 300) + "...";
     }
 
     private static String greeting(String displayName) {
