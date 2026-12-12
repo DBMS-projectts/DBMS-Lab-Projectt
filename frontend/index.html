@@ -224,7 +224,17 @@
               <p id="author-status" class="author-status" role="status">No author selected</p>
             </div>
           </div>
-          <label>Cover image URL<input name="coverImageUrl" type="url" maxlength="500" placeholder="https://…"></label>
+          <div class="cover-field">
+            <span id="cover-label">Cover image</span>
+            <div id="cover-drop" class="cover-drop" role="group" aria-labelledby="cover-label">
+              <img id="cover-preview" class="cover-preview" alt="" hidden>
+              <p id="cover-drop-text">Drag &amp; drop a cover image here, or
+                <label class="cover-browse">browse<input id="cover-file" type="file" accept="image/jpeg,image/png,image/webp" hidden></label>
+                <span class="cover-hint">(JPG, PNG or WebP, max 2 MB)</span></p>
+              <button id="cover-clear" type="button" class="btn btn-secondary" hidden>Remove image</button>
+            </div>
+            <label>…or cover image URL<input name="coverImageUrl" type="url" maxlength="500" placeholder="https://…"></label>
+          </div>
           <label>Resource / record URL<input name="contentUrl" type="url" maxlength="500" placeholder="https://doi.org/… or repository record URL"></label>
           <label>Direct full-text / download URL (optional)<input name="downloadUrl" type="url" maxlength="500" placeholder="https://…/full-text.pdf"></label>
           <button type="submit" class="btn">Save book</button>

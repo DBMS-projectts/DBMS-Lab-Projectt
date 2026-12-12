@@ -727,6 +727,11 @@ USE lims_db;
 ALTER TABLE books
   ADD COLUMN cover_image_url VARCHAR(500) NULL AFTER publication_year;
 
+-- 1a. Direct cover upload (migration 020): uploaded image bytes + type.
+ALTER TABLE books
+  ADD COLUMN cover_image_data MEDIUMBLOB NULL AFTER cover_image_url,
+  ADD COLUMN cover_image_type VARCHAR(50) NULL AFTER cover_image_data;
+
 -- 1b. E-resource links: read-online and download URLs for e-books,
 --     e-journals, e-magazines, e-newspapers and e-thesis entries.
 ALTER TABLE books

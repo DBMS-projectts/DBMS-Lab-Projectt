@@ -435,3 +435,14 @@
   .desk-issue-form { grid-template-columns: 1fr; }
   .desk-issue-btn { width: 100%; }
 }
+
+/* Direct cover upload dropzone (Add a book form). */
+.cover-field { display: grid; gap: 7px; color: var(--text-muted); font-size: var(--fs-xs); }
+.cover-drop { border: 1.5px dashed var(--line-input); border-radius: var(--radius);
+  background: var(--surface-input); padding: 14px; display: grid; gap: 8px;
+  justify-items: center; text-align: center; transition: border-color .15s, background .15s; }
+.cover-drop-active { border-color: var(--primary, #0e6b4a); background: var(--surface); }
+.cover-preview { max-width: 140px; max-height: 190px; border-radius: var(--radius-sm);
+  box-shadow: 0 6px 18px rgba(0,0,0,.18); object-fit: cover; }
+.cover-browse { color: var(--primary, #0e6b4a); font-weight: 700; cursor: pointer; text-decoration: underline; }
+.cover-hint { display: block; margin-top: 2px; opacity: .75; }
