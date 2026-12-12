@@ -168,3 +168,15 @@ button:not(.btn-link):not(.th-sort):active:not(:disabled),
 @media (prefers-reduced-motion: reduce) {
   body > .ai-fab:hover, body > .ai-fab:active { transform: none; }
 }
+
+/* Back-to-top: bottom-centre, clear of Ask AI (bottom-right). */
+body > .back-to-top {
+  position: fixed !important;
+  left: 50% !important; right: auto !important;
+  bottom: max(20px, env(safe-area-inset-bottom)) !important;
+  z-index: 1350 !important;
+  transform: translate(-50%, 16px) scale(.9);
+}
+body > .back-to-top.show { transform: translate(-50%, 0); }
+body > .back-to-top:hover { transform: translate(-50%, -3px); }
+body > .back-to-top:active { transform: translate(-50%, 2px); }
