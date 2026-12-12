@@ -1,6 +1,5 @@
 /* Book catalogue: hero search, category chips, cards, "show more", staff
    delete. Guests read the public catalogue; signed-in users the full one. */
-import { API_BASE } from "./config.js";
 import { api, hasToken } from "./api.js";
 import { state, isStaff } from "./state.js";
 import { emit } from "./events.js";
@@ -191,9 +190,7 @@ function coverNode(book, className) {
   };
   if (!book.coverImageUrl) return fallback();
   const cover = el("img", className || "cover");
-  cover.src = book.coverImageUrl.startsWith("/api/")
-    ? API_BASE.replace(/\/api$/, "") + book.coverImageUrl
-    : book.coverImageUrl;
+  cover.src = book.coverImageUrl;
   cover.alt = "";
   cover.loading = "lazy";
   cover.addEventListener("error", () => cover.replaceWith(fallback()));
@@ -487,9 +484,29 @@ function catalogueParams(page) {
 
 async function fetchPage(page) {
   const base = hasToken() ? "/books/search" : "/public/books/search";
-  const result = await api(base + "?" + catalogueParams(page).toString());
-  if (!result || !Array.isArray(result.content)) throw new Error("Unexpected API response");
-  return result;
+  try {
+    const result = await api(base + "?" + catalogueParams(page).toString());
+    if (!result || !Array.isArray(result.content)) throw new Error("Unexpected API response");
+    return result;
+  } catch (error) {
+    // Fallback: the plain list endpoint returns an array. Slice the
+    // requested page client-side so the catalogue still shows books
+    // if the paged search endpoint is failing.
+    const params = catalogueParams(page);
+    params.delete("page"); params.delete("size");
+    params.delete("collection"); params.delete("categoryName"); params.delete("sort");
+    const listBase = hasToken() ? "/books" : "/public/books";
+    const all = await api(listBase + "?" + params.toString());
+    if (!Array.isArray(all)) throw error;
+    const filtered = all.filter(book => {
+      const name = (book.categoryName || "").toLowerCase();
+      return collection === "eresources" ? name.startsWith("e-") : !name.startsWith("e-");
+    }).filter(book => activeCategory === "All" || book.categoryName === activeCategory);
+    return {
+      content: filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE),
+      totalElements: filtered.length
+    };
+  }
 }
 
 export async function loadBooks() {

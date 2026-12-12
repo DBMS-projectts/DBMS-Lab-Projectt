@@ -164,48 +164,50 @@ public class BookService {
             case "eresources" -> "(b.isbn NOT LIKE 'IIUC-%'), b.book_id ASC";
             default -> "b.book_id ASC";
         };
+        // Two plain queries (count + page) and one author lookup for the
+        // page. The previous single query used GROUP_CONCAT with CHAR(30/31)
+        // separators and a COUNT(*) OVER () window; on the production
+        // MySQL that failed with a database error, so the catalogue showed
+        // nothing even though the plain book list worked.
+        Long count = jdbc.queryForObject(
+            "SELECT COUNT(*) " + from + where, Long.class, args.toArray());
+        long total = count == null ? 0 : count;
         String sql = "SELECT b.book_id, b.isbn, b.title, b.edition, b.publication_year,"
             + " b.category_id, c.category_name, b.publisher_id, p.publisher_name,"
             + " b.cover_image_url, b.content_url, b.download_url,"
             + " COALESCE(cc.total_copies, 0) AS total_copies,"
-            + " COALESCE(cc.available_copies, 0) AS available_copies,"
-            + " (SELECT GROUP_CONCAT(CONCAT(a.author_id, CHAR(31), a.author_name)"
-            + " ORDER BY a.author_name SEPARATOR CHAR(30))"
-            + " FROM book_authors ba JOIN authors a ON a.author_id = ba.author_id"
-            + " WHERE ba.book_id = b.book_id) AS author_list,"
-            + " COUNT(*) OVER () AS total_rows"
+            + " COALESCE(cc.available_copies, 0) AS available_copies"
             + from + where + " ORDER BY " + orderBy + " LIMIT ? OFFSET ?";
         List<Object> pageArgs = new ArrayList<>(args);
         pageArgs.add(size);
         pageArgs.add(page * size);
-        List<BookResponse> content = new ArrayList<>();
-        long[] total = {-1};
-        jdbc.query(sql, rs -> {
-            total[0] = rs.getLong("total_rows");
-            content.add(mapBookRow(rs));
-        }, pageArgs.toArray());
-        if (total[0] < 0) {
-            // Empty page (no matches, or past the end): one count query
-            // so the frontend still knows the real total.
-            Long count = jdbc.queryForObject(
-                "SELECT COUNT(*) " + from + where, Long.class, args.toArray());
-            total[0] = count == null ? 0 : count;
-        }
-        return new PageImpl<>(content, PageRequest.of(page, size), total[0]);
+        List<BookResponse> rows = jdbc.query(sql, (rs, rowNum) -> mapBookRow(rs), pageArgs.toArray());
+        return new PageImpl<>(withAuthors(rows), PageRequest.of(page, size), total);
+    }
+
+    /** Fill author summaries for one page of rows in a single query. */
+    private List<BookResponse> withAuthors(List<BookResponse> rows) {
+        if (rows.isEmpty()) return rows;
+        String placeholders = String.join(",", rows.stream().map(r -> "?").toList());
+        Map<Long, List<BookResponse.AuthorSummary>> byBook = new HashMap<>();
+        jdbc.query(
+            "SELECT ba.book_id, a.author_id, a.author_name FROM book_authors ba"
+                + " JOIN authors a ON a.author_id = ba.author_id"
+                + " WHERE ba.book_id IN (" + placeholders + ") ORDER BY a.author_name",
+            rs -> {
+                byBook.computeIfAbsent(rs.getLong("book_id"), k -> new ArrayList<>())
+                    .add(new BookResponse.AuthorSummary(
+                        rs.getLong("author_id"), rs.getString("author_name")));
+            },
+            rows.stream().map(BookResponse::id).toArray());
+        return rows.stream().map(r -> new BookResponse(
+            r.id(), r.isbn(), r.title(), r.edition(), r.publicationYear(),
+            r.categoryId(), r.categoryName(), r.publisherId(), r.publisherName(),
+            byBook.getOrDefault(r.id(), List.of()), r.coverImageUrl(),
+            r.totalCopies(), r.availableCopies(), r.contentUrl(), r.downloadUrl())).toList();
     }
 
     private BookResponse mapBookRow(ResultSet rs) throws SQLException {
-        List<BookResponse.AuthorSummary> authorSummaries = new ArrayList<>();
-        String authorList = rs.getString("author_list");
-        if (authorList != null && !authorList.isBlank()) {
-            for (String entry : authorList.split("\u001e")) {
-                int split = entry.indexOf('\u001f');
-                if (split > 0) {
-                    authorSummaries.add(new BookResponse.AuthorSummary(
-                        Long.valueOf(entry.substring(0, split)), entry.substring(split + 1)));
-                }
-            }
-        }
         long publisherId = rs.getLong("publisher_id");
         boolean publisherMissing = rs.wasNull();
         Integer year = rs.getObject("publication_year", Integer.class);
@@ -214,7 +216,7 @@ public class BookService {
             rs.getString("edition"), year,
             rs.getLong("category_id"), rs.getString("category_name"),
             publisherMissing ? null : publisherId, rs.getString("publisher_name"),
-            authorSummaries, rs.getString("cover_image_url"),
+            List.of(), rs.getString("cover_image_url"),
             rs.getLong("total_copies"), rs.getLong("available_copies"),
             rs.getString("content_url"), rs.getString("download_url"));
     }
