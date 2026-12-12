@@ -380,3 +380,156 @@ input, select, textarea {
   .btn::before, .btn::after { animation: none !important; }
   .hero-art::after, .btn::after { display: none; }
 }
+
+/* Animated 3D buttons: solid bottom lip, hover lift + tilt, press-down squash.
+   Layered on top of the neon glow above; lip colour follows button type. */
+.btn, .chip, .user-chip, .app-nav a {
+  --btn-lip: #084c34;
+  --btn-lip-dark: #063d2a;
+  --btn-glow: rgba(34, 211, 238, .35);
+  transform: perspective(600px) translateY(0) rotateX(0deg);
+  transform-style: preserve-3d;
+  transition: transform .22s cubic-bezier(.34, 1.56, .64, 1),
+    box-shadow .22s ease, background-color .18s ease,
+    border-color .18s ease, color .18s ease, filter .18s ease;
+  will-change: transform;
+}
+.btn {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .35),
+    inset 0 -2px 0 rgba(0, 0, 0, .18),
+    inset 0 0 0 1px rgba(34, 211, 238, .45),
+    0 4px 0 var(--btn-lip),
+    0 5px 0 var(--btn-lip-dark),
+    0 10px 18px rgba(10, 85, 57, .28),
+    0 0 12px var(--btn-glow);
+}
+.btn:not(.btn-secondary):not(.btn-danger):not(.btn-danger-solid) {
+  background-image: linear-gradient(180deg, #159a6c 0%, #0e6b4a 55%, #0a5a3e 100%);
+  animation: btn-3d-glow 3.2s ease-in-out infinite;
+}
+@keyframes btn-3d-glow {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.08); }
+}
+.btn-secondary {
+  --btn-lip: rgba(27, 38, 32, .28);
+  --btn-lip-dark: rgba(27, 38, 32, .18);
+  --btn-glow: rgba(34, 211, 238, .22);
+  background-image: linear-gradient(180deg, #ffffff 0%, #f3efe4 100%);
+}
+.btn-danger, .btn-danger-solid {
+  --btn-lip: #991b1b;
+  --btn-lip-dark: #7f1d1d;
+  --btn-glow: rgba(239, 68, 68, .35);
+}
+.btn-danger-solid {
+  background-image: linear-gradient(180deg, #ef4444 0%, #dc2626 55%, #b91c1c 100%);
+}
+.btn:hover:not(:disabled) {
+  transform: perspective(600px) translateY(-3px) rotateX(5deg) scale(1.02);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .45),
+    inset 0 -2px 0 rgba(0, 0, 0, .15),
+    inset 0 0 0 1px rgba(103, 232, 249, .95),
+    0 7px 0 var(--btn-lip),
+    0 8px 0 var(--btn-lip-dark),
+    0 16px 26px rgba(10, 85, 57, .32),
+    0 0 20px rgba(34, 211, 238, .60),
+    0 0 38px rgba(14, 185, 129, .40);
+}
+.btn-danger:hover:not(:disabled), .btn-danger-solid:hover:not(:disabled) {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .40),
+    inset 0 -2px 0 rgba(0, 0, 0, .15),
+    inset 0 0 0 1px rgba(252, 165, 165, .95),
+    0 7px 0 var(--btn-lip),
+    0 8px 0 var(--btn-lip-dark),
+    0 16px 26px rgba(153, 27, 27, .30),
+    0 0 20px rgba(239, 68, 68, .60),
+    0 0 38px rgba(244, 114, 182, .35);
+}
+.btn:active:not(:disabled) {
+  transform: perspective(600px) translateY(3px) rotateX(-2deg) scale(.98);
+  transition-duration: .07s;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .25),
+    inset 0 2px 6px rgba(0, 0, 0, .25),
+    inset 0 0 0 1px rgba(103, 232, 249, .80),
+    0 1px 0 var(--btn-lip),
+    0 3px 8px rgba(10, 85, 57, .25),
+    0 0 16px rgba(34, 211, 238, .55);
+}
+.btn:disabled {
+  transform: none; animation: none; filter: none;
+  box-shadow: 0 1px 0 rgba(27, 38, 32, .15);
+}
+.btn:focus-visible, .chip:focus-visible, .app-nav a:focus-visible {
+  outline: none;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .35),
+    inset 0 0 0 1px rgba(103, 232, 249, 1),
+    0 4px 0 var(--btn-lip),
+    0 0 0 3px rgba(217, 164, 65, .60),
+    0 0 24px rgba(34, 211, 238, .75);
+}
+/* Icon/text micro-parallax inside the button face */
+.btn svg, .btn i, .btn .btn-icon {
+  display: inline-block;
+  transition: transform .22s cubic-bezier(.34, 1.56, .64, 1);
+}
+.btn:hover:not(:disabled) svg, .btn:hover:not(:disabled) i,
+.btn:hover:not(:disabled) .btn-icon { transform: translateY(-1.5px) scale(1.08); }
+.btn:active:not(:disabled) svg, .btn:active:not(:disabled) i,
+.btn:active:not(:disabled) .btn-icon { transform: translateY(1px) scale(.96); }
+
+/* Chips and nav pills: same 3D language, shallower lip */
+.chip, .user-chip, .app-nav a {
+  --btn-lip: rgba(14, 107, 74, .35);
+  --btn-lip-dark: rgba(14, 107, 74, .22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .50),
+    0 3px 0 var(--btn-lip),
+    0 6px 12px rgba(10, 85, 57, .16),
+    0 0 8px rgba(34, 211, 238, .20);
+}
+.chip:hover, .user-chip:hover, .app-nav a:hover {
+  transform: perspective(500px) translateY(-2px) rotateX(4deg);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .55),
+    inset 0 0 0 1px rgba(103, 232, 249, .70),
+    0 5px 0 var(--btn-lip),
+    0 10px 18px rgba(10, 85, 57, .20),
+    0 0 16px rgba(34, 211, 238, .45);
+}
+.chip:active, .user-chip:active, .app-nav a:active {
+  transform: perspective(500px) translateY(2px) scale(.98);
+  transition-duration: .07s;
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, .18),
+    0 1px 0 var(--btn-lip),
+    0 3px 7px rgba(10, 85, 57, .18);
+}
+.app-nav a.active {
+  --btn-lip: #084c34;
+  --btn-lip-dark: #063d2a;
+  background-image: linear-gradient(180deg, #159a6c 0%, #0e6b4a 60%, #0a5a3e 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .35),
+    inset 0 0 0 1px rgba(34, 211, 238, .55),
+    0 3px 0 var(--btn-lip),
+    0 4px 0 var(--btn-lip-dark),
+    0 8px 16px rgba(10, 85, 57, .28),
+    0 0 14px rgba(34, 211, 238, .45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn, .chip, .user-chip, .app-nav a,
+  .btn svg, .btn i, .btn .btn-icon {
+    animation: none !important;
+    transition: none !important;
+  }
+  .btn:hover:not(:disabled), .btn:active:not(:disabled),
+  .chip:hover, .chip:active, .user-chip:hover, .user-chip:active,
+  .app-nav a:hover, .app-nav a:active { transform: none; }
+}
