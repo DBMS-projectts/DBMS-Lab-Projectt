@@ -1,4 +1,4 @@
-/* Hero library slideshow — existing assets only, lazy extra slides. */
+/* Hero library slideshow — library views incl. original exterior illustration, lazy extra slides. */
 (function () {
   var hero = document.querySelector('.hero');
   var first = hero && hero.querySelector('.hero-photo');
@@ -15,6 +15,7 @@
   var defs = [
     { src: 'assets/library-photo.svg', cls: 'hero-slide--shelves' },
     { src: 'assets/library-photo.svg', cls: 'hero-slide--tables' },
+    { src: 'assets/library-outside.svg', cls: 'hero-slide--outside' },
     { src: 'assets/hero-bookshelf.svg', cls: 'hero-slide--art' }
   ];
   var slides = [first];
