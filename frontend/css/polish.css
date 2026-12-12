@@ -191,3 +191,33 @@ body > .back-to-top {
 body > .back-to-top.show { transform: translate(-50%, 0); }
 body > .back-to-top:hover { transform: translate(-50%, -3px); }
 body > .back-to-top:active { transform: translate(-50%, 2px); }
+
+/* --- Theme consistency: header/hero/dropdown follow the theme ---
+   themes.css glass header made sepia header cream while home.css nav
+   text stayed white (invisible); hero overlay was hardcoded emerald
+   in every theme (green mismatch in sepia/purple/midnight). */
+:root { --hero-rgb: 3 43 32; --hero-accent-a: #6ee7b7; --hero-accent-b: #34d399; }
+html[data-theme="dark"] { --hero-rgb: 7 19 14; --hero-accent-a: #6ee7b7; --hero-accent-b: #34d399; }
+html[data-theme="midnight"] { --hero-rgb: 6 13 34; --hero-accent-a: #93c5fd; --hero-accent-b: #38bdf8; }
+html[data-theme="sepia"] { --hero-rgb: 61 40 18; --hero-accent-a: #f5c86b; --hero-accent-b: #e8a33d; }
+html[data-theme="purple"] { --hero-rgb: 23 11 51; --hero-accent-a: #c4b5fd; --hero-accent-b: #e879f9; }
+html[data-theme="ocean"] { --hero-rgb: 3 40 48; --hero-accent-a: #67e8f9; --hero-accent-b: #2dd4bf; }
+html[data-theme] .topbar { background: var(--header-bg); }
+.topbar .app-nav a { color: rgba(255,255,255,.92); }
+.topbar .app-nav .nav-submenu { background: var(--surface); border-color: var(--line-panel); }
+.topbar .app-nav .nav-submenu a { color: var(--text); box-shadow: none; }
+.topbar .app-nav .nav-submenu a:hover,
+.topbar .app-nav .nav-submenu a:focus-visible { background: var(--surface-hover); color: var(--accent-text); }
+.hero::before {
+  background:
+    linear-gradient(90deg, rgb(var(--hero-rgb) / .93) 0%, rgb(var(--hero-rgb) / .86) 38%, rgb(var(--hero-rgb) / .42) 62%, rgb(var(--hero-rgb) / .08) 100%),
+    linear-gradient(0deg, rgb(var(--hero-rgb) / .45), transparent 45%);
+}
+.hero h1 span { background: linear-gradient(100deg, var(--hero-accent-a), var(--hero-accent-b) 45%, #f5c86b); -webkit-background-clip: text; background-clip: text; }
+.quote-band::after {
+  background: radial-gradient(circle at 18% 0%, rgba(245,200,107,.28), transparent 42%),
+              radial-gradient(circle at 85% 110%, color-mix(in srgb, var(--accent) 35%, transparent), transparent 45%);
+}
+@media (max-width: 600px) {
+  .hero::before { background: linear-gradient(180deg, rgb(var(--hero-rgb) / .88), rgb(var(--hero-rgb) / .72) 65%, rgb(var(--hero-rgb) / .55)); }
+}
