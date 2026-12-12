@@ -122,10 +122,11 @@ class BookServiceTest {
         Object[][] args = new Object[1][];
         doAnswer(invocation -> {
                 sql[0] = invocation.getArgument(0);
-                args[0] = invocation.getArgument(2);
+                Object[] all = invocation.getArguments();
+                args[0] = java.util.Arrays.copyOfRange(all, 2, all.length);
                 return null;
-            }).when(jdbc).query(anyString(), any(RowCallbackHandler.class), any(Object[].class));
-        when(jdbc.queryForObject(anyString(), eq(Long.class), any(Object[].class)))
+            }).when(jdbc).query(anyString(), any(RowCallbackHandler.class), any(), any(), any());
+        when(jdbc.queryForObject(anyString(), eq(Long.class), any()))
             .thenReturn(0L);
 
         var page = service.search(null, null, null, null, null, false,
