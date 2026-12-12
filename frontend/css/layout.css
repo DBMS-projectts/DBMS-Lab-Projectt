@@ -1,10 +1,12 @@
 /* Page frame: top bar, content column, hero, section headers, footer. */
 .topbar {
   position: sticky; top: 0; z-index: 60;
-  min-height: 72px; border-bottom: 1px solid var(--line);
-  background: linear-gradient(90deg, rgba(236,253,243,.94), rgba(255,255,255,.94) 45%, rgba(224,242,254,.94));
-  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-  box-shadow: inset 0 -3px 0 rgba(8,127,91,.35), 0 2px 14px rgba(15,47,61,.08);
+  min-height: 72px; border-bottom: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  backdrop-filter: blur(18px) saturate(1.5); -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  box-shadow: inset 0 1px 0 var(--edge-light),
+              inset 0 -3px 0 color-mix(in srgb, var(--accent) 42%, transparent),
+              0 10px 30px rgba(15,47,61,.10);
   display: flex; align-items: center; justify-content: space-between;
   flex-wrap: nowrap; gap: 14px;
   padding: 0 max(calc((100% - var(--content-width)) / 2), 24px);
@@ -75,10 +77,19 @@
 
 .hero {
   display: flex; justify-content: space-between; align-items: center; min-height: 230px;
-  padding: clamp(24px, 4vw, 42px); border: 1px solid rgba(8, 145, 178, .28);
+  padding: clamp(24px, 4vw, 42px); border: 1px solid var(--glass-border);
   border-radius: 24px; overflow: hidden;
-  background: var(--grad-hero);
-  box-shadow: inset 0 4px 0 rgba(245,158,11,.65), 0 16px 38px rgba(15, 47, 61, .10);
+  background:
+    linear-gradient(180deg, var(--hero-sheen), transparent 34%),
+    var(--grad-hero);
+  box-shadow: var(--shadow-hero);
+}
+/* Gold top edge with a soft glow, brightest over the artwork side. */
+.hero::after {
+  content: ""; position: absolute; z-index: 3; pointer-events: none;
+  top: 0; left: 0; right: 0; height: 4px;
+  background: linear-gradient(90deg, transparent, var(--gold) 22%, #f5c86b 55%, var(--gold) 82%, transparent);
+  box-shadow: 0 1px 10px var(--gold-glow), 0 4px 22px var(--gold-glow);
 }
 .hero > div { flex: 1; min-width: 0; position: relative; z-index: 1; }
 .hero-art {
