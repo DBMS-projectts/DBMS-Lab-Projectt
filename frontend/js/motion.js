@@ -16,6 +16,25 @@
     revealEls.forEach(function (el) { el.classList.add('reveal'); io.observe(el); });
   }
 
+
+  // --- hero bookshelf parallax tilt --------------------------------------
+  var hero = document.querySelector('.hero');
+  var heroArt = document.querySelector('.hero-art');
+  if (!reduced && hero && heroArt &&
+      window.matchMedia('(pointer: fine)').matches) {
+    hero.addEventListener('pointermove', function (e) {
+      var r = hero.getBoundingClientRect();
+      var x = (e.clientX - r.left) / r.width - .5;
+      var y = (e.clientY - r.top) / r.height - .5;
+      heroArt.style.setProperty('--hero-tilt-x', (x * 7).toFixed(2) + 'deg');
+      heroArt.style.setProperty('--hero-tilt-y', (-y * 5).toFixed(2) + 'deg');
+    });
+    hero.addEventListener('pointerleave', function () {
+      heroArt.style.setProperty('--hero-tilt-x', '0deg');
+      heroArt.style.setProperty('--hero-tilt-y', '0deg');
+    });
+  }
+
   // --- stat count-up ------------------------------------------------------
   // Animate plain-integer stat values when they first appear/change.
   if (reduced || !('MutationObserver' in window)) return;
