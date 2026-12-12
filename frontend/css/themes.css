@@ -190,32 +190,88 @@ html[data-theme]:not([data-theme="emerald"]) ::selection { background: var(--sur
 }
 
 /* ---------- Theme picker (header) ---------- */
-.theme-picker {
-  display: inline-flex; align-items: center; gap: 7px; flex: none;
-  padding: 5px 10px 5px 12px; border-radius: 999px;
+.theme-picker { position: relative; flex: none; z-index: 1300; }
+.theme-picker-button {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 40px;
+  padding: 7px 12px 7px 13px; border-radius: 999px;
   border: 1px solid var(--line-panel); background: var(--surface);
   color: var(--text); box-shadow: var(--shadow-sm); cursor: pointer;
+  font: inherit; font-size: 14px; font-weight: 750; line-height: 1;
+  transition: background-color .2s ease, border-color .2s ease, box-shadow .2s ease, transform .2s ease;
 }
-.theme-picker:hover { background: var(--surface-hover); border-color: var(--line-action); }
+.theme-picker-button:hover { background: var(--surface-hover); border-color: var(--line-action); transform: translateY(-1px); }
+.theme-picker-button:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 .theme-picker .theme-dot {
-  width: 14px; height: 14px; border-radius: 50%; flex: none;
+  width: 16px; height: 16px; border-radius: 50%; flex: none;
   background: var(--theme-swatch, linear-gradient(135deg, #087f5b, #0e7490));
-  box-shadow: inset 0 0 0 2px rgba(255,255,255,.55), 0 0 0 1px var(--line-panel);
+  box-shadow: inset 0 0 0 2px rgba(255,255,255,.6), 0 0 0 1px var(--line-panel), 0 2px 7px rgba(0,0,0,.18);
 }
-.theme-picker select {
-  appearance: none; -webkit-appearance: none; border: 0; background: transparent;
-  color: inherit; font: inherit; font-size: var(--fs-sm); font-weight: 700;
-  cursor: pointer; padding-right: 14px;
-  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
-                    linear-gradient(135deg, currentColor 50%, transparent 50%);
-  background-position: calc(100% - 9px) 55%, calc(100% - 4px) 55%;
-  background-size: 5px 5px; background-repeat: no-repeat;
+.theme-current { white-space: nowrap; }
+.theme-chevron { flex: none; color: var(--text-muted); transition: transform .22s ease; }
+.theme-picker.is-open .theme-chevron { transform: rotate(180deg); }
+.theme-menu {
+  position: absolute; top: calc(100% + 10px); right: 0; width: 252px;
+  padding: 8px; border-radius: 18px; border: 1px solid var(--line-panel);
+  background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg);
+  transform-origin: top right; animation: theme-menu-in .18s ease both;
 }
-.theme-picker select:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 6px; }
+.theme-menu[hidden] { display: none; }
+@keyframes theme-menu-in { from { opacity: 0; transform: translateY(-5px) scale(.98); } to { opacity: 1; transform: none; } }
+.theme-menu-title {
+  margin: 4px 8px 7px; color: var(--text-muted); font-size: 11px;
+  font-weight: 800; letter-spacing: .09em; text-transform: uppercase;
+}
+.theme-option {
+  display: flex; align-items: center; gap: 11px; width: 100%;
+  padding: 9px 10px; border: 1px solid transparent; border-radius: 13px;
+  background: transparent; color: var(--text); cursor: pointer;
+  font: inherit; text-align: left;
+  transition: background-color .16s ease, border-color .16s ease, transform .16s ease;
+}
+.theme-option:hover, .theme-option:focus-visible { background: var(--surface-hover); border-color: var(--line-panel); outline: none; }
+.theme-option:focus-visible { box-shadow: 0 0 0 2px var(--focus); }
+.theme-option:active { transform: scale(.99); }
+.theme-option.is-active { background: var(--surface-tag); border-color: var(--line-action); }
+.theme-swatch {
+  width: 34px; height: 34px; flex: none; border-radius: 11px;
+  box-shadow: inset 0 0 0 2px rgba(255,255,255,.45), 0 3px 9px rgba(0,0,0,.2);
+}
+.theme-swatch-emerald { background: linear-gradient(135deg, #087f5b 55%, #d97706); }
+.theme-swatch-dark { background: linear-gradient(135deg, #0e1713 55%, #12b981); }
+.theme-swatch-midnight { background: linear-gradient(135deg, #0a1122 55%, #2563eb); }
+.theme-swatch-sepia { background: linear-gradient(135deg, #f4ead6 45%, #92400e); }
+.theme-swatch-purple { background: linear-gradient(135deg, #211740 55%, #7c3aed); }
+.theme-swatch-ocean { background: linear-gradient(135deg, #05262c 55%, #22d3ee); }
+.theme-option-text { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.theme-option-text strong { font-size: 14px; line-height: 1.15; }
+.theme-option-text small { color: var(--text-muted); font-size: 12px; line-height: 1.2; }
+.theme-check {
+  display: grid; place-items: center; width: 22px; height: 22px; flex: none;
+  border-radius: 50%; background: var(--accent); color: #fff;
+  font-size: 13px; font-weight: 900; opacity: 0; transform: scale(.7);
+  transition: opacity .16s ease, transform .16s ease;
+}
+.theme-option.is-active .theme-check { opacity: 1; transform: scale(1); }
 html[data-theme="emerald"]  { --theme-swatch: linear-gradient(135deg, #087f5b, #d97706); }
 html[data-theme="dark"]     { --theme-swatch: linear-gradient(135deg, #0e1713, #12b981); }
 html[data-theme="midnight"] { --theme-swatch: linear-gradient(135deg, #0a1122, #2563eb); }
 html[data-theme="sepia"]    { --theme-swatch: linear-gradient(135deg, #f4ead6, #92400e); }
 html[data-theme="purple"]   { --theme-swatch: linear-gradient(135deg, #211740, #7c3aed); }
 html[data-theme="ocean"]    { --theme-swatch: linear-gradient(135deg, #05262c, #22d3ee); }
-@media (max-width: 600px) { .theme-picker select { max-width: 92px; } }
+@media (max-width: 640px) {
+  .theme-picker-button { min-height: 38px; padding: 6px 10px; font-size: 13px; }
+  .theme-current { max-width: 82px; overflow: hidden; text-overflow: ellipsis; }
+  .theme-menu { position: fixed; top: 68px; right: 12px; width: min(252px, calc(100vw - 24px)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .theme-menu { animation: none; }
+  .theme-picker-button, .theme-chevron, .theme-option, .theme-check { transition: none; }
+}
+
+/* motion.css gives every control overflow:hidden + a 3D lip for the
+   star effect; the picker wrapper must stay unclipped or the menu
+   would be cut off, and menu rows stay clean (no injected stars). */
+.theme-picker, .theme-picker:hover, .theme-picker:active {
+  overflow: visible; isolation: auto; transform: none; box-shadow: none;
+}
+.theme-option .btn-stars { display: none; }
