@@ -1,0 +1,273 @@
+/* Motion + 3D glowing buttons.
+   Loaded last so it layers over the theme without touching layout/hooks.
+   Glow is emerald/amber to match the warm-paper academic theme, echoing
+   the neon pill highlight Rakib pointed at. All animation is disabled
+   under prefers-reduced-motion (see bottom + base.css). */
+
+:root {
+  --glow: rgba(14, 107, 74, .55);
+  --glow-soft: rgba(14, 107, 74, .28);
+  --glow-amber: rgba(217, 164, 65, .55);
+  --btn-edge: #08402c;          /* bottom lip of primary 3D button */
+  --btn-edge-soft: #a9c4b2;     /* bottom lip of secondary 3D button */
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+}
+
+/* ---- 3D buttons --------------------------------------------------------
+   Raised surface: gradient face, bright top inset highlight, solid
+   bottom lip + soft drop shadow. Hover lifts + glow highlighter sweep,
+   active presses down into the lip. */
+.btn, .chip, .user-chip, .app-nav a {
+  position: relative;
+  transition: transform .16s var(--ease-out), box-shadow .2s ease,
+              background .2s ease, border-color .2s ease, color .2s ease;
+  will-change: transform;
+}
+.btn {
+  background: linear-gradient(180deg, #12855e 0%, var(--accent) 55%, var(--accent-strong) 100%);
+  border-color: rgba(255, 255, 255, .25);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .45),
+    inset 0 -2px 0 rgba(0, 0, 0, .18),
+    0 4px 0 var(--btn-edge),
+    0 8px 16px rgba(10, 85, 57, .28);
+  overflow: hidden;
+  isolation: isolate;
+}
+/* highlighter sweep across the face on hover/focus */
+.btn::after {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(115deg, transparent 30%,
+    rgba(255, 255, 255, .45) 48%, rgba(217, 164, 65, .35) 55%, transparent 72%);
+  transform: translateX(-120%);
+  transition: transform .55s var(--ease-out);
+  pointer-events: none;
+}
+.btn:hover:not(:disabled), .btn:focus-visible:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .55),
+    inset 0 -2px 0 rgba(0, 0, 0, .15),
+    0 6px 0 var(--btn-edge),
+    0 12px 24px rgba(10, 85, 57, .35),
+    0 0 0 3px var(--glow-soft),
+    0 0 18px var(--glow);
+}
+.btn:hover:not(:disabled)::after, .btn:focus-visible:not(:disabled)::after {
+  transform: translateX(120%);
+}
+.btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .3),
+    inset 0 2px 6px rgba(0, 0, 0, .25),
+    0 1px 0 var(--btn-edge),
+    0 3px 8px rgba(10, 85, 57, .3),
+    0 0 14px var(--glow-soft);
+  transition-duration: .05s;
+}
+.btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.btn:disabled { box-shadow: 0 2px 0 var(--btn-edge-soft); transform: none; }
+
+/* secondary / danger: same 3D treatment, quieter face */
+.btn-secondary {
+  background: linear-gradient(180deg, #ffffff 0%, var(--surface-action) 100%);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    inset 0 -2px 0 rgba(14, 107, 74, .12),
+    0 4px 0 var(--btn-edge-soft),
+    0 8px 14px rgba(27, 38, 32, .12);
+}
+.btn-secondary:hover:not(:disabled), .btn-secondary:focus-visible:not(:disabled) {
+  background: linear-gradient(180deg, #ffffff 0%, var(--surface-action-hover) 100%);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 6px 0 var(--btn-edge-soft),
+    0 12px 20px rgba(27, 38, 32, .16),
+    0 0 0 3px var(--glow-soft),
+    0 0 16px var(--glow-soft);
+}
+.btn-secondary:active:not(:disabled) {
+  box-shadow: inset 0 2px 6px rgba(14, 107, 74, .18),
+    0 1px 0 var(--btn-edge-soft), 0 3px 8px rgba(27, 38, 32, .14);
+}
+.btn-danger {
+  background: linear-gradient(180deg, #ffffff 0%, #fdf0f2 100%);
+  box-shadow: inset 0 1px 0 #ffffff, 0 3px 0 var(--danger-line),
+    0 6px 12px rgba(180, 35, 58, .14);
+}
+.btn-danger:hover:not(:disabled), .btn-danger:focus-visible:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: inset 0 1px 0 #ffffff, 0 5px 0 var(--danger-line),
+    0 10px 18px rgba(180, 35, 58, .2), 0 0 16px rgba(180, 35, 58, .3);
+}
+.btn-danger:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: inset 0 2px 6px rgba(180, 35, 58, .18), 0 1px 0 var(--danger-line);
+}
+.btn-danger-solid {
+  background: linear-gradient(180deg, #d6455f 0%, var(--danger) 100%);
+  color: #fff; --btn-edge: #7c1626;
+}
+.btn-sm { box-shadow: inset 0 1px 0 rgba(255,255,255,.4), 0 3px 0 var(--btn-edge), 0 5px 10px rgba(10,85,57,.22); }
+.btn-sm.btn-secondary { box-shadow: inset 0 1px 0 #fff, 0 3px 0 var(--btn-edge-soft), 0 5px 10px rgba(27,38,32,.1); }
+.btn-sm:active:not(:disabled) { transform: translateY(2px); }
+
+/* nav pills + chips + user chip: mini 3D + glow */
+.app-nav a { box-shadow: inset 0 1px 0 rgba(255,255,255,.6), 0 2px 0 transparent; }
+.app-nav a:hover {
+  transform: translateY(-1px);
+  box-shadow: inset 0 1px 0 #fff, 0 3px 0 var(--btn-edge-soft),
+    0 6px 14px rgba(27,38,32,.12), 0 0 14px var(--glow-soft);
+}
+.app-nav a.active {
+  background: linear-gradient(180deg, #12855e 0%, var(--accent) 60%, var(--accent-strong) 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 3px 0 var(--btn-edge),
+    0 8px 16px rgba(10,85,57,.3), 0 0 16px var(--glow-soft);
+}
+.app-nav a:active { transform: translateY(1px); box-shadow: inset 0 2px 5px rgba(0,0,0,.18), 0 1px 0 var(--btn-edge-soft); }
+.chip {
+  background: linear-gradient(180deg, #ffffff 0%, var(--surface-hover) 100%);
+  box-shadow: inset 0 1px 0 #fff, 0 3px 0 var(--btn-edge-soft), 0 6px 12px rgba(27,38,32,.1);
+  cursor: pointer;
+}
+.chip:hover { transform: translateY(-2px); box-shadow: inset 0 1px 0 #fff, 0 5px 0 var(--btn-edge-soft), 0 10px 18px rgba(27,38,32,.14), 0 0 14px var(--glow-soft); }
+.chip:active { transform: translateY(2px); box-shadow: inset 0 2px 5px rgba(14,107,74,.16), 0 1px 0 var(--btn-edge-soft); }
+.chip.active {
+  background: linear-gradient(180deg, #12855e 0%, var(--accent) 100%);
+  color: var(--accent-ink); border-color: transparent;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 3px 0 var(--btn-edge), 0 8px 16px rgba(10,85,57,.3), 0 0 16px var(--glow-soft);
+}
+.user-chip {
+  background: linear-gradient(180deg, #ffffff 0%, var(--surface-hover) 100%);
+  box-shadow: inset 0 1px 0 #fff, 0 3px 0 var(--btn-edge-soft), 0 6px 14px rgba(27,38,32,.12);
+}
+.user-chip:hover { transform: translateY(-1px); box-shadow: inset 0 1px 0 #fff, 0 4px 0 var(--btn-edge-soft), 0 10px 18px rgba(27,38,32,.16), 0 0 16px var(--glow-soft); }
+.user-chip:active { transform: translateY(2px); box-shadow: inset 0 2px 5px rgba(14,107,74,.16), 0 1px 0 var(--btn-edge-soft); }
+
+/* search pill: neon-rim glow like the reference, in emerald */
+.search {
+  border-radius: 999px;
+  box-shadow: inset 0 1px 0 #fff, 0 4px 0 var(--btn-edge-soft), 0 10px 22px rgba(27,38,32,.12);
+  transition: box-shadow .25s ease, border-color .25s ease, transform .2s var(--ease-out);
+}
+.search:focus-within {
+  border-color: var(--accent);
+  box-shadow: inset 0 1px 0 #fff, 0 4px 0 var(--btn-edge),
+    0 0 0 3px var(--glow-soft), 0 0 22px var(--glow), 0 14px 28px rgba(10,85,57,.22);
+}
+.search .btn { border-radius: 999px; }
+
+/* ---- entrance + reveal ------------------------------------------------- */
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(16px) scale(.99); }
+  to   { opacity: 1; transform: none; }
+}
+.hero > div { animation: rise-in .7s var(--ease-out) both; }
+.hero .eyebrow { animation: rise-in .6s var(--ease-out) both; }
+.hero h1 { animation: rise-in .7s .08s var(--ease-out) both; }
+.hero .sub { animation: rise-in .7s .16s var(--ease-out) both; }
+.hero-search { animation: rise-in .7s .24s var(--ease-out) both; }
+.hero-stats { animation: rise-in .7s .32s var(--ease-out) both; }
+
+/* cards stagger in (JS adds .in-view; CSS-only fallback animates on load) */
+.book, .stat, .info-card, .pstat {
+  animation: rise-in .55s var(--ease-out) both;
+  transition: transform .22s var(--ease-out), box-shadow .25s ease, border-color .25s ease;
+}
+.book-grid .book:nth-child(2), .stat-grid .stat:nth-child(2) { animation-delay: .04s; }
+.book-grid .book:nth-child(3), .stat-grid .stat:nth-child(3) { animation-delay: .08s; }
+.book-grid .book:nth-child(4), .stat-grid .stat:nth-child(4) { animation-delay: .12s; }
+.book-grid .book:nth-child(5), .stat-grid .stat:nth-child(5) { animation-delay: .16s; }
+.book-grid .book:nth-child(6), .stat-grid .stat:nth-child(6) { animation-delay: .2s; }
+.book-grid .book:nth-child(n+7), .stat-grid .stat:nth-child(n+7) { animation-delay: .24s; }
+.book:hover, .stat:hover, .info-card:hover, .pstat:hover {
+  transform: translateY(-5px);
+  border-color: var(--line-action);
+  box-shadow: 0 16px 32px rgba(27,38,32,.14), 0 0 0 3px var(--glow-soft), 0 0 20px rgba(14,107,74,.18);
+}
+.book .cover, .book .cover-fallback { transition: transform .35s var(--ease-out); }
+.book:hover .cover, .book:hover .cover-fallback { transform: scale(1.03); }
+
+/* scroll reveal (motion.js toggles .revealed) */
+.reveal { opacity: 0; transform: translateY(22px); transition: opacity .65s var(--ease-out), transform .65s var(--ease-out); }
+.reveal.revealed { opacity: 1; transform: none; }
+
+/* ---- hero ambient graphics ---------------------------------------------
+   Slow drifting emerald/amber aurora blobs behind the hero, CSS only. */
+.hero { position: relative; isolation: isolate; }
+.hero::before, .hero::after {
+  content: ""; position: absolute; z-index: -1; border-radius: 50%;
+  filter: blur(46px); pointer-events: none;
+}
+.hero::before {
+  width: 420px; height: 420px; right: -60px; top: -140px;
+  background: radial-gradient(circle, rgba(18,133,94,.34), transparent 65%);
+  animation: drift 14s ease-in-out infinite alternate;
+}
+.hero::after {
+  width: 320px; height: 320px; left: 32%; bottom: -170px;
+  background: radial-gradient(circle, rgba(217,164,65,.32), transparent 65%);
+  animation: drift 18s ease-in-out infinite alternate-reverse;
+}
+@keyframes drift {
+  from { transform: translate(0, 0) scale(1); }
+  to   { transform: translate(-46px, 34px) scale(1.14); }
+}
+.hero h1 span {
+  background: linear-gradient(92deg, var(--accent) 20%, #d9a441 50%, var(--accent) 80%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: sheen 7s ease-in-out infinite;
+}
+@keyframes sheen { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+.brand-mark { animation: floaty 5s ease-in-out infinite; box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 4px 0 var(--btn-edge), 0 10px 18px rgba(10,85,57,.3), 0 0 16px var(--glow-soft); }
+@keyframes floaty { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+.status i { animation: pulse-dot 2s ease-in-out infinite; }
+@keyframes pulse-dot { 0%, 100% { box-shadow: 0 0 0 0 rgba(18,115,74,.45); } 50% { box-shadow: 0 0 0 6px rgba(18,115,74,0); } }
+
+/* ---- dialogs, toast, skeleton, tables ---------------------------------- */
+@keyframes dialog-in {
+  from { opacity: 0; transform: translateY(18px) scale(.96); }
+  to   { opacity: 1; transform: none; }
+}
+.auth-dialog[open], .confirm-dialog[open], .book-dialog[open] {
+  animation: dialog-in .32s var(--ease-out) both;
+  box-shadow: var(--shadow-lg), 0 0 0 3px var(--glow-soft), 0 0 34px rgba(14,107,74,.22);
+}
+.auth-dialog::backdrop, .confirm-dialog::backdrop, .book-dialog::backdrop {
+  background: rgba(10, 32, 24, .55); backdrop-filter: blur(4px);
+}
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(14px) scale(.97); }
+  to   { opacity: 1; transform: none; }
+}
+.toast { animation: toast-in .35s var(--ease-out) both; box-shadow: var(--shadow-lg), 0 0 18px var(--glow-soft); }
+.skel-line {
+  background: linear-gradient(100deg, #e9e4d6 40%, #f7f3e8 50%, #e9e4d6 60%);
+  background-size: 200% 100%;
+  animation: skel-pulse 1.3s linear infinite;
+}
+.data-table tbody tr { transition: background .15s ease; }
+.data-table tbody tr:hover { background: var(--surface-hover); }
+.auth-tab { position: relative; transition: color .2s ease; }
+.auth-tab::after {
+  content: ""; position: absolute; left: 0; right: 100%; bottom: -1px; height: 2px;
+  background: linear-gradient(90deg, var(--accent), #d9a441);
+  transition: right .3s var(--ease-out);
+}
+.auth-tab:hover::after, .auth-tab.active::after { right: 0; }
+input, select, textarea { transition: border-color .2s ease, box-shadow .2s ease; }
+.form-grid input:focus, .form-grid select:focus, .login-form input:focus {
+  border-color: var(--accent); outline: none;
+  box-shadow: 0 0 0 3px var(--glow-soft), 0 0 16px rgba(14,107,74,.2);
+}
+
+/* ---- reduced motion: keep 3D look, drop movement/glow pulsing ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .btn::after { display: none; }
+  .btn:hover:not(:disabled), .chip:hover, .app-nav a:hover,
+  .book:hover, .stat:hover, .info-card:hover, .pstat:hover { transform: none; }
+  .reveal { opacity: 1; transform: none; }
+  .hero h1 span { animation: none; }
+}
