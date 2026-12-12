@@ -1,5 +1,6 @@
 /* Book catalogue: hero search, category chips, cards, "show more", staff
    delete. Guests read the public catalogue; signed-in users the full one. */
+import { API_BASE } from "./config.js";
 import { api, hasToken } from "./api.js";
 import { state, isStaff } from "./state.js";
 import { emit } from "./events.js";
@@ -190,7 +191,9 @@ function coverNode(book, className) {
   };
   if (!book.coverImageUrl) return fallback();
   const cover = el("img", className || "cover");
-  cover.src = book.coverImageUrl;
+  cover.src = book.coverImageUrl.startsWith("/api/")
+    ? API_BASE.replace(/\/api$/, "") + book.coverImageUrl
+    : book.coverImageUrl;
   cover.alt = "";
   cover.loading = "lazy";
   cover.addEventListener("error", () => cover.replaceWith(fallback()));
