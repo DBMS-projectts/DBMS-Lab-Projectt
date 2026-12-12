@@ -1,0 +1,55 @@
+/* Library vibe layer — warm wood, paper, shelf and reading-lamp atmosphere.
+   Additive only: loaded last, preserves 3D/glow/star/motion/themes. */
+:root{
+  --wood-1:#8a5a33; --wood-2:#6f4525; --wood-3:#54331b;
+  --wood-grad:linear-gradient(180deg,#9c6a3d,#7c5029 55%,#5f3c1f);
+  --paper-grain:repeating-linear-gradient(0deg,rgba(120,84,40,.025) 0 1px,transparent 1px 3px),
+                repeating-linear-gradient(90deg,rgba(120,84,40,.02) 0 1px,transparent 1px 4px);
+  --lamp-glow:radial-gradient(ellipse 60% 45% at 50% 0%,rgba(245,200,107,.28),transparent 70%);
+  --spine-a:#0a5c46; --spine-b:#7c2d3e; --spine-c:#b45309; --spine-d:#1e4a6b; --spine-e:#5b4a8a;
+}
+body{background-image:var(--paper-grain),var(--bg-grad)}
+h1,h2,.section-head h2,.home-services h2,.quote-band blockquote{font-family:var(--font-display);letter-spacing:.2px}
+.eyebrow{letter-spacing:.28em;text-transform:uppercase;color:var(--gold)}
+/* wooden shelf edge under header + section dividers */
+.topbar{border-bottom:3px solid transparent;border-image:var(--wood-grad) 1}
+.section-head{position:relative;padding-bottom:14px;margin-bottom:20px}
+.section-head::after{content:"";position:absolute;left:0;right:0;bottom:0;height:7px;border-radius:3px;
+  background:var(--wood-grad);box-shadow:0 3px 6px rgba(60,35,10,.35),inset 0 1px 0 rgba(255,220,170,.55)}
+.home-services,.catalogue{position:relative}
+.home-services::before,.catalogue::before{content:"";position:absolute;top:-26px;left:50%;transform:translateX(-50%);
+  width:min(420px,70%);height:5px;border-radius:3px;opacity:.55;background:var(--wood-grad)}
+/* reading-lamp glow over hero + quote */
+.hero{box-shadow:var(--shadow-hero),inset 0 0 120px rgba(245,200,107,.14)}
+.hero-copy{position:relative}
+.hero-copy::before{content:"";position:absolute;inset:-40px -60px auto -60px;height:260px;pointer-events:none;background:var(--lamp-glow)}
+.quote-band{background-image:var(--lamp-glow),var(--paper-grain)}
+.quote-band blockquote{font-style:italic;font-size:clamp(22px,3vw,32px);line-height:1.35}
+.quote-band cite{letter-spacing:.14em;text-transform:uppercase;font-size:12px}
+/* stats + services: warm wood/paper cards, spine accents */
+.home-stats{background-image:var(--paper-grain);border-top:4px solid var(--wood-2)}
+.home-stat-icon{color:var(--wood-2)}
+.service-card{position:relative;overflow:hidden;background-image:var(--paper-grain)}
+.service-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:7px;background:var(--spine-a)}
+.service-card:nth-child(2)::before{background:var(--spine-b)}
+.service-card:nth-child(3)::before{background:var(--spine-c)}
+.service-card:nth-child(4)::before{background:var(--spine-d)}
+.service-card strong{font-family:var(--font-display)}
+/* catalogue: books standing on a shelf */
+.book-grid{gap:20px 16px;padding:6px 2px 18px;
+  background:repeating-linear-gradient(180deg,transparent 0 calc(100% - 14px),transparent 100%)}
+.book{position:relative;background-image:var(--paper-grain);border-radius:6px 12px 12px 6px;
+  border-left:9px solid var(--spine-a);box-shadow:inset 3px 0 0 rgba(255,255,255,.35),var(--shadow-card)}
+.book-grid .book:nth-child(5n+2){border-left-color:var(--spine-b)}
+.book-grid .book:nth-child(5n+3){border-left-color:var(--spine-c)}
+.book-grid .book:nth-child(5n+4){border-left-color:var(--spine-d)}
+.book-grid .book:nth-child(5n){border-left-color:var(--spine-e)}
+.book::after{content:"";position:absolute;left:-9px;right:-1px;bottom:-13px;height:8px;border-radius:3px;
+  background:var(--wood-grad);box-shadow:0 4px 7px rgba(60,35,10,.35),inset 0 1px 0 rgba(255,220,170,.5);pointer-events:none}
+.book .cover,.book .cover-fallback{border-radius:4px 9px 9px 4px;box-shadow:inset 4px 0 8px rgba(0,0,0,.25),0 6px 14px rgba(60,35,10,.22)}
+.book h3{font-family:var(--font-display)}
+.book .tag{background:var(--gold-soft);color:#7c4a03;border:1px solid rgba(180,83,9,.35)}
+.chip-row .chip,.category-chip{border-color:rgba(138,90,51,.4)}
+/* dialogs/panels: paper + wood top edge */
+.auth-dialog,.book-dialog,.admin-panel,.advanced-panel{border-top:5px solid var(--wood-2);background-image:var(--paper-grain)}
+@media (prefers-reduced-motion:reduce){.hero-copy::before{animation:none}}
