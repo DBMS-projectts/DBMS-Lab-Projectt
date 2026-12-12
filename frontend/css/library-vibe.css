@@ -23,9 +23,10 @@ h1,h2,.section-head h2,.home-services h2,.quote-band blockquote{font-family:var(
 .hero{box-shadow:var(--shadow-hero),inset 0 0 120px rgba(245,200,107,.14)}
 .hero-copy{position:relative}
 .hero-copy::before{content:"";position:absolute;inset:-40px -60px auto -60px;height:260px;pointer-events:none;background:var(--lamp-glow)}
-.quote-band{background-image:var(--lamp-glow),var(--paper-grain)}
+.quote-band{background:var(--lamp-glow),var(--paper-grain),var(--header-bg);color:#fff}
+.quote-band blockquote{color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.35)}
 .quote-band blockquote{font-style:italic;font-size:clamp(22px,3vw,32px);line-height:1.35}
-.quote-band cite{letter-spacing:.14em;text-transform:uppercase;font-size:12px}
+.quote-band cite{letter-spacing:.14em;text-transform:uppercase;font-size:12px;color:#f5c86b}
 /* stats + services: warm wood/paper cards, spine accents */
 .home-stats{background-image:var(--paper-grain);border-top:4px solid var(--wood-2)}
 .home-stat-icon{color:var(--wood-2)}
