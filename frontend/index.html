@@ -258,14 +258,14 @@
             <p>Books you borrow will appear here with their due dates.</p>
             <a href="#/catalogue" class="btn btn-secondary">Find a book</a>
           </div>
-          <div class="table-scroll"><table><thead><tr><th scope="col">Book</th><th scope="col">Accession</th><th scope="col">Issued</th><th scope="col">Due</th><th scope="col">Status</th><th scope="col">Renewals</th><th scope="col">Accruing fine</th></tr></thead><tbody id="my-loans-body"></tbody></table></div>
+          <div class="table-scroll"><table class="data-table"><thead><tr><th scope="col">Book</th><th scope="col">Accession</th><th scope="col">Issued</th><th scope="col">Due</th><th scope="col">Status</th><th scope="col">Renewals</th><th scope="col">Accruing fine</th></tr></thead><tbody id="my-loans-body"></tbody></table></div>
         </div>
         <div id="loans-panel-history" role="tabpanel" aria-labelledby="loans-tab-history" hidden>
           <div id="history-empty" class="empty-state" hidden>
             <h3>No loan history yet</h3>
             <p>Returned books will be listed here.</p>
           </div>
-          <div class="table-scroll"><table><thead><tr><th scope="col">Book</th><th scope="col">Accession</th><th scope="col">Issued</th><th scope="col">Returned</th><th scope="col">Status</th><th scope="col">Renewals</th></tr></thead><tbody id="my-history-body"></tbody></table></div>
+          <div class="table-scroll"><table class="data-table"><thead><tr><th scope="col">Book</th><th scope="col">Accession</th><th scope="col">Issued</th><th scope="col">Returned</th><th scope="col">Status</th><th scope="col">Renewals</th></tr></thead><tbody id="my-history-body"></tbody></table></div>
         </div>
         <div class="info-grid" aria-label="Borrowing rules">
           <div class="info-card"><h3>Borrowing limits</h3><ul><li id="loans-limit-books">Your membership borrowing limit applies</li><li id="loans-limit-days">Your membership loan period applies</li></ul></div>
@@ -280,7 +280,7 @@
           <p>You have no reservations yet.</p>
           <a href="#/catalogue" class="btn btn-secondary">Browse books</a>
         </div>
-        <div class="table-scroll"><table><thead><tr><th scope="col">Book</th><th scope="col">Reserved on</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody id="my-reservations-body"></tbody></table></div>
+        <div class="table-scroll"><table class="data-table"><thead><tr><th scope="col">Book</th><th scope="col">Reserved on</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody id="my-reservations-body"></tbody></table></div>
       </section>
       <section id="view-fines-member" class="catalogue view" aria-labelledby="my-fines-title">
         <div class="section-head"><div><h2 id="my-fines-title">My fines</h2><p class="view-sub">Your fines and payment history.</p></div><span id="my-fine-total" class="count" role="status"></span></div>
@@ -288,7 +288,7 @@
           <h3>No fines</h3>
           <p>You have no fines.</p>
         </div>
-        <div class="table-scroll"><table><thead><tr><th scope="col">Book</th><th scope="col">Amount</th><th scope="col">Paid</th><th scope="col">Status</th><th scope="col">Balance</th></tr></thead><tbody id="my-fines-body"></tbody></table></div>
+        <div class="table-scroll"><table class="data-table"><thead><tr><th scope="col">Book</th><th scope="col">Amount</th><th scope="col">Paid</th><th scope="col">Status</th><th scope="col">Balance</th></tr></thead><tbody id="my-fines-body"></tbody></table></div>
       </section>
 
       <section id="view-student-report" class="catalogue view" aria-labelledby="student-report-title">
@@ -377,29 +377,38 @@
       <p id="circulation-message" class="message" role="status"></p>
       <section id="view-desk" class="catalogue view" aria-labelledby="circulation-title">
         <div class="section-head"><div><h2 id="circulation-title">Circulation desk</h2><p class="view-sub">Issue and return books at the desk.</p></div></div>
-        <h3>Issue a book</h3>
-        <form id="issue-form" class="form-grid" autocomplete="off">
-          <label>Member ID<input name="memberId" type="number" min="1" required></label>
-          <label>Accession number<input name="accession" required placeholder="e.g. ACC-0001"></label>
-          <button type="submit" class="btn">Issue</button>
-        </form>
-        <h3>Active loans</h3>
-        <div class="table-scroll"><table><thead><tr><th scope="col">Member</th><th scope="col">Book</th><th scope="col">Accession</th><th scope="col">Issued</th><th scope="col">Due</th><th scope="col">Renewals</th><th scope="col">Accruing fine</th><th scope="col">Actions</th></tr></thead><tbody id="desk-loans-body"></tbody></table></div>
-        <p id="desk-loans-empty" class="empty-line" hidden>No active loans.</p>
-        <h3>Returned books</h3>
-        <p class="view-sub">Recently returned books. A returned book cannot be renewed; close any late fine here by recording payment or waiving it.</p>
-        <div class="table-scroll"><table><thead><tr><th scope="col">Member</th><th scope="col">Book</th><th scope="col">Accession</th><th scope="col">Due</th><th scope="col">Returned</th><th scope="col">Fine</th><th scope="col">Fine status</th><th scope="col">Actions</th></tr></thead><tbody id="desk-returned-body"></tbody></table></div>
-        <p id="desk-returned-empty" class="empty-line" hidden>No returned books yet.</p>
+        <div class="desk-grid">
+          <article class="desk-card desk-card-issue">
+            <div class="desk-card-head"><div><h3>Issue a book</h3><p class="view-sub">Enter the member number and the copy's accession number.</p></div></div>
+            <form id="issue-form" class="form-grid desk-issue-form" autocomplete="off">
+              <label>Member ID<input name="memberId" type="number" min="1" required placeholder="e.g. 12"><small class="field-hint">Internal member number from the Members page.</small></label>
+              <label>Accession number<input name="accession" required placeholder="e.g. ACC-0001"><small class="field-hint">Printed on the copy label — scan or type it.</small></label>
+              <button type="submit" class="btn desk-issue-btn">Issue book</button>
+            </form>
+          </article>
+          <article class="desk-card">
+            <div class="desk-card-head"><div><h3>Active loans</h3><p class="view-sub">Books currently out. Return or renew from here.</p></div><span id="desk-loans-count" class="desk-count" aria-label="Active loan count"></span></div>
+            <div class="table-scroll"><table class="data-table desk-table"><caption class="sr-only">Active loans</caption><thead><tr><th scope="col">Member</th><th scope="col">Book</th><th scope="col">Accession</th><th scope="col">Issued</th><th scope="col">Due</th><th scope="col">Renewals</th><th scope="col">Accruing fine</th><th scope="col">Actions</th></tr></thead><tbody id="desk-loans-body"></tbody></table></div>
+            <p id="desk-loans-empty" class="empty-line desk-empty" hidden><span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span class="empty-text">No active loans. Issued books will appear here.</span></p>
+          </article>
+          <article class="desk-card">
+            <div class="desk-card-head"><div><h3>Returned books</h3><p class="view-sub">Recently returned books. A returned book cannot be renewed; close any late fine here by recording payment or waiving it.</p></div><span id="desk-returned-count" class="desk-count" aria-label="Returned book count"></span></div>
+            <div class="table-scroll"><table class="data-table desk-table"><caption class="sr-only">Returned books</caption><thead><tr><th scope="col">Member</th><th scope="col">Book</th><th scope="col">Accession</th><th scope="col">Due</th><th scope="col">Returned</th><th scope="col">Fine</th><th scope="col">Fine status</th><th scope="col">Actions</th></tr></thead><tbody id="desk-returned-body"></tbody></table></div>
+            <p id="desk-returned-empty" class="empty-line desk-empty" hidden><span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span class="empty-text">No returned books yet.</span></p>
+          </article>
+        </div>
       </section>
       <section id="view-desk-fines" class="catalogue view" aria-labelledby="desk-fines-title">
         <div class="section-head"><div><h2 id="desk-fines-title">Member fines</h2><p class="view-sub">Look up a member's fines and record payments or waivers.</p></div></div>
-        <form id="fine-lookup-form" class="form-grid" autocomplete="off">
-          <label>Member ID<input name="memberId" type="number" min="1" required></label>
-          <button type="submit" class="btn">Look up fines</button>
-        </form>
-        <p id="desk-fine-total" class="message" role="status"></p>
-        <div class="table-scroll"><table><thead><tr><th scope="col">Fine</th><th scope="col">Loan</th><th scope="col">Book</th><th scope="col">Amount</th><th scope="col">Paid</th><th scope="col">Balance</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody id="desk-fines-body"></tbody></table></div>
-        <p id="desk-fines-empty" class="empty-line">Enter a member ID to look up fines.</p>
+        <div class="desk-grid"><article class="desk-card">
+          <form id="fine-lookup-form" class="form-grid desk-issue-form" autocomplete="off">
+            <label>Member ID<input name="memberId" type="number" min="1" required placeholder="e.g. 12"><small class="field-hint">Internal member number from the Members page.</small></label>
+            <button type="submit" class="btn desk-issue-btn">Look up fines</button>
+          </form>
+          <p id="desk-fine-total" class="message" role="status"></p>
+          <div class="table-scroll"><table class="data-table desk-table"><caption class="sr-only">Member fines</caption><thead><tr><th scope="col">Fine</th><th scope="col">Loan</th><th scope="col">Book</th><th scope="col">Amount</th><th scope="col">Paid</th><th scope="col">Balance</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody id="desk-fines-body"></tbody></table></div>
+          <p id="desk-fines-empty" class="empty-line desk-empty"><span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span class="empty-text">Enter a member ID to look up fines.</span></p>
+        </article></div>
       </section>
       <section id="view-student-reports" class="catalogue view" aria-labelledby="student-reports-title">
         <div class="section-head"><div><h2 id="student-reports-title">Reports</h2><p class="view-sub">Reports received from students, newest first. Students submit them from their panel; resolve them here.</p></div></div>
@@ -425,7 +434,7 @@
           <button id="report-view" type="button" class="btn">View</button>
           <button id="report-download" type="button" class="btn btn-secondary">Download CSV</button>
         </div>
-        <div class="table-scroll"><table><thead id="report-head"></thead><tbody id="report-body"></tbody></table></div>
+        <div class="table-scroll"><table class="data-table"><thead id="report-head"></thead><tbody id="report-body"></tbody></table></div>
         <p id="report-empty" class="empty-line">Choose a report, then select View.</p>
       </section>
     </div>
