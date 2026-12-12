@@ -16,6 +16,9 @@ public record StudentRecordResponse(
     Integer admissionYear,
     String enrollmentStatus,
     Long memberId,
+    String memberName,
+    String memberType,
+    String memberStatus,
     Long importBatchId,
     LocalDateTime createdAt,
     LocalDateTime updatedAt

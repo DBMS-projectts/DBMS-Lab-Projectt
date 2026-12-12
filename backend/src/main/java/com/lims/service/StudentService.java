@@ -246,6 +246,7 @@ public class StudentService {
 
     private StudentRecordResponse toResponse(StudentRecord record) {
         Department department = record.getDepartment();
+        var member = record.getMember();
         return new StudentRecordResponse(
             record.getId(),
             record.getStudentId(),
@@ -259,7 +260,10 @@ public class StudentService {
             record.getPhone(),
             record.getAdmissionYear(),
             record.getEnrollmentStatus(),
-            record.getMember() == null ? null : record.getMember().getId(),
+            member == null ? null : member.getId(),
+            member == null || member.getUser() == null ? null : member.getUser().getFullName(),
+            member == null || member.getMemberType() == null ? null : member.getMemberType().getTypeName(),
+            member == null ? null : member.getStatus(),
             record.getImportBatchId(),
             record.getCreatedAt(),
             record.getUpdatedAt()

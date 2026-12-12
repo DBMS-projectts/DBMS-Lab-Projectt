@@ -52,7 +52,22 @@ export async function loadStudents(page = 0) {
     result.content.forEach(student => {
       const row = textRow([student.studentId, student.fullName, student.departmentCode, orDash(student.batch),
         orDash(student.academicSession), orDash(student.email), orDash(student.phone),
-        student.enrollmentStatus, student.memberId ? "Member #" + student.memberId : "—"]);
+        student.enrollmentStatus, ""]);
+      /* MEMBER cell: member name first, number/type/status as a muted
+         second line — a bare "Member #6" told the admin nothing. */
+      const memberCell = row.children[8];
+      if (student.memberId) {
+        memberCell.append(el("div", null, student.memberName || ("Member #" + student.memberId)));
+        const meta = ["#" + student.memberId, student.memberType, student.memberStatus]
+          .filter(Boolean).join(" · ");
+        const metaLine = el("div", null, meta);
+        metaLine.style.cssText = "color:var(--text-muted);font-size:.85em";
+        memberCell.append(metaLine);
+      } else {
+        const none = el("span", null, "Not member");
+        none.style.cssText = "color:var(--text-muted)";
+        memberCell.append(none);
+      }
       const actions = el("td");
       actions.append(actionButton("Edit", () => editStudent(student)));
       actions.append(actionButton("Delete", () => deleteStudent(student)));
