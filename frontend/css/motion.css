@@ -473,7 +473,8 @@ html { scroll-behavior: smooth; }
   50% { transform: translateY(calc(var(--scroll-parallax, 0px) - 8px)); }
 }
 .back-to-top {
-  position: fixed; right: 18px; bottom: 18px; z-index: 1100;
+  position: fixed; right: max(24px, env(safe-area-inset-right));
+  bottom: calc(max(20px, env(safe-area-inset-bottom)) + 68px); z-index: 1100;
   width: 46px; height: 46px; border: 0; border-radius: 50%; cursor: pointer;
   color: #fff; font-size: 20px; line-height: 1;
   background: linear-gradient(145deg, #0a8a64, #0e7490);
@@ -595,4 +596,15 @@ html { scroll-behavior: smooth; }
     transform: none;
   }
   .btn-click-glow { display: none; }
+}
+
+/* Ask Library AI launcher must stay fixed: the all-button rule above sets
+   position:relative for star/clip purposes, which overrode .ai-fab's
+   position:fixed (ai-chat.css loads earlier) and left the button squeezed
+   at the page edge. Reassert fixed positioning after that rule. */
+.ai-fab {
+  position: fixed;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  z-index: 1200;
 }
