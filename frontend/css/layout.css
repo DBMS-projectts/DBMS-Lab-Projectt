@@ -196,3 +196,80 @@ footer { text-align: center; border-top: 1px solid var(--line); padding: 25px; c
   .section-head h2 { font-size: 24px; }
   .catalogue, .admin-panel, .patron-panel { margin-top: 32px; }
 }
+
+/* Inside the Library: full-width photo banner between the category chips
+   and the catalogue. Nothing else moves; hero/search/chips/catalogue keep
+   their places. Photo carries a dark left gradient so the white copy and
+   glass stat cards stay readable in every theme. */
+.inside-library {
+  position: relative; overflow: hidden; isolation: isolate;
+  margin-top: 34px; border-radius: 24px;
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-hero);
+  min-height: 430px; display: flex; align-items: stretch;
+  background: #102a2e;
+}
+.inside-library-media { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
+.inside-library-photo {
+  display: block; width: 100%; height: 100%; object-fit: cover;
+  object-position: center 42%;
+  transform: scale(1.08) translateY(var(--inside-parallax, 0px));
+  will-change: transform;
+}
+.inside-library-shade {
+  position: absolute; inset: 0;
+  background:
+    linear-gradient(90deg, rgba(6,32,28,.88) 0%, rgba(6,32,28,.72) 34%,
+                    rgba(6,32,28,.28) 58%, rgba(6,32,28,.05) 78%),
+    linear-gradient(0deg, rgba(6,32,28,.45), transparent 45%);
+}
+.inside-library-sweep {
+  position: absolute; inset: -20% -30%; pointer-events: none;
+  background: linear-gradient(105deg, transparent 42%,
+              rgba(255,214,140,.20) 50%, transparent 58%);
+  transform: translateX(-70%);
+}
+.inside-library-content {
+  position: relative; z-index: 1; align-self: center;
+  max-width: 560px; padding: clamp(26px, 4vw, 46px);
+  color: #ffffff;
+}
+.inside-library-eyebrow { color: #f5c86b; margin: 0 0 10px; }
+.inside-library-content h2 {
+  font-family: var(--font-display); font-weight: 700;
+  font-size: clamp(34px, 4.4vw, 52px); line-height: 1.08;
+  letter-spacing: -.5px; margin: 0 0 14px; color: #ffffff;
+  text-shadow: 0 2px 18px rgba(0,0,0,.35);
+}
+.inside-library-content blockquote {
+  margin: 0 0 8px; font-family: var(--font-display); font-style: italic;
+  font-size: var(--fs-lg); color: #fef3c7;
+}
+.inside-library-copy { margin: 0; color: rgba(255,255,255,.92); max-width: 44ch; }
+.inside-library-stats {
+  display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px;
+}
+.inside-stat {
+  min-width: 132px; padding: 12px 16px; border-radius: 14px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-md);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+.inside-stat strong {
+  display: block; font-size: 26px; line-height: 1.1;
+  color: var(--accent-text); font-variant-numeric: tabular-nums;
+}
+.inside-stat span { font-size: var(--fs-sm); color: var(--text-dim); }
+@media (max-width: 760px) {
+  .inside-library { min-height: 0; margin-top: 26px; border-radius: 18px; }
+  .inside-library-photo { object-position: 62% center; }
+  .inside-library-shade {
+    background: linear-gradient(0deg, rgba(6,32,28,.90) 8%,
+                rgba(6,32,28,.55) 55%, rgba(6,32,28,.18) 100%);
+  }
+  .inside-library-content { max-width: none; padding: 150px 20px 22px; }
+  .inside-library-stats { gap: 8px; }
+  .inside-stat { min-width: 0; flex: 1 1 30%; padding: 10px 12px; }
+  .inside-stat strong { font-size: 21px; }
+}
