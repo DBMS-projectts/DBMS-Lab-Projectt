@@ -420,7 +420,14 @@ async function loadAdvancedOptions() {
       });
       select.value = current;
       return true;
-    } catch (_) { return false; /* stays retryable on the next panel open */ }
+    } catch (_) {
+      /* Visible, retryable failure instead of a silently empty dropdown:
+         reopening the panel (or focusing the select) tries again. */
+      select.replaceChildren(new Option(allLabel, ""),
+        new Option("Failed to load — click to retry", ""));
+      select.options[1].disabled = true;
+      return false;
+    }
   };
   const loaded = await Promise.all([
     fill("/public/categories", "adv-category", ["category_id", "id"], ["category_name", "name"], "All categories"),
@@ -580,6 +587,8 @@ export function initCatalogue() {
       loadAdvancedOptions();
     }
   });
+  ["adv-category", "adv-publisher"].forEach(id =>
+    $(id)?.addEventListener("focus", () => loadAdvancedOptions()));
   $("advanced-panel")?.addEventListener("submit", event => {
     event.preventDefault();
     advanced = readAdvancedPanel();
