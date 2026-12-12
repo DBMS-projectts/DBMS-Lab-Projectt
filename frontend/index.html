@@ -27,6 +27,7 @@
   <link rel="stylesheet" href="css/themes.css">
   <link rel="stylesheet" href="css/library-vibe.css">
   <link rel="stylesheet" href="css/polish.css">
+  <link rel="stylesheet" href="css/auth.css">
   <script src="js/theme.js"></script>
 </head>
 <body>
@@ -71,9 +72,14 @@
 
   <dialog id="auth-dialog" class="auth-dialog" aria-labelledby="auth-dialog-title">
     <div id="login-box">
-      <div class="dialog-head">
-        <h2 id="auth-dialog-title" class="panel-heading">Sign in to LIMS</h2>
-        <button id="auth-close" type="button" class="btn-link">Close</button>
+      <div class="dialog-head auth-head">
+        <img class="auth-logo" src="assets/logo.svg" alt="LIMS library logo" width="56" height="56">
+        <div class="auth-head-text">
+          <p class="auth-eyebrow">Read · Learn · Grow</p>
+          <h2 id="auth-dialog-title" class="panel-heading">Sign in to LIMS</h2>
+          <p class="auth-subtitle">Welcome back to your library.</p>
+        </div>
+        <button id="auth-close" type="button" class="btn-link auth-close" aria-label="Close sign in">Close</button>
       </div>
       <div class="auth-tabs" role="tablist" aria-label="Sign-in panel">
         <button type="button" class="auth-tab" role="tab" data-panel="student">Student</button>
