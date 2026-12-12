@@ -150,3 +150,110 @@ input, select, textarea {
     transform: none;
   }
 }
+
+/* --- Motion inside the hero bookshelf artwork -------------------------
+   Percentage-positioned overlays aligned to the 900x661 artwork, so
+   they track the image at every size. All decorative + pointer-events
+   none; disabled under prefers-reduced-motion below. */
+.hero-motion { position: absolute; z-index: 2; pointer-events: none; }
+
+/* Floating emerald book (right of top shelf): bob + tilt + glow ring */
+.hero-motion-book {
+  top: 15%; right: 9%; width: 21%; aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,214,120,.38), rgba(255,196,86,.12) 55%, transparent 70%);
+  animation: hero-book-bob 4.6s ease-in-out infinite;
+}
+.hero-motion-book::before, .hero-motion-book::after {
+  content: ""; position: absolute; inset: 6%;
+  border: 2px solid rgba(243,201,105,.75); border-radius: 50%;
+  border-top-color: transparent; border-bottom-color: rgba(243,201,105,.25);
+  filter: drop-shadow(0 0 6px rgba(243,201,105,.8));
+  animation: hero-ring-spin 7s linear infinite;
+}
+.hero-motion-book::after { inset: 16%; animation-duration: 5s; animation-direction: reverse; }
+@keyframes hero-book-bob {
+  0%,100% { transform: translateY(0) rotate(-2deg); opacity: .85; }
+  50% { transform: translateY(-4.5%) rotate(2.5deg); opacity: 1; }
+}
+@keyframes hero-ring-spin { to { transform: rotate(360deg); } }
+
+/* Flying pages (top right): flutter + drift */
+.hero-motion-page {
+  width: 9%; aspect-ratio: 3/4; border-radius: 2px;
+  background:
+    repeating-linear-gradient(rgba(120,100,70,.45) 0 1px, transparent 1px 22%),
+    linear-gradient(135deg, rgba(255,252,240,.92), rgba(243,231,205,.85));
+  box-shadow: 0 4px 10px rgba(90,70,40,.25);
+  opacity: .9;
+}
+.hero-motion-page-a { top: 3%; right: 3%; animation: hero-page-flutter 5.2s ease-in-out infinite; }
+.hero-motion-page-b { top: 19%; right: 0; width: 7.5%; animation: hero-page-flutter 6.4s .9s ease-in-out infinite reverse; }
+@keyframes hero-page-flutter {
+  0%,100% { transform: translate(0,0) rotate(14deg) rotateY(0deg); }
+  33% { transform: translate(-14%,-10%) rotate(4deg) rotateY(38deg); }
+  66% { transform: translate(-6%,6%) rotate(20deg) rotateY(-24deg); }
+}
+
+/* Drifting leaves */
+.hero-motion-leaf {
+  width: 4.5%; aspect-ratio: 1/1.6;
+  background: linear-gradient(135deg, #7fb069, #4c956c);
+  border-radius: 100% 4px 100% 4px;
+  box-shadow: 0 3px 6px rgba(46,90,60,.3);
+  opacity: .85;
+}
+.hero-motion-leaf-a { top: 46%; right: 12%; animation: hero-leaf-drift 7.5s ease-in-out infinite; }
+.hero-motion-leaf-b { top: 58%; left: 30%; width: 3.6%; animation: hero-leaf-drift 9s 1.4s ease-in-out infinite reverse; }
+.hero-motion-leaf-c { top: 30%; left: 6%; width: 3.2%; animation: hero-leaf-drift 8.2s .6s ease-in-out infinite; }
+@keyframes hero-leaf-drift {
+  0%,100% { transform: translate(0,0) rotate(0deg); }
+  50% { transform: translate(-55%, 90%) rotate(65deg); }
+}
+
+/* Plant sway (soft light wash over the plant, left) */
+.hero-motion-plant {
+  top: 12%; left: 0; width: 20%; height: 46%;
+  background: radial-gradient(ellipse at 45% 30%, rgba(150,220,150,.28), transparent 65%);
+  transform-origin: 50% 90%;
+  animation: hero-plant-sway 5.8s ease-in-out infinite;
+}
+@keyframes hero-plant-sway {
+  0%,100% { transform: rotate(-1.6deg); }
+  50% { transform: rotate(1.8deg); }
+}
+
+/* Open book page glow pulse (bottom centre) */
+.hero-motion-openbook {
+  left: 32%; bottom: 9%; width: 46%; height: 26%;
+  background: radial-gradient(ellipse at 50% 55%, rgba(255,222,150,.55), rgba(255,196,86,.16) 55%, transparent 72%);
+  filter: blur(6px);
+  animation: hero-page-glow 3.8s ease-in-out infinite;
+}
+@keyframes hero-page-glow {
+  0%,100% { opacity: .45; transform: scale(.97); }
+  50% { opacity: 1; transform: scale(1.05); }
+}
+
+/* Light sweep across the top-shelf book spines */
+.hero-motion-sweep {
+  top: 8%; left: 14%; width: 58%; height: 38%;
+  overflow: hidden; border-radius: 6px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+          mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+}
+.hero-motion-sweep::before {
+  content: ""; position: absolute; top: -10%; bottom: -10%; width: 26%;
+  background: linear-gradient(100deg, transparent, rgba(255,240,200,.5), transparent);
+  transform: translateX(-160%) skewX(-14deg);
+  animation: hero-spine-sweep 6.5s ease-in-out infinite;
+}
+@keyframes hero-spine-sweep {
+  0%, 55% { transform: translateX(-160%) skewX(-14deg); }
+  85%, 100% { transform: translateX(520%) skewX(-14deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-motion, .hero-motion::before, .hero-motion::after { animation: none !important; }
+  .hero-motion-sweep, .hero-motion-page, .hero-motion-leaf { display: none; }
+}
