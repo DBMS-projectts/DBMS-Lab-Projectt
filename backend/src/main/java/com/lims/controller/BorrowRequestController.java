@@ -1,0 +1,181 @@
+package com.lims.controller;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
+import org.springframework.security.core.Authentication;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.sql.PreparedStatement;
+import java.sql.Statement;
+import java.util.List;
+import java.util.Map;
+
+/** Borrow requests for AVAILABLE books: the member asks from the catalogue,
+ *  staff approve at the desk and a copy is issued through sp_issue_book.
+ *  Books with no available copy use reservations instead. */
+@RestController
+@RequestMapping("/api/borrow-requests")
+@CrossOrigin(originPatterns = {"http://localhost:*", "http://127.0.0.1:*"})
+public class BorrowRequestController {
+    private final JdbcTemplate jdbc;
+
+    public BorrowRequestController(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+
+    public record BorrowRequestBody(@NotNull @Positive Long bookId) {}
+
+    private static final String SELECT = """
+        SELECT br.request_id AS id, br.member_id AS memberId, u.full_name AS memberName,
+               u.email AS memberEmail, sr.student_id AS studentId,
+               br.book_id AS bookId, b.title AS bookTitle,
+               br.request_status AS status, br.requested_at AS requestedAt,
+               br.decided_at AS decidedAt, br.borrowing_id AS borrowingId
+        FROM borrow_requests br
+        JOIN members m ON m.member_id = br.member_id
+        JOIN users u ON u.user_id = m.user_id
+        JOIN books b ON b.book_id = br.book_id
+        LEFT JOIN student_records sr ON sr.member_id = br.member_id
+        """;
+
+    private Long currentMemberId(Authentication authentication) {
+        List<Long> ids = jdbc.query(
+            "SELECT member_id FROM members m JOIN users u ON u.user_id = m.user_id WHERE u.email = ?",
+            (rs, rowNum) -> rs.getLong("member_id"), authentication.getName());
+        if (ids.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                "This account has no library membership; ask the desk to link your member record");
+        }
+        return ids.get(0);
+    }
+
+    @PostMapping
+    public Map<String, Object> create(@Valid @RequestBody BorrowRequestBody body,
+                                      Authentication authentication) {
+        Long memberId = currentMemberId(authentication);
+        List<Map<String, Object>> member = jdbc.queryForList(
+            "SELECT membership_status FROM members WHERE member_id = ?", memberId);
+        if (!"ACTIVE".equals(String.valueOf(member.get(0).get("membership_status")))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                "Only ACTIVE members can request to borrow");
+        }
+        Integer available = jdbc.queryForObject("""
+            SELECT COUNT(*) FROM book_copies
+            WHERE book_id = ? AND copy_status = 'AVAILABLE' AND condition_status <> 'DAMAGED'
+            """, Integer.class, body.bookId());
+        if (available == null || available == 0) {
+            Integer exists = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM books WHERE book_id = ?", Integer.class, body.bookId());
+            if (exists == null || exists == 0) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Book not found: " + body.bookId());
+            }
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "No copy is available right now; reserve this book instead");
+        }
+        Integer duplicate = jdbc.queryForObject("""
+            SELECT COUNT(*) FROM borrow_requests
+            WHERE member_id = ? AND book_id = ? AND request_status = 'PENDING'
+            """, Integer.class, memberId, body.bookId());
+        if (duplicate != null && duplicate > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "You already have a pending borrow request for this book");
+        }
+        Integer onLoan = jdbc.queryForObject("""
+            SELECT COUNT(*) FROM borrowings br JOIN book_copies bc ON bc.copy_id = br.copy_id
+            WHERE br.member_id = ? AND bc.book_id = ? AND br.return_date IS NULL
+            """, Integer.class, memberId, body.bookId());
+        if (onLoan != null && onLoan > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "You already have this book on loan");
+        }
+        KeyHolder keys = new GeneratedKeyHolder();
+        jdbc.update(connection -> {
+            PreparedStatement ps = connection.prepareStatement(
+                "INSERT INTO borrow_requests(member_id, book_id) VALUES (?, ?)",
+                Statement.RETURN_GENERATED_KEYS);
+            ps.setLong(1, memberId); ps.setLong(2, body.bookId());
+            return ps;
+        }, keys);
+        return Map.of("id", keys.getKey().longValue(), "status", "PENDING",
+            "message", "Borrow request sent. Staff will approve it at the desk.");
+    }
+
+    @GetMapping("/my")
+    public List<Map<String, Object>> my(Authentication authentication) {
+        return jdbc.queryForList(SELECT + " WHERE br.member_id = ? ORDER BY br.requested_at DESC",
+            currentMemberId(authentication));
+    }
+
+    @PostMapping("/{id}/cancel")
+    public Map<String, Object> cancel(@PathVariable @Positive Long id, Authentication authentication) {
+        int updated = jdbc.update("""
+            UPDATE borrow_requests SET request_status = 'CANCELLED', decided_at = CURRENT_TIMESTAMP
+            WHERE request_id = ? AND member_id = ? AND request_status = 'PENDING'
+            """, id, currentMemberId(authentication));
+        if (updated == 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Only your own pending request can be cancelled");
+        }
+        return Map.of("message", "Borrow request cancelled");
+    }
+
+    /** Staff queue, newest first. */
+    @GetMapping
+    public List<Map<String, Object>> list() {
+        return jdbc.queryForList(SELECT + " ORDER BY br.requested_at DESC LIMIT 200");
+    }
+
+    @Transactional
+    @PostMapping("/{id}/approve")
+    public Map<String, Object> approve(@PathVariable @Positive Long id, Authentication authentication) {
+        List<Map<String, Object>> rows = jdbc.queryForList(
+            "SELECT member_id, book_id, request_status FROM borrow_requests WHERE request_id = ? FOR UPDATE", id);
+        if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Request not found: " + id);
+        if (!"PENDING".equals(String.valueOf(rows.get(0).get("request_status")))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Request is no longer pending");
+        }
+        Long memberId = ((Number) rows.get(0).get("member_id")).longValue();
+        Long bookId = ((Number) rows.get(0).get("book_id")).longValue();
+        List<Long> copies = jdbc.query("""
+            SELECT copy_id FROM book_copies
+            WHERE book_id = ? AND copy_status = 'AVAILABLE' AND condition_status <> 'DAMAGED'
+            ORDER BY copy_id LIMIT 1
+            """, (rs, rowNum) -> rs.getLong("copy_id"), bookId);
+        if (copies.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "No copy is available any more; keep the request pending or reject it");
+        }
+        Long staffId = jdbc.queryForObject(
+            "SELECT user_id FROM users WHERE email = ?", Long.class, authentication.getName());
+        Map<String, Object> issued = jdbc.queryForMap(
+            "CALL sp_issue_book(?, ?, ?)", memberId, copies.get(0), staffId);
+        Object borrowingId = issued.getOrDefault("borrowing_id", issued.get("borrowingId"));
+        jdbc.update("""
+            UPDATE borrow_requests SET request_status = 'APPROVED', decided_at = CURRENT_TIMESTAMP,
+                   decided_by = ?, borrowing_id = ?
+            WHERE request_id = ?
+            """, staffId, borrowingId, id);
+        return Map.of("message", "Request approved and book issued", "borrowingId",
+            borrowingId == null ? "" : borrowingId);
+    }
+
+    @PostMapping("/{id}/reject")
+    public Map<String, Object> reject(@PathVariable @Positive Long id, Authentication authentication) {
+        Long staffId = jdbc.queryForObject(
+            "SELECT user_id FROM users WHERE email = ?", Long.class, authentication.getName());
+        int updated = jdbc.update("""
+            UPDATE borrow_requests SET request_status = 'REJECTED', decided_at = CURRENT_TIMESTAMP,
+                   decided_by = ?
+            WHERE request_id = ? AND request_status = 'PENDING'
+            """, staffId, id);
+        if (updated == 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Request is no longer pending");
+        }
+        return Map.of("message", "Borrow request rejected");
+    }
+}

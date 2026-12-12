@@ -63,7 +63,7 @@ public class SecurityConfig {
                 // Personal history and profile endpoints resolve the authenticated user.
                 .requestMatchers(HttpMethod.GET, "/api/members/my-history").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/reservations/my",
-                    "/api/borrowings/my", "/api/fines/my").authenticated()
+                    "/api/borrowings/my", "/api/fines/my", "/api/borrow-requests/my").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/auth/me", "/api/auth/profile", "/api/auth/profile/stats").authenticated()
                 .requestMatchers(HttpMethod.PUT, "/api/auth/profile").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/auth/change-password").authenticated()
@@ -82,6 +82,11 @@ public class SecurityConfig {
 
                 // Global circulation, fine, and reservation views expose member data.
                 .requestMatchers(HttpMethod.GET, "/api/borrowings", "/api/borrowings/returned").hasAnyRole(STAFF)
+                .requestMatchers(HttpMethod.GET, "/api/borrow-requests").hasAnyRole(STAFF)
+                .requestMatchers(HttpMethod.POST, "/api/borrow-requests/*/approve",
+                    "/api/borrow-requests/*/reject").hasAnyRole(STAFF)
+                .requestMatchers(HttpMethod.POST, "/api/borrow-requests",
+                    "/api/borrow-requests/*/cancel").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/fines", "/api/fines/member/**").hasAnyRole(STAFF)
                 .requestMatchers(HttpMethod.GET, "/api/fines/*/payments").hasAnyRole(STAFF)
                 .requestMatchers(HttpMethod.GET, "/api/reservations",

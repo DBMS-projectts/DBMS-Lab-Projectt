@@ -364,11 +364,18 @@ function renderBookDetail(body, info, copies) {
   if (links) body.append(links);
   /* Reservations are only for physical books with no copy available
      (the backend rejects the rest), so only offer it then. */
-  if (state.me?.memberId && !isStaff() && copies.length && available === 0) {
-    const reserve = el("button", "btn btn-secondary", "Reserve this book");
-    reserve.type = "button";
-    reserve.addEventListener("click", async () => { await reserveBook(info); closeDialog($("book-dialog")); });
-    body.append(reserve);
+  if (state.me?.memberId && !isStaff() && copies.length) {
+    /* Available copy -> borrow request (staff approve at desk);
+       no copy available -> reservation queue only. */
+    const action = available > 0
+      ? el("button", "btn", "Request to borrow")
+      : el("button", "btn btn-secondary", "Reserve this book");
+    action.type = "button";
+    action.addEventListener("click", async () => {
+      if (available > 0) await requestBorrow(info); else await reserveBook(info);
+      closeDialog($("book-dialog"));
+    });
+    body.append(action);
   }
 }
 
@@ -416,12 +423,13 @@ function bookCard(book) {
     availability || "Availability: check details"));
   const cardLinks = resourceLinks(book);
   if (cardLinks) card.append(cardLinks);
-  if (state.me?.memberId && !isStaff() && !isEresource(book)
-      && book.totalCopies > 0 && book.availableCopies === 0) {
-    const reserve = el("button", "btn btn-secondary", "Reserve");
-    reserve.type = "button";
-    reserve.addEventListener("click", () => reserveBook(book));
-    card.append(reserve);
+  if (state.me?.memberId && !isStaff() && !isEresource(book) && book.totalCopies > 0) {
+    const canBorrow = book.availableCopies > 0;
+    const action = el("button", canBorrow ? "btn" : "btn btn-secondary",
+      canBorrow ? "Request to borrow" : "Reserve");
+    action.type = "button";
+    action.addEventListener("click", () => canBorrow ? requestBorrow(book) : reserveBook(book));
+    card.append(action);
   }
   if (isStaff()) {
     const remove = el("button", "btn btn-danger", "Delete");
@@ -641,6 +649,14 @@ async function loadMoreBooks() {
     loadingMore = false;
     if (seq === loadSeq) renderBooks();
   }
+}
+
+async function requestBorrow(book) {
+  try {
+    await api("/borrow-requests", { method: "POST", body: JSON.stringify({ bookId: book.id }) });
+    showToast("Borrow request sent for \"" + (book.title || "this book") + "\". Staff will approve it at the desk.");
+    emit("my-library:reload");
+  } catch (error) { setText($("message"), "Borrow request failed: " + error.message); }
 }
 
 async function reserveBook(book) {

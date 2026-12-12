@@ -12,6 +12,7 @@ const REPORT_LABELS = {
   "reservations": "Reservations"
 };
 let reportTypes = [];
+let trackingRows = [];
 
 /* Render data rows only. Each view owns its empty state: with no rows the
    table hides and a one-line message shows instead of an empty table. */
@@ -45,6 +46,25 @@ async function refreshCirculation() {
   const section = $("circulation");
   if (!isStaff()) { section.hidden = true; return; }
   section.hidden = false;
+  try {
+    const requests = await api("/borrow-requests").catch(() => []);
+    const pending = requests.filter(r => r.status === "PENDING");
+    setDeskCount("desk-requests-count", pending.length);
+    setTableEmpty("desk-requests-body", "desk-requests-empty", requests.length === 0);
+    fillRows("desk-requests-body", requests, request => {
+      const row = textRow([request.memberName || ("Member #" + request.memberId),
+        orDash(request.studentId), request.bookTitle || ("Book #" + request.bookId),
+        orDash(request.requestedAt), request.status]);
+      const cell = document.createElement("td");
+      if (request.status === "PENDING") cell.append(
+        actionButton("Approve & issue", () => decideRequest(request.id, "approve")),
+        document.createTextNode(" "),
+        actionButton("Reject", () => decideRequest(request.id, "reject")));
+      row.append(cell); return row;
+    });
+  } catch (error) {
+    setText($("circulation-message"), "Could not load borrow requests: " + error.message);
+  }
   try {
     const loans = await api("/borrowings");
     setDeskCount("desk-loans-count", loans.length);
@@ -105,6 +125,16 @@ async function refreshCirculation() {
   } catch (error) {
     setText($("circulation-message"), "Could not load returned books: " + error.message);
   }
+  try {
+    const [active, returned] = await Promise.all([api("/borrowings"), api("/borrowings/returned")]);
+    trackingRows = [
+      ...active.map(l => ({ ...l, trackingStatus: Number(l.overdueDays) > 0 ? "OVERDUE" : "ACTIVE",
+        fineText: Number(l.accruingFine) > 0 ? l.accruingFine + " BDT accruing" : "0 BDT" })),
+      ...returned.map(l => ({ ...l, trackingStatus: "RETURNED",
+        fineText: l.fineId ? l.fineAmount + " BDT (" + (l.fineStatus || "") + ")" : "No fine" }))
+    ];
+    renderTracking();
+  } catch (_) { /* active/returned sections above already reported errors */ }
   await loadReportTypes();
 }
 
@@ -128,6 +158,36 @@ async function loadReportTypes() {
         "Could not load the report list: " + error.message + " Reopen this page to retry.");
     }
   }
+}
+
+function renderTracking() {
+  const query = ($("tracking-search")?.value || "").trim().toLowerCase();
+  const filter = $("tracking-filter")?.value || "";
+  const rows = trackingRows.filter(loan => {
+    if (filter && loan.trackingStatus !== filter) return false;
+    if (!query) return true;
+    return [loan.memberName, loan.studentId, loan.bookTitle, loan.accessionNumber]
+      .some(v => String(v ?? "").toLowerCase().includes(query));
+  });
+  setDeskCount("desk-tracking-count", rows.length);
+  setTableEmpty("desk-tracking-body", "desk-tracking-empty", rows.length === 0);
+  fillRows("desk-tracking-body", rows, loan => {
+    const row = textRow([loan.memberName || ("Member #" + loan.memberId),
+      loan.bookTitle || ("Book #" + loan.bookId), orDash(loan.accessionNumber),
+      orDash(loan.issueDate), orDash(loan.dueDate), orDash(loan.returnDate),
+      loan.trackingStatus, loan.fineText]);
+    const cell = document.createElement("td");
+    if (loan.trackingStatus !== "RETURNED") cell.append(actionButton("Return", () => deskReturn(loan.id)));
+    row.append(cell); return row;
+  });
+}
+
+async function decideRequest(id, decision) {
+  try {
+    await api("/borrow-requests/" + id + "/" + decision, { method: "POST" });
+    showToast(decision === "approve" ? "Request approved and book issued." : "Request rejected.");
+    await refreshCirculation();
+  } catch (error) { setText($("circulation-message"), "Request update failed: " + error.message); }
 }
 
 async function deskReturn(id) {
@@ -308,6 +368,8 @@ export function initCirculation() {
   $("desk-fines-body").closest(".table-scroll").hidden = true;
   $("report-body").closest(".table-scroll").hidden = true;
   $("issue-form").addEventListener("submit", deskIssue);
+  $("tracking-search")?.addEventListener("input", renderTracking);
+  $("tracking-filter")?.addEventListener("change", renderTracking);
   $("fine-lookup-form").addEventListener("submit", fineLookup);
   window.addEventListener("hashchange", () => {
     if ((window.location.hash === "#/reports" || window.location.hash === "#/studentreports") && isStaff()) loadReportTypes();

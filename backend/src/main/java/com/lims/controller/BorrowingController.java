@@ -33,7 +33,7 @@ public class BorrowingController {
        renewal_count or book_id. */
     private static final String ACTIVE_LOANS_SQL = """
         SELECT br.borrowing_id AS id, br.member_id AS memberId,
-               u.full_name AS memberName, bc.book_id AS bookId,
+               u.full_name AS memberName, sr.student_id AS studentId, bc.book_id AS bookId,
                b.title AS bookTitle, bc.accession_number AS accessionNumber,
                br.issue_date AS issueDate, br.due_date AS dueDate,
                br.renewal_count AS renewalCount,
@@ -47,6 +47,7 @@ public class BorrowingController {
         JOIN users u ON u.user_id = m.user_id
         JOIN book_copies bc ON bc.copy_id = br.copy_id
         JOIN books b ON b.book_id = bc.book_id
+        LEFT JOIN student_records sr ON sr.member_id = br.member_id
         WHERE br.return_date IS NULL
         """;
 
@@ -83,7 +84,7 @@ public class BorrowingController {
     public List<Map<String, Object>> getReturnedBorrowings() {
         return jdbc.queryForList("""
             SELECT br.borrowing_id AS id, br.member_id AS memberId,
-                   u.full_name AS memberName, bc.book_id AS bookId,
+                   u.full_name AS memberName, sr.student_id AS studentId, bc.book_id AS bookId,
                    b.title AS bookTitle, bc.accession_number AS accessionNumber,
                    br.issue_date AS issueDate, br.due_date AS dueDate,
                    br.return_date AS returnDate,
@@ -98,6 +99,7 @@ public class BorrowingController {
             JOIN users u ON u.user_id = m.user_id
             JOIN book_copies bc ON bc.copy_id = br.copy_id
             JOIN books b ON b.book_id = bc.book_id
+            LEFT JOIN student_records sr ON sr.member_id = br.member_id
             LEFT JOIN fines f ON f.borrowing_id = br.borrowing_id
             LEFT JOIN (SELECT fine_id, SUM(amount_paid) AS total_paid
                        FROM payments GROUP BY fine_id) p ON p.fine_id = f.fine_id
