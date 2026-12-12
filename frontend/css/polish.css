@@ -193,10 +193,10 @@ body > .back-to-top:active { transform: translate(-50%, 2px); }
    themes.css glass header made sepia header cream while home.css nav
    text stayed white (invisible); hero overlay was hardcoded emerald
    in every theme (green mismatch in sepia/purple/midnight). */
-:root { --hero-rgb: 3 43 32; --hero-accent-a: #6ee7b7; --hero-accent-b: #34d399; }
+:root { --hero-rgb: 10 110 82; --hero-accent-a: #6ee7b7; --hero-accent-b: #34d399; --stats-tint: #0f766e; --stats-edge: #d97706; }
 html[data-theme="dark"] { --hero-rgb: 7 19 14; --hero-accent-a: #6ee7b7; --hero-accent-b: #34d399; }
 html[data-theme="midnight"] { --hero-rgb: 6 13 34; --hero-accent-a: #93c5fd; --hero-accent-b: #38bdf8; }
-html[data-theme="sepia"] { --hero-rgb: 61 40 18; --hero-accent-a: #f5c86b; --hero-accent-b: #e8a33d; }
+html[data-theme="sepia"] { --hero-rgb: 61 40 18; --hero-accent-a: #f5c86b; --hero-accent-b: #e8a33d; --stats-tint: #5b3a1a; --stats-edge: #b07a2a; }
 html[data-theme="purple"] { --hero-rgb: 23 11 51; --hero-accent-a: #c4b5fd; --hero-accent-b: #e879f9; }
 html[data-theme="ocean"] { --hero-rgb: 3 40 48; --hero-accent-a: #67e8f9; --hero-accent-b: #2dd4bf; }
 html[data-theme] .topbar { background: var(--header-bg); }
@@ -227,9 +227,9 @@ html[data-theme] .topbar { background: var(--header-bg); }
   background:
     radial-gradient(circle at 12% -40%, rgba(245,200,107,.30), transparent 46%),
     radial-gradient(circle at 88% 140%, color-mix(in srgb, var(--accent) 38%, transparent), transparent 48%),
-    linear-gradient(120deg, rgb(var(--hero-rgb)) 0%, color-mix(in srgb, rgb(var(--hero-rgb)) 72%, #5b3a1a) 58%, rgb(var(--hero-rgb)) 100%);
+    linear-gradient(120deg, rgb(var(--hero-rgb)) 0%, color-mix(in srgb, rgb(var(--hero-rgb)) 72%, var(--stats-tint)) 58%, rgb(var(--hero-rgb)) 100%);
   border: 1px solid rgba(245,200,107,.45);
-  border-top: 3px solid #b07a2a;
+  border-top: 3px solid var(--stats-edge);
   border-radius: 16px;
   padding: 24px 10px;
   box-shadow: 0 22px 44px rgba(6,40,30,.30), 0 0 0 1px rgba(255,255,255,.06) inset,

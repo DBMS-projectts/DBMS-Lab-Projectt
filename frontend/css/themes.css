@@ -236,7 +236,7 @@ html[data-theme]:not([data-theme="emerald"]) ::selection { background: var(--sur
   width: 34px; height: 34px; flex: none; border-radius: 11px;
   box-shadow: inset 0 0 0 2px rgba(255,255,255,.45), 0 3px 9px rgba(0,0,0,.2);
 }
-.theme-swatch-emerald { background: linear-gradient(135deg, #087f5b 55%, #d97706); }
+.theme-swatch-emerald { background: linear-gradient(135deg, #0e9a6c 55%, #d97706); }
 .theme-swatch-dark { background: linear-gradient(135deg, #0e1713 55%, #12b981); }
 .theme-swatch-midnight { background: linear-gradient(135deg, #0a1122 55%, #2563eb); }
 .theme-swatch-sepia { background: linear-gradient(135deg, #f4ead6 45%, #92400e); }
@@ -252,7 +252,7 @@ html[data-theme]:not([data-theme="emerald"]) ::selection { background: var(--sur
   transition: opacity .16s ease, transform .16s ease;
 }
 .theme-option.is-active .theme-check { opacity: 1; transform: scale(1); }
-html[data-theme="emerald"]  { --theme-swatch: linear-gradient(135deg, #087f5b, #d97706); }
+html[data-theme="emerald"]  { --theme-swatch: linear-gradient(135deg, #0e9a6c, #d97706); }
 html[data-theme="dark"]     { --theme-swatch: linear-gradient(135deg, #0e1713, #12b981); }
 html[data-theme="midnight"] { --theme-swatch: linear-gradient(135deg, #0a1122, #2563eb); }
 html[data-theme="sepia"]    { --theme-swatch: linear-gradient(135deg, #f4ead6, #92400e); }
