@@ -21,3 +21,24 @@
 .hero-dot:focus-visible{outline:2px solid #f5c86b;outline-offset:3px}
 @media (max-width:600px){.hero-dots{right:16px;bottom:14px}.hero-slide--art{padding:20px 8% 52px 30%}}
 @media (prefers-reduced-motion:reduce){.hero-slide{transition:none;animation:none!important}}
+
+/* --- Hero layout restore (urgent) -----------------------------------
+   layout.css `.hero > div { flex:1; position:relative }` outranks
+   `.hero-slides` / `.hero-dots` / `.mm-particles`, turning the
+   slideshow, dots and particles into in-flow flex columns that
+   squeezed .hero-copy into a narrow centred strip and hid the
+   photo. Child selectors below win that specificity fight. */
+.hero{width:100%;justify-content:flex-start}
+.hero>.hero-slides{position:absolute;inset:0;flex:none;z-index:-2}
+.hero>.hero-dots{position:absolute;right:22px;bottom:18px;flex:none;z-index:3}
+.hero>.mm-particles{position:absolute;inset:0;flex:none}
+.hero>.hero-copy{flex:1 1 auto;width:100%;max-width:660px;min-width:0}
+.hero>.hero-slides .hero-photo{translate:none}
+.hero .hero-search{width:100%;max-width:640px}
+.hero .hero-dot{box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.hero .hero-dot.is-active{box-shadow:0 0 12px rgba(245,200,107,.75)}
+@media (max-width:600px){
+ .hero>.hero-copy{max-width:none}
+ .hero>.hero-dots{right:16px;bottom:14px}
+ .hero .hero-search{max-width:none}
+}
