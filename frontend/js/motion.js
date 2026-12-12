@@ -39,15 +39,32 @@
   // --- button star sparkles ---------------------------------------------
   // Inject real twinkling stars into primary buttons (incl. ones added
   // later by app rendering). Decorative only.
-  var STAR_SELECTOR = '.btn:not(.btn-secondary):not(.btn-ghost):not(.btn-link)' +
-    ':not(.btn-danger):not(.btn-danger-solid):not(.back-to-top)';
+  // Stars on ALL buttons, not just primary: nav, e-Resources, Advanced
+  // search, chips, tabs, table actions, dialog buttons, AI launcher.
+  // Primary/active get 5 stars; light secondary surfaces get 3 subtler
+  // ones (CSS shrinks/softens them) so labels stay readable.
+  var STAR_SELECTOR = '.btn, .chip, .user-chip, .app-nav a, .auth-tab,' +
+    ' .loan-tab, .theme-picker, .ai-fab,' +
+    ' button:not(.btn-link):not(.th-sort):not(.back-to-top)';
+  function isPrimary(btn) {
+    return btn.classList.contains('active') ||
+      (btn.classList.contains('btn') &&
+        !btn.classList.contains('btn-secondary') &&
+        !btn.classList.contains('btn-ghost'));
+  }
   function addStars(root) {
-    root.querySelectorAll(STAR_SELECTOR).forEach(function (btn) {
+    var els = [];
+    if (root.nodeType === 1 && root.matches && root.matches(STAR_SELECTOR)) {
+      els.push(root);
+    }
+    root.querySelectorAll(STAR_SELECTOR).forEach(function (el) { els.push(el); });
+    els.forEach(function (btn) {
       if (btn.querySelector(':scope > .btn-stars')) return;
       var wrap = document.createElement('span');
       wrap.className = 'btn-stars';
       wrap.setAttribute('aria-hidden', 'true');
-      for (var i = 0; i < 5; i++) wrap.appendChild(document.createElement('i'));
+      var count = isPrimary(btn) ? 5 : 3;
+      for (var i = 0; i < count; i++) wrap.appendChild(document.createElement('i'));
       btn.appendChild(wrap);
     });
   }
@@ -61,6 +78,26 @@
       });
     });
     starMo.observe(document.body, { childList: true, subtree: true });
+  }
+
+  // --- click glow burst on every button ----------------------------------
+  if (!reduced) {
+    document.addEventListener('pointerdown', function (e) {
+      var btn = e.target.closest ? e.target.closest(STAR_SELECTOR + ', .theme-picker') : null;
+      if (!btn || btn.disabled) return;
+      var r = btn.getBoundingClientRect();
+      var glow = document.createElement('span');
+      glow.className = 'btn-click-glow';
+      glow.setAttribute('aria-hidden', 'true');
+      glow.style.left = (e.clientX - r.left) + 'px';
+      glow.style.top = (e.clientY - r.top) + 'px';
+      btn.appendChild(glow);
+      btn.classList.add('btn-clicked');
+      setTimeout(function () {
+        glow.remove();
+        btn.classList.remove('btn-clicked');
+      }, 580);
+    }, { passive: true });
   }
 
   // --- scrolling motion ---------------------------------------------------
