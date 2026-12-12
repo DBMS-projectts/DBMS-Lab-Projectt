@@ -49,30 +49,30 @@
  .hero .hero-search{max-width:none}
 }
 
-/* --- Hero heading glow (restored, stronger) ------------------------
-   White halo on the main line, emerald-gold glow pulse on
-   "great read." Drop-shadow (not text-shadow) on the span so the
-   glow follows the gradient-clipped letters. Dark under-shadow
-   keeps it readable over every slide and theme. */
+/* --- Hero heading light sweep (not blur glow) ----------------------
+   A band of light passes across the letters; text stays sharp.
+   Only a subtle dark under-shadow for readability over slides.
+   Overrides the earlier text-shadow glow in polish.css. */
 .hero h1{
-  text-shadow:
-    0 0 6px rgba(255,255,255,.85),
-    0 0 18px rgba(255,255,255,.55),
-    0 0 42px rgba(190,242,214,.45),
-    0 3px 14px rgba(0,0,0,.55);
+  text-shadow:0 2px 8px rgba(0,0,0,.45);
+  background:linear-gradient(100deg,#fff 38%,#fff3c4 48%,#ffffff 52%,#fff 62%);
+  background-size:220% 100%;
+  -webkit-background-clip:text;background-clip:text;
+  -webkit-text-fill-color:transparent;color:transparent;
+  animation:hero-light-sweep 4.5s ease-in-out infinite;
 }
 .hero h1 span{
-  filter:
-    drop-shadow(0 0 6px rgba(52,211,153,.85))
-    drop-shadow(0 0 18px rgba(16,185,129,.65))
-    drop-shadow(0 0 36px rgba(245,200,107,.45))
-    drop-shadow(0 3px 10px rgba(0,0,0,.5));
-  animation:hero-heading-glow 2.8s ease-in-out infinite;
+  filter:none;
+  background:linear-gradient(100deg,var(--hero-accent-a,#6ee7b7) 30%,#f5c86b 44%,#fffbe8 50%,#f5c86b 56%,var(--hero-accent-b,#34d399) 72%);
+  background-size:220% 100%;
+  -webkit-background-clip:text;background-clip:text;
+  -webkit-text-fill-color:transparent;color:transparent;
+  animation:hero-light-sweep 4.5s ease-in-out infinite;
 }
-@keyframes hero-heading-glow{
-  0%,100%{filter:drop-shadow(0 0 5px rgba(52,211,153,.75)) drop-shadow(0 0 14px rgba(16,185,129,.55)) drop-shadow(0 0 28px rgba(245,200,107,.35)) drop-shadow(0 3px 10px rgba(0,0,0,.5))}
-  50%{filter:drop-shadow(0 0 10px rgba(110,231,183,.95)) drop-shadow(0 0 26px rgba(52,211,153,.8)) drop-shadow(0 0 48px rgba(245,200,107,.6)) drop-shadow(0 3px 10px rgba(0,0,0,.5))}
+@keyframes hero-light-sweep{
+  0%,18%{background-position:120% 0}
+  55%,100%{background-position:-120% 0}
 }
 @media (prefers-reduced-motion:reduce){
-  .hero h1 span{animation:none}
+  .hero h1,.hero h1 span{animation:none;background-position:50% 0}
 }
