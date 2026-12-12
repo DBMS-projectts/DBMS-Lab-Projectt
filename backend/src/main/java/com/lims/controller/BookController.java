@@ -10,6 +10,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/books")
@@ -49,6 +50,22 @@ public class BookController {
     @GetMapping("/{id}")
     public BookResponse getBook(@PathVariable Long id) {
         return bookService.findById(id);
+    }
+
+    /** E-resource read/download URLs. Authenticated only (see
+        SecurityConfig): guests never receive these links, so there is
+        no direct-URL bypass around the sign-in prompt. */
+    @GetMapping("/{id}/resource-links")
+    public Map<String, String> getResourceLinks(@PathVariable Long id) {
+        BookResponse book = bookService.findById(id);
+        Map<String, String> links = new java.util.HashMap<>();
+        if (book.contentUrl() != null && !book.contentUrl().isBlank()) {
+            links.put("contentUrl", book.contentUrl());
+        }
+        if (book.downloadUrl() != null && !book.downloadUrl().isBlank()) {
+            links.put("downloadUrl", book.downloadUrl());
+        }
+        return links;
     }
 
     @PostMapping
