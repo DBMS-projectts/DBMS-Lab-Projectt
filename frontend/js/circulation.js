@@ -18,13 +18,24 @@ let reportTypes = [];
 function fillRows(bodyId, rows, renderRow) {
   const body = $(bodyId);
   body.replaceChildren();
-  rows.forEach(item => body.append(renderRow(item)));
+  rows.forEach((item, index) => {
+    const row = renderRow(item);
+    /* Row entrance stagger (motion.css); capped so long lists stay snappy. */
+    row.style.setProperty("--row-delay", Math.min(index, 12) * 35 + "ms");
+    body.append(row);
+  });
+}
+
+function setDeskCount(countId, count) {
+  const badge = $(countId);
+  if (badge) setText(badge, count ? String(count) : "");
 }
 
 function setTableEmpty(bodyId, emptyId, empty, emptyText) {
   $(bodyId).closest(".table-scroll").hidden = empty;
   const line = $(emptyId);
-  if (emptyText != null) setText(line, emptyText);
+  /* Empty states may carry a floating icon; only the text span changes. */
+  if (emptyText != null) setText(line.querySelector(".empty-text") || line, emptyText);
   line.hidden = !empty;
 }
 
@@ -36,6 +47,7 @@ async function refreshCirculation() {
   section.hidden = false;
   try {
     const loans = await api("/borrowings");
+    setDeskCount("desk-loans-count", loans.length);
     setTableEmpty("desk-loans-body", "desk-loans-empty", loans.length === 0);
     fillRows("desk-loans-body", loans, loan => {
       const row = textRow([
@@ -59,6 +71,7 @@ async function refreshCirculation() {
   }
   try {
     const returned = await api("/borrowings/returned");
+    setDeskCount("desk-returned-count", returned.length);
     setTableEmpty("desk-returned-body", "desk-returned-empty", returned.length === 0);
     fillRows("desk-returned-body", returned, loan => {
       const row = textRow([
@@ -68,6 +81,9 @@ async function refreshCirculation() {
         loan.fineId ? loan.fineAmount + " BDT (balance " + loan.fineBalance + " BDT)" : "No fine",
         loan.fineStatus || "—"
       ]);
+      const statusCell = row.children[6];
+      const badge = el("span", "loan-badge " + (loan.fineStatus === "PAID" || loan.fineStatus === "WAIVED" ? "ok" : loan.fineId ? "bad" : "warn"), loan.fineStatus || "—");
+      statusCell.replaceChildren(badge);
       const cell = document.createElement("td");
       if (loan.fineId && loan.fineStatus !== "PAID" && loan.fineStatus !== "WAIVED") {
         const amount = document.createElement("input");

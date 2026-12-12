@@ -250,6 +250,26 @@
 }
 .data-table tbody tr { transition: background .15s ease; }
 .data-table tbody tr:hover { background: var(--surface-hover); }
+
+/* ---- circulation desk motion -------------------------------------------
+   Card sections stagger in, rows fade/slide (JS sets --row-delay per row),
+   empty-state icon floats, Issue keeps the shared 3D glow sweep. */
+@keyframes desk-row-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: none; }
+}
+.desk-card { animation: rise-in .55s var(--ease-out) both; transition: box-shadow .25s ease, border-color .25s ease; }
+.desk-grid .desk-card:nth-child(2) { animation-delay: .09s; }
+.desk-grid .desk-card:nth-child(3) { animation-delay: .18s; }
+.desk-card:hover { border-color: var(--line-action); box-shadow: var(--shadow-md), 0 0 0 3px var(--glow-soft); }
+.desk-table tbody tr { animation: desk-row-in .4s var(--ease-out) both; animation-delay: var(--row-delay, 0s); }
+.desk-empty { animation: rise-in .45s var(--ease-out) both; }
+.desk-empty .empty-icon { animation: floaty 4.5s ease-in-out infinite; box-shadow: 0 8px 18px rgba(10,85,57,.18), 0 0 16px var(--glow-soft); }
+.desk-count { animation: rise-in .4s .15s var(--ease-out) both; }
+.desk-issue-form input:focus {
+  border-color: var(--accent); outline: none;
+  box-shadow: 0 0 0 3px var(--glow-soft), 0 0 18px rgba(14,107,74,.28);
+}
 .auth-tab { position: relative; transition: color .2s ease; }
 .auth-tab::after {
   content: ""; position: absolute; left: 0; right: 100%; bottom: -1px; height: 2px;
@@ -269,5 +289,6 @@ input, select, textarea { transition: border-color .2s ease, box-shadow .2s ease
   .btn:hover:not(:disabled), .chip:hover, .app-nav a:hover,
   .book:hover, .stat:hover, .info-card:hover, .pstat:hover { transform: none; }
   .reveal { opacity: 1; transform: none; }
+  .desk-card:hover { transform: none; }
   .hero h1 span { animation: none; }
 }
