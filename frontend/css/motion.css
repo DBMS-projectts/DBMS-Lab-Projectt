@@ -135,3 +135,129 @@ input, select, textarea {
     transform: none;
   }
 }
+
+/* ===== Glow highlighter layer (Rakib request, 2026-12-12) =====
+   Neon-rim highlight inspired by the reference dark pill, adapted to the
+   warm-paper/emerald theme: emerald is the main glow, cyan is the rim
+   accent, amber marks keyboard focus. Glow is interaction feedback —
+   strongest on hover/focus/active, quiet at rest. */
+:root {
+  --glow-emerald: rgba(16, 185, 129, .55);
+  --glow-cyan: rgba(34, 211, 238, .55);
+  --glow-amber: rgba(245, 176, 65, .55);
+  --glow-rim: linear-gradient(100deg, #0e6b4a, #10b981 45%, #22d3ee);
+}
+
+/* Buttons: raised face, neon rim + highlighter sweep on hover. */
+.btn, .chip, .user-chip {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.btn::after, .chip::after {
+  content: "";
+  position: absolute; inset: 0; z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 30%,
+    rgba(255, 255, 255, .55) 50%, transparent 70%);
+  transform: translateX(-130%) skewX(-18deg);
+  transition: transform .55s var(--ease-out);
+}
+.btn:hover:not(:disabled)::after, .chip:hover::after {
+  transform: translateX(130%) skewX(-18deg);
+}
+.btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow:
+    0 0 0 1px rgba(34, 211, 238, .65),
+    0 0 14px var(--glow-emerald),
+    0 0 30px rgba(34, 211, 238, .35),
+    0 10px 22px rgba(10, 85, 57, .28);
+}
+.btn-secondary:hover:not(:disabled) {
+  box-shadow:
+    0 0 0 1px rgba(16, 185, 129, .55),
+    0 0 12px rgba(16, 185, 129, .35),
+    0 8px 18px rgba(27, 38, 32, .16);
+}
+.btn-danger:hover:not(:disabled), .btn-danger-solid:hover:not(:disabled) {
+  box-shadow:
+    0 0 0 1px rgba(244, 114, 182, .5),
+    0 0 14px rgba(180, 35, 58, .45),
+    0 10px 22px rgba(180, 35, 58, .25);
+}
+.btn:active:not(:disabled) {
+  transform: translateY(0) scale(.985);
+  box-shadow: 0 0 10px var(--glow-emerald), 0 3px 8px rgba(10, 85, 57, .3);
+}
+.chip:hover, .user-chip:hover {
+  box-shadow: 0 0 0 1px rgba(34, 211, 238, .5), 0 0 12px rgba(16, 185, 129, .35);
+}
+.chip.active, .chip[aria-pressed="true"] {
+  box-shadow: 0 0 0 1px rgba(34, 211, 238, .7), 0 0 16px var(--glow-emerald);
+}
+
+/* Search pill: the reference neon rim, emerald-to-cyan. */
+.hero-search {
+  transition: box-shadow .25s ease, border-color .25s ease;
+}
+.hero-search:focus-within {
+  border-color: rgba(34, 211, 238, .8);
+  box-shadow:
+    0 0 0 1px rgba(34, 211, 238, .75),
+    0 0 18px rgba(34, 211, 238, .45),
+    0 0 38px rgba(16, 185, 129, .35),
+    var(--shadow-md);
+}
+
+/* Nav: active pill glows, hover gets a soft rim. */
+.app-nav a:hover:not(.active) {
+  box-shadow: 0 0 0 1px rgba(16, 185, 129, .4), 0 0 10px rgba(16, 185, 129, .3);
+}
+.app-nav a.active {
+  box-shadow:
+    inset 0 0 0 1px rgba(34, 211, 238, .65),
+    0 0 14px rgba(16, 185, 129, .45);
+}
+
+/* Cards: glowing edge on hover. */
+.book:hover, .stat:hover, .info-card:hover, .pstat:hover, .desk-card:hover {
+  border-color: rgba(34, 211, 238, .65);
+  box-shadow:
+    0 0 0 1px rgba(34, 211, 238, .45),
+    0 0 20px rgba(16, 185, 129, .3),
+    var(--shadow-md);
+}
+
+/* Hero heading: animated highlighter wash behind the accent words. */
+.hero h1 span {
+  background: linear-gradient(100deg, #0e6b4a 20%, #10b981 45%, #0891b2 70%, #0e6b4a 95%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: glow-sheen 5s ease-in-out infinite;
+  filter: drop-shadow(0 0 10px rgba(16, 185, 129, .35));
+}
+@keyframes glow-sheen {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+/* Keyboard focus: amber glow ring, unmistakable. */
+.btn:focus-visible, .chip:focus-visible, .user-chip:focus-visible,
+.app-nav a:focus-visible, a:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgba(245, 176, 65, .3), 0 0 16px var(--glow-amber);
+}
+.form-grid input:focus, .form-grid select:focus, .login-form input:focus,
+input:focus, select:focus, textarea:focus {
+  border-color: rgba(34, 211, 238, .8);
+  box-shadow: 0 0 0 3px rgba(34, 211, 238, .25), 0 0 14px rgba(16, 185, 129, .3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn::after, .chip::after { display: none; }
+  .hero h1 span { animation: none; }
+}
