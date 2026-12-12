@@ -72,5 +72,5 @@ INSERT INTO departments (department_name, department_code, description) VALUES
   ('Law', 'LLB', 'Department of Law'),
   ('Computer Science and Engineering', 'CSE', 'Department of Computer Science and Engineering'),
   ('Electrical and Electronic Engineering', 'EEE', 'Department of Electrical and Electronic Engineering'),
-  ('Business Administration', 'BBA', 'Department of Business Administration'),
+  ('Bachelor of Business Administration', 'BBA', 'Department of Business Administration offering BBA — management, marketing and finance.'),
   ('English Language and Literature', 'ELL', 'Department of English Language and Literature');
