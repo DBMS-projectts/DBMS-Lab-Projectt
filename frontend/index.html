@@ -9,7 +9,14 @@
        origin must be listed in connect-src (change it if LIMS_API_BASE changes). -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' http: https: data:; connect-src 'self' http://localhost:8080 http://127.0.0.1:8080 https://*.onrender.com; base-uri 'none'; form-action 'self'; object-src 'none'">
   <title>LIMS | Library Management</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236ca8ff'/%3E%3Ctext x='16' y='23' font-size='20' font-weight='900' text-anchor='middle' fill='%23071426' font-family='Arial'%3EL%3C/text%3E%3C/svg%3E">
+  <meta name="theme-color" content="#06402e">
+  <link rel="icon" type="image/svg+xml" sizes="64x64" href="assets/favicon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.svg">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="LIMS | Library Management">
+  <meta property="og:description" content="Library Information Management System catalogue">
+  <meta property="og:image" content="https://lims.rakibulhasan.cv/assets/og-logo.svg">
+  <meta name="twitter:card" content="summary">
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/layout.css">
@@ -22,7 +29,7 @@
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="topbar">
-    <div class="brand"><span class="brand-mark" aria-hidden="true">L</span><div><strong>LIMS</strong><small>Library Information Management</small></div></div>
+    <div class="brand"><img class="brand-mark brand-logo" src="assets/logo.svg" alt="LIMS library logo" width="44" height="44"><div><strong>LIMS</strong><small>Library Information Management</small></div></div>
     <nav id="app-nav" class="app-nav" aria-label="Main"></nav>
     <div class="topbar-side">
       <label class="theme-picker" title="Choose theme"><span class="theme-dot" aria-hidden="true"></span><span class="sr-only">Theme</span><select id="theme-select" aria-label="Theme">
