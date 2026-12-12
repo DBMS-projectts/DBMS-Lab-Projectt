@@ -145,8 +145,9 @@ public class AiService {
             logId = key == null ? -1 : key.longValue();
         }
 
-        JsonNode plan = classify(question);
-        Intent intent = parseIntent(plan.path("intent").asText());
+        FastPlan fast = fastPlan(question);
+        JsonNode plan = fast == null ? classify(question) : null;
+        Intent intent = fast != null ? fast.intent() : parseIntent(plan.path("intent").asText());
         String answer;
         if (intent == Intent.OTHER) {
             answer = switch (languageOf(question)) {
@@ -166,11 +167,15 @@ public class AiService {
                 case BANGLISH -> "Ei account er library membership nai, tai personal loan data dekhanor kichu nai.";
                 case ENGLISH -> "This account has no library membership, so I have no personal loan data to show.";
             };
+        } else if (fast != null) {
+            // Fast path: common intents are answered from the database with
+            // a template - zero LLM calls instead of classify + answer.
+            answer = templateAnswer(intent, fetch(intent, fast, memberId), question);
         } else {
             Object data = fetch(intent, plan, memberId);
             answer = callModel(ANSWER_SYSTEM,
                 "Reply language: " + replyLanguage(question) + " only.\nQuestion: " + question
-                    + "\nIntent: " + intent + "\nData (JSON): " + json(data), 1024);
+                    + "\nIntent: " + intent + "\nData (JSON): " + json(data), 512);
         }
 
         if (logId > 0) {
@@ -201,14 +206,20 @@ public class AiService {
             return Map.of("answer", loginRequiredMessage(question), "intent", personal.name());
         }
 
-        JsonNode plan = classify(question);
-        Intent intent = parseIntent(plan.path("intent").asText());
+        FastPlan fast = fastPlan(question);
+        if (fast != null && fast.intent() != Intent.SEARCH_BOOKS && fast.intent() != Intent.RULES) {
+            fast = null; // personal intents were handled above; rest need login
+        }
+        JsonNode plan = fast == null ? classify(question) : null;
+        Intent intent = fast != null ? fast.intent() : parseIntent(plan.path("intent").asText());
         String answer;
-        if (intent == Intent.SEARCH_BOOKS || intent == Intent.RULES) {
+        if (fast != null) {
+            answer = templateAnswer(intent, fetch(intent, fast, null), question);
+        } else if (intent == Intent.SEARCH_BOOKS || intent == Intent.RULES) {
             Object data = fetch(intent, plan, null);
             answer = callModel(ANSWER_SYSTEM,
                 "Reply language: " + replyLanguage(question) + " only.\nQuestion: " + question
-                    + "\nIntent: " + intent + "\nData (JSON): " + json(data), 1024);
+                    + "\nIntent: " + intent + "\nData (JSON): " + json(data), 512);
         } else if (intent == Intent.OTHER) {
             answer = switch (languageOf(question)) {
                 case BANGLA -> "আমি অতিথিদের বই খুঁজতে আর লাইব্রেরির নিয়ম জানতে সাহায্য করতে পারি। লোন, জরিমানা আর সুপারিশের জন্য লগইন করুন।";
@@ -222,6 +233,13 @@ public class AiService {
     }
 
     // ---- safe, read-only data access (member id comes from the login) ----
+
+    private Object fetch(Intent intent, FastPlan fast, Long memberId) {
+        if (intent == Intent.SEARCH_BOOKS) {
+            return searchBooks(fast.search(), fast.author(), fast.availableOnly());
+        }
+        return fetch(intent, (JsonNode) null, memberId);
+    }
 
     private Object fetch(Intent intent, JsonNode plan, Long memberId) {
         return switch (intent) {
@@ -266,9 +284,11 @@ public class AiService {
     }
 
     private List<Map<String, Object>> searchBooks(JsonNode plan) {
-        String search = text(plan, "search");
-        String author = text(plan, "author");
-        boolean availableOnly = plan.path("availableOnly").asBoolean(false);
+        return searchBooks(text(plan, "search"), text(plan, "author"),
+            plan.path("availableOnly").asBoolean(false));
+    }
+
+    private List<Map<String, Object>> searchBooks(String search, String author, boolean availableOnly) {
         List<BookResponse> found = books.findAll(search, author, null, null, null, availableOnly);
         if (found.isEmpty() && search != null && search.contains(" ")) {
             Map<Long, BookResponse> merged = new LinkedHashMap<>();
@@ -326,6 +346,206 @@ public class AiService {
                 """);
         }
         return clean(rows);
+    }
+
+
+    // ---- fast path: common intents without any LLM call ----
+
+    private record FastPlan(Intent intent, String search, String author, boolean availableOnly) {}
+
+    private static final java.util.Set<String> STOP = java.util.Set.of(
+        "do", "you", "have", "has", "any", "the", "a", "an", "on", "about", "of", "for",
+        "book", "books", "boi", "find", "search", "looking", "look", "show", "me", "i",
+        "want", "need", "please", "ache", "ase", "ki", "kono", "library", "catalogue",
+        "catalog", "is", "are", "there", "some", "related", "topic", "subject", "in",
+        "title", "named", "called", "available", "get", "give", "list", "what", "which");
+
+    /**
+     * Heuristic intent for the common questions (the suggestion chips and
+     * their obvious variants) so they never wait on the model: book search,
+     * rules, my loans/fines and recommendations are answered straight from
+     * the database with a template. Returns null for anything ambiguous,
+     * which falls through to the LLM classify + answer path.
+     */
+    private static FastPlan fastPlan(String question) {
+        String q = " " + question.toLowerCase().replaceAll("[^a-z0-9\\u0980-\\u09FF ]+", " ")
+            .replaceAll("\\s+", " ").trim() + " ";
+        if (q.contains(" fine") || q.contains("jorimana") || q.contains("জরিমানা")) {
+            if (q.contains("per day") || q.contains("rate") || q.contains("koto taka")
+                    || q.contains("how much is the fine")) {
+                return new FastPlan(Intent.RULES, null, null, false);
+            }
+            return new FastPlan(Intent.MY_FINES, null, null, false);
+        }
+        if (q.contains(" loan") || q.contains("borrowed") || q.contains("due date")
+                || q.contains("ধার") || q.contains("লোন")) {
+            if (q.contains("how many books") || q.contains("limit") || q.contains("niyom")
+                    || q.contains("rule")) {
+                return new FastPlan(Intent.RULES, null, null, false);
+            }
+            return new FastPlan(Intent.MY_LOANS, null, null, false);
+        }
+        if (q.contains("suggest") || q.contains("recommend") || q.contains("should i read")
+                || q.contains("something to read") || q.contains("porar jonno")) {
+            return new FastPlan(Intent.RECOMMEND, null, null, false);
+        }
+        if (q.contains("rule") || q.contains("niyom") || q.contains("নিয়ম")
+                || q.contains("borrowing limit") || q.contains("how many books can")
+                || q.contains("koyta boi") || q.contains("renew") || q.contains("kotodin")
+                || q.contains("how long can")) {
+            return new FastPlan(Intent.RULES, null, null, false);
+        }
+        // Book search: trigger words plus at least one topic keyword.
+        boolean trigger = q.contains("book") || q.contains("boi") || q.contains("find")
+            || q.contains("search") || q.contains("looking for") || q.contains("ache")
+            || q.contains("do you have") || q.contains("বই");
+        if (!trigger) {
+            return null;
+        }
+        String author = null;
+        java.util.regex.Matcher by = java.util.regex.Pattern.compile("\\bby ([a-z ]+)$")
+            .matcher(q.trim());
+        String body = q;
+        if (by.find() && by.group(1).trim().split(" ").length <= 4) {
+            author = by.group(1).trim();
+            body = q.substring(0, by.start());
+        }
+        List<String> keywords = new ArrayList<>();
+        for (String word : body.trim().split(" ")) {
+            if (word.length() < 3 || STOP.contains(word)) continue;
+            // "databases" must match catalogue titles like "Database ...".
+            if (word.endsWith("s") && word.length() > 4 && !word.endsWith("ss")) {
+                word = word.substring(0, word.length() - 1);
+            }
+            keywords.add(word);
+        }
+        if (keywords.isEmpty() && author == null) {
+            return null;
+        }
+        boolean availableOnly = q.contains("available");
+        return new FastPlan(Intent.SEARCH_BOOKS,
+            keywords.isEmpty() ? null : String.join(" ", keywords), author, availableOnly);
+    }
+
+    /** Templated answer from fetched data - no model call, one language. */
+    @SuppressWarnings("unchecked")
+    private String templateAnswer(Intent intent, Object data, String question) {
+        Language lang = languageOf(question);
+        List<Map<String, Object>> rows = data instanceof List<?> list
+            ? (List<Map<String, Object>>) list : List.of();
+        StringBuilder out = new StringBuilder();
+        switch (intent) {
+            case SEARCH_BOOKS -> {
+                if (rows.isEmpty()) {
+                    out.append(switch (lang) {
+                        case BANGLA -> "দুঃখিত, এই বিষয়ে কোনো বই পাওয়া যায়নি। অন্য শব্দ দিয়ে খুঁজে দেখুন।";
+                        case BANGLISH -> "Sorry, ei bisoye kono boi pawa jay nai. Onno word diye khuje dekhun.";
+                        case ENGLISH -> "Sorry, I found no matching books in the catalogue. Try different keywords.";
+                    });
+                } else {
+                    out.append(switch (lang) {
+                        case BANGLA -> "হ্যাঁ, এই বইগুলো আছে:";
+                        case BANGLISH -> "Hae, ei boi gulo ache:";
+                        case ENGLISH -> "Yes, here are matching books:";
+                    });
+                    for (Map<String, Object> row : rows.stream().limit(5).toList()) {
+                        out.append("\n• ").append(row.get("title"));
+                        Object authors = row.get("authors");
+                        if (authors instanceof List<?> names && !names.isEmpty()) {
+                            out.append(" — ").append(String.join(", ",
+                                names.stream().map(String::valueOf).toList()));
+                        }
+                        out.append(" (").append(row.get("available_copies"))
+                            .append(switch (lang) {
+                                case BANGLA -> " কপি পাওয়া যাচ্ছে)";
+                                case BANGLISH -> " copy available)";
+                                case ENGLISH -> " available)";
+                            });
+                    }
+                }
+            }
+            case MY_LOANS -> {
+                if (rows.isEmpty()) {
+                    out.append(switch (lang) {
+                        case BANGLA -> "আপনার কোনো সক্রিয় লোন নেই।";
+                        case BANGLISH -> "Apnar kono active loan nai.";
+                        case ENGLISH -> "You have no active loans.";
+                    });
+                } else {
+                    out.append(switch (lang) {
+                        case BANGLA -> "আপনার " + rows.size() + "টি সক্রিয় লোন:";
+                        case BANGLISH -> "Apnar " + rows.size() + "ta active loan:";
+                        case ENGLISH -> "You have " + rows.size() + " active loan(s):";
+                    });
+                    for (Map<String, Object> row : rows) {
+                        out.append("\n• ").append(row.get("title"))
+                            .append(" (due ").append(row.get("due_date")).append(")");
+                        int overdue = ((Number) row.getOrDefault("days_overdue", 0)).intValue();
+                        if (overdue > 0) {
+                            out.append(" — ").append(overdue).append(" day(s) overdue");
+                        }
+                    }
+                }
+            }
+            case MY_FINES -> {
+                if (rows.isEmpty()) {
+                    out.append(switch (lang) {
+                        case BANGLA -> "আপনার কোনো বকেয়া জরিমানা নেই।";
+                        case BANGLISH -> "Apnar kono baki fine nai.";
+                        case ENGLISH -> "You have no outstanding fines.";
+                    });
+                } else {
+                    double total = rows.stream()
+                        .mapToDouble(r -> ((Number) r.getOrDefault("balance_due", 0)).doubleValue())
+                        .sum();
+                    out.append(switch (lang) {
+                        case BANGLA -> "আপনার মোট বকেয়া জরিমানা BDT " + total + ":";
+                        case BANGLISH -> "Apnar mot baki fine BDT " + total + ":";
+                        case ENGLISH -> "Your outstanding fine balance is BDT " + total + ":";
+                    });
+                    for (Map<String, Object> row : rows) {
+                        out.append("\n• ").append(row.get("title"))
+                            .append(" — BDT ").append(row.get("balance_due"));
+                    }
+                }
+            }
+            case RECOMMEND -> {
+                out.append(switch (lang) {
+                    case BANGLA -> "এই বইগুলো পড়তে পারেন:";
+                    case BANGLISH -> "Ei boi gulo porte paren:";
+                    case ENGLISH -> "You might enjoy:";
+                });
+                for (Map<String, Object> row : rows.stream().limit(5).toList()) {
+                    out.append("\n• ").append(row.get("title"));
+                }
+            }
+            case RULES -> {
+                Map<String, Object> rules = (Map<String, Object>) data;
+                List<Map<String, Object>> types =
+                    (List<Map<String, Object>>) rules.getOrDefault("member_types", List.of());
+                out.append(switch (lang) {
+                    case BANGLA -> "লাইব্রেরির নিয়ম:";
+                    case BANGLISH -> "Library niyom:";
+                    case ENGLISH -> "Library borrowing rules:";
+                });
+                for (Map<String, Object> type : types) {
+                    int months = ((Number) type.getOrDefault("borrowing_months", 0)).intValue();
+                    out.append("\n• ").append(type.get("type_name")).append(": ")
+                        .append(type.get("max_books")).append(" book(s), ")
+                        .append(months > 0 ? months + " month(s)"
+                            : type.get("borrowing_days") + " day(s)")
+                        .append(", fine BDT ").append(type.get("fine_per_day")).append("/day");
+                }
+                out.append(switch (lang) {
+                    case BANGLA -> "\nপ্রতি লোনে সর্বোচ্চ ২ বার রিনিউ করা যায়।";
+                    case BANGLISH -> "\nProti loan e sorbochcho 2 bar renew kora jay.";
+                    case ENGLISH -> "\nEach loan can be renewed up to 2 times.";
+                });
+            }
+            default -> out.append("I can help with finding books, your loans and fines, "
+                + "reading recommendations and library rules.");
+        }
+        return out.toString();
     }
 
     // ---- model calls ----

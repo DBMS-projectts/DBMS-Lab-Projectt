@@ -75,11 +75,13 @@ export function initAiChat() {
   form.addEventListener("submit", async event => {
     event.preventDefault();
     const question = input.value.trim();
-    if (!question) return;
+    if (!question || send.disabled) return;
     add("user", question);
     input.value = "";
     const pending = add("bot", "Thinking…");
     send.disabled = true;
+    input.disabled = true;
+    chips.querySelectorAll("button").forEach(chip => { chip.disabled = true; });
     try {
       const endpoint = isSignedIn() ? "/ai/chat" : "/ai/public-chat";
       const result = await api(endpoint, {
@@ -101,6 +103,9 @@ export function initAiChat() {
       }
     } finally {
       send.disabled = false;
+      input.disabled = false;
+      chips.querySelectorAll("button").forEach(chip => { chip.disabled = false; });
+      input.focus();
       log.scrollTop = log.scrollHeight;
     }
   });
