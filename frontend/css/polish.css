@@ -95,3 +95,76 @@
   .home-services, .quote-band { margin-top: 44px; }
   .book-grid { gap: 16px; }
 }
+
+/* --- Ask AI visibility + text glow + universal 3D buttons -------------
+   Loaded last on purpose: later home/theme/vibe layers must never push
+   the Ask Library AI launcher off-screen again. */
+body > .ai-fab {
+  position: fixed !important;
+  right: max(20px, env(safe-area-inset-right)) !important;
+  bottom: max(20px, env(safe-area-inset-bottom)) !important;
+  left: auto !important; top: auto !important;
+  z-index: 1400 !important;
+  display: inline-flex; align-items: center; gap: 8px;
+  visibility: visible; opacity: 1; pointer-events: auto;
+  overflow: hidden; isolation: isolate;
+  box-shadow: 0 5px 0 color-mix(in srgb, var(--accent, #087f5b) 55%, #000),
+    0 14px 28px rgba(6, 40, 30, .30),
+    0 0 18px color-mix(in srgb, var(--accent, #087f5b) 45%, transparent);
+  text-shadow: 0 0 10px rgba(255, 255, 255, .45);
+}
+body > .ai-fab:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 7px 0 color-mix(in srgb, var(--accent, #087f5b) 55%, #000),
+    0 18px 34px rgba(6, 40, 30, .34),
+    0 0 26px color-mix(in srgb, var(--accent, #087f5b) 60%, transparent);
+}
+body > .ai-fab:active {
+  transform: translateY(3px) scale(.99);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--accent, #087f5b) 55%, #000),
+    0 0 34px 6px color-mix(in srgb, var(--accent, #087f5b) 65%, transparent);
+}
+body > .ai-panel { z-index: 1400 !important; }
+
+/* Every button keeps real 3D depth (face highlight + bottom lip). */
+button:not(.btn-link):not(.th-sort):not(:disabled),
+.btn:not(:disabled), .chip:not(:disabled), .app-nav a {
+  box-shadow: 0 4px 0 var(--btn-lip, color-mix(in srgb, var(--accent, #087f5b) 45%, #000)),
+    0 9px 18px rgba(6, 40, 30, .16),
+    inset 0 1px 0 rgba(255, 255, 255, .35);
+}
+button:not(.btn-link):not(.th-sort):hover:not(:disabled),
+.btn:hover:not(:disabled), .chip:hover:not(:disabled), .app-nav a:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 var(--btn-lip, color-mix(in srgb, var(--accent, #087f5b) 45%, #000)),
+    0 14px 26px rgba(6, 40, 30, .20),
+    0 0 18px var(--btn-glow, color-mix(in srgb, var(--accent, #087f5b) 50%, transparent)),
+    inset 0 1px 0 rgba(255, 255, 255, .45);
+}
+button:not(.btn-link):not(.th-sort):active:not(:disabled),
+.btn:active:not(:disabled), .chip:active:not(:disabled), .app-nav a:active {
+  transform: translateY(3px) scale(.99);
+  box-shadow: 0 1px 0 var(--btn-lip, color-mix(in srgb, var(--accent, #087f5b) 45%, #000)),
+    0 0 30px 5px var(--btn-glow, color-mix(in srgb, var(--accent, #087f5b) 60%, transparent)),
+    inset 0 2px 6px rgba(0, 0, 0, .18);
+}
+/* Click glow burst (injected by motion.js) — brighter, incl. Ask AI. */
+.btn-click-glow {
+  box-shadow: 0 0 0 3px var(--btn-glow, rgba(16, 185, 129, .55)),
+    0 0 36px 12px var(--btn-glow, rgba(16, 185, 129, .55)) !important;
+}
+.ai-fab .btn-click-glow { --btn-glow: rgba(52, 211, 153, .75); }
+
+/* Tasteful text glow: hero heading, section titles, quote, eyebrows. */
+.hero h1, .home-services h2, .catalogue .section-head h2,
+.quote-band blockquote {
+  text-shadow: 0 0 18px color-mix(in srgb, var(--accent, #087f5b) 28%, transparent),
+    0 2px 10px rgba(6, 40, 30, .12);
+}
+.hero h1 .grad, .hero h1 em, .quote-band cite, .eyebrow {
+  text-shadow: 0 0 14px color-mix(in srgb, var(--gold, #d97706) 45%, transparent);
+}
+.quote-band blockquote { color: #fff; }
+@media (prefers-reduced-motion: reduce) {
+  body > .ai-fab:hover, body > .ai-fab:active { transform: none; }
+}
