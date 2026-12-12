@@ -32,14 +32,22 @@
     <div class="brand"><img class="brand-mark brand-logo" src="assets/logo.svg" alt="LIMS library logo" width="44" height="44"><div><strong>LIMS</strong><small>Library Information Management</small></div></div>
     <nav id="app-nav" class="app-nav" aria-label="Main"></nav>
     <div class="topbar-side">
-      <label class="theme-picker" title="Choose theme"><span class="theme-dot" aria-hidden="true"></span><span class="sr-only">Theme</span><select id="theme-select" aria-label="Theme">
-        <option value="emerald">Emerald</option>
-        <option value="dark">Dark</option>
-        <option value="midnight">Midnight</option>
-        <option value="sepia">Sepia Library</option>
-        <option value="purple">Royal Purple</option>
-        <option value="ocean">Ocean Teal</option>
-      </select></label>
+      <div class="theme-picker" id="theme-picker">
+        <button type="button" class="theme-picker-button" id="theme-picker-button" aria-haspopup="listbox" aria-expanded="false" aria-controls="theme-menu" title="Choose theme">
+          <span class="theme-dot" aria-hidden="true"></span>
+          <span class="theme-current" id="theme-current">Emerald</span>
+          <svg class="theme-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <div class="theme-menu" id="theme-menu" role="listbox" aria-label="Theme" hidden>
+          <p class="theme-menu-title">Choose theme</p>
+          <button type="button" class="theme-option" role="option" data-theme-value="emerald" aria-selected="false"><span class="theme-swatch theme-swatch-emerald" aria-hidden="true"></span><span class="theme-option-text"><strong>Emerald</strong><small>Fresh library green</small></span><span class="theme-check" aria-hidden="true">✓</span></button>
+          <button type="button" class="theme-option" role="option" data-theme-value="dark" aria-selected="false"><span class="theme-swatch theme-swatch-dark" aria-hidden="true"></span><span class="theme-option-text"><strong>Dark</strong><small>Emerald night</small></span><span class="theme-check" aria-hidden="true">✓</span></button>
+          <button type="button" class="theme-option" role="option" data-theme-value="midnight" aria-selected="false"><span class="theme-swatch theme-swatch-midnight" aria-hidden="true"></span><span class="theme-option-text"><strong>Midnight</strong><small>Deep navy blue</small></span><span class="theme-check" aria-hidden="true">✓</span></button>
+          <button type="button" class="theme-option" role="option" data-theme-value="sepia" aria-selected="false"><span class="theme-swatch theme-swatch-sepia" aria-hidden="true"></span><span class="theme-option-text"><strong>Sepia Library</strong><small>Warm vintage paper</small></span><span class="theme-check" aria-hidden="true">✓</span></button>
+          <button type="button" class="theme-option" role="option" data-theme-value="purple" aria-selected="false"><span class="theme-swatch theme-swatch-purple" aria-hidden="true"></span><span class="theme-option-text"><strong>Royal Purple</strong><small>Rich violet dark</small></span><span class="theme-check" aria-hidden="true">✓</span></button>
+          <button type="button" class="theme-option" role="option" data-theme-value="ocean" aria-selected="false"><span class="theme-swatch theme-swatch-ocean" aria-hidden="true"></span><span class="theme-option-text"><strong>Ocean Teal</strong><small>Deep teal glow</small></span><span class="theme-check" aria-hidden="true">✓</span></button>
+        </div>
+      </div>
       <button id="sign-in-button" type="button" class="btn">Sign in</button>
       <div id="user-box" hidden>
         <button id="user-chip" type="button" class="user-chip" aria-haspopup="true" aria-expanded="false">
