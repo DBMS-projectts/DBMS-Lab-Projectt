@@ -1,4 +1,4 @@
-/* Hero library slideshow — library views incl. original exterior illustration, lazy extra slides. */
+/* Hero library slideshow — library views incl. supplied outside/inside photos, lazy extra slides. */
 (function () {
   var hero = document.querySelector('.hero');
   var first = hero && hero.querySelector('.hero-photo');
@@ -15,7 +15,8 @@
   var defs = [
     { src: 'assets/library-photo.svg', cls: 'hero-slide--shelves' },
     { src: 'assets/library-photo.svg', cls: 'hero-slide--tables' },
-    { src: 'assets/library-outside.svg', cls: 'hero-slide--outside' },
+    { src: 'assets/library-outside-photo.svg', cls: 'hero-slide--outside' },
+    { src: 'assets/library-inside-photo.svg', cls: 'hero-slide--inside' },
     { src: 'assets/hero-bookshelf.svg', cls: 'hero-slide--art' }
   ];
   var slides = [first];
