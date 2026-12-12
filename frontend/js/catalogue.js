@@ -364,7 +364,7 @@ function renderBookDetail(body, info, copies) {
   if (links) body.append(links);
   /* Reservations are only for physical books with no copy available
      (the backend rejects the rest), so only offer it then. */
-  if (state.me?.memberId && !isStaff() && copies.length) {
+  if (!isStaff() && copies.length) {
     /* Available copy -> borrow request (staff approve at desk);
        no copy available -> reservation queue only. */
     const action = available > 0
@@ -372,8 +372,8 @@ function renderBookDetail(body, info, copies) {
       : el("button", "btn btn-secondary", "Reserve this book");
     action.type = "button";
     action.addEventListener("click", async () => {
-      if (available > 0) await requestBorrow(info); else await reserveBook(info);
-      closeDialog($("book-dialog"));
+      const ok = available > 0 ? await requestBorrow(info, action) : await reserveBook(info, action);
+      if (ok) closeDialog($("book-dialog"));
     });
     body.append(action);
   }
@@ -423,12 +423,12 @@ function bookCard(book) {
     availability || "Availability: check details"));
   const cardLinks = resourceLinks(book);
   if (cardLinks) card.append(cardLinks);
-  if (state.me?.memberId && !isStaff() && !isEresource(book) && book.totalCopies > 0) {
+  if (!isStaff() && !isEresource(book) && book.totalCopies > 0) {
     const canBorrow = book.availableCopies > 0;
     const action = el("button", canBorrow ? "btn" : "btn btn-secondary",
       canBorrow ? "Request to borrow" : "Reserve");
     action.type = "button";
-    action.addEventListener("click", () => canBorrow ? requestBorrow(book) : reserveBook(book));
+    action.addEventListener("click", () => canBorrow ? requestBorrow(book, action) : reserveBook(book, action));
     card.append(action);
   }
   if (isStaff()) {
@@ -651,20 +651,57 @@ async function loadMoreBooks() {
   }
 }
 
-async function requestBorrow(book) {
-  try {
-    await api("/borrow-requests", { method: "POST", body: JSON.stringify({ bookId: book.id }) });
-    showToast("Borrow request sent for \"" + (book.title || "this book") + "\". Staff will approve it at the desk.");
-    emit("my-library:reload");
-  } catch (error) { setText($("message"), "Borrow request failed: " + error.message); }
+/* Guard + busy state so a click never looks dead: guests get a sign-in
+   prompt, unlinked accounts a member-link message, and while the API
+   wakes (Render free tier can take a minute) the button says Sending…
+   Errors toast where the user is looking, not only in #message far up
+   the page. Returns true only on success. */
+function borrowGuard() {
+  if (!hasToken()) { showToast("Sign in first to borrow or reserve a book."); return false; }
+  if (!state.me?.memberId) {
+    showToast("Your account has no linked library membership yet — ask the desk to link your member record.");
+    return false;
+  }
+  return true;
 }
 
-async function reserveBook(book) {
-  try {
-    await api("/reservations", { method: "POST", body: JSON.stringify({ bookId: book.id }) });
-    showToast("Reservation placed for \"" + (book.title || "this book") + "\".");
-    emit("my-library:reload");
-  } catch (error) { setText($("message"), "Reserve failed: " + error.message); }
+async function withBusy(button, label, work) {
+  const original = button ? button.textContent : null;
+  if (button) { button.disabled = true; button.textContent = label; }
+  try { return await work(); }
+  finally { if (button) { button.disabled = false; button.textContent = original; } }
+}
+
+async function requestBorrow(book, button) {
+  if (!borrowGuard()) return false;
+  return withBusy(button, "Sending request…", async () => {
+    try {
+      await api("/borrow-requests", { method: "POST", body: JSON.stringify({ bookId: book.id }) });
+      showToast("Borrow request sent for \"" + (book.title || "this book") + "\". Staff will approve it at the desk.");
+      emit("my-library:reload");
+      return true;
+    } catch (error) {
+      showToast("Borrow request failed: " + error.message);
+      setText($("message"), "Borrow request failed: " + error.message);
+      return false;
+    }
+  });
+}
+
+async function reserveBook(book, button) {
+  if (!borrowGuard()) return false;
+  return withBusy(button, "Reserving…", async () => {
+    try {
+      await api("/reservations", { method: "POST", body: JSON.stringify({ bookId: book.id }) });
+      showToast("Reservation placed for \"" + (book.title || "this book") + "\".");
+      emit("my-library:reload");
+      return true;
+    } catch (error) {
+      showToast("Reserve failed: " + error.message);
+      setText($("message"), "Reserve failed: " + error.message);
+      return false;
+    }
+  });
 }
 
 async function deleteBook(book) {
