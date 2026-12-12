@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#087f5b">
   <meta name="description" content="Library Information Management System catalogue">
   <!-- Content-Security-Policy: scripts and styles only from this origin; the API
        origin must be listed in connect-src (change it if LIMS_API_BASE changes). -->
@@ -15,6 +16,8 @@
   <link rel="stylesheet" href="css/components.css">
   <link rel="stylesheet" href="css/ai-chat.css">
   <link rel="stylesheet" href="css/motion.css">
+  <link rel="stylesheet" href="css/themes.css">
+  <script src="js/theme.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -22,6 +25,14 @@
     <div class="brand"><span class="brand-mark" aria-hidden="true">L</span><div><strong>LIMS</strong><small>Library Information Management</small></div></div>
     <nav id="app-nav" class="app-nav" aria-label="Main"></nav>
     <div class="topbar-side">
+      <label class="theme-picker" title="Choose theme"><span class="theme-dot" aria-hidden="true"></span><span class="sr-only">Theme</span><select id="theme-select" aria-label="Theme">
+        <option value="emerald">Emerald</option>
+        <option value="dark">Dark</option>
+        <option value="midnight">Midnight</option>
+        <option value="sepia">Sepia Library</option>
+        <option value="purple">Royal Purple</option>
+        <option value="ocean">Ocean Teal</option>
+      </select></label>
       <button id="sign-in-button" type="button" class="btn">Sign in</button>
       <div id="user-box" hidden>
         <button id="user-chip" type="button" class="user-chip" aria-haspopup="true" aria-expanded="false">
