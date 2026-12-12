@@ -125,6 +125,18 @@ class StudentLinkingTest {
     }
 
     @Test
+    void relinkSameMemberAfterUnlink() {
+        record.setMember(member);
+        when(students.findById(10L)).thenReturn(Optional.of(record));
+        when(students.save(record)).thenReturn(record);
+        assertNull(service.unlinkMember(10L).memberId());
+
+        when(members.findById(7L)).thenReturn(Optional.of(member));
+        when(students.findByMemberId(7L)).thenReturn(Optional.empty());
+        assertEquals(7L, service.linkMember(10L, 7L).memberId());
+    }
+
+    @Test
     void unlinkRejectsUnlinkedRecord() {
         when(students.findById(10L)).thenReturn(Optional.of(record));
 

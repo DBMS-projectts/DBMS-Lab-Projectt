@@ -69,10 +69,26 @@ function renderLinkResults() {
   });
 }
 
+function exactMemberMatch() {
+  if (!linking || !linkMembers) return null;
+  const email = String(linking.email || "").trim().toLowerCase();
+  const studentId = String(linking.studentId || "").trim().toLowerCase();
+  const matches = linkMembers.filter(member =>
+    (email && String(member.email || "").trim().toLowerCase() === email)
+    || (studentId && String(member.studentId || "").trim().toLowerCase() === studentId));
+  return matches.length === 1 ? matches[0] : null;
+}
+
 async function loadLinkMembers() {
   renderLinkResults();
   try {
     linkMembers = await api("/members");
+    /* Relink case: after unlinking, the same member account still exists.
+       The panel prefills the student email, so the account shows in search
+       but was not selected - pressing Link then failed as if nothing was
+       chosen. Auto-select the single exact email/student-ID match. */
+    const exact = exactMemberMatch();
+    if (exact && !selectedMember) selectMember(exact);
   } catch (error) {
     linkMembers = [];
     setLinkError("Could not load members: " + error.message
@@ -100,7 +116,11 @@ function openLinkPanel(student) {
 
 async function confirmLink() {
   if (!linking) return;
-  const raw = $("link-member-id").value.trim();
+  let raw = $("link-member-id").value.trim();
+  if (!raw) {
+    const exact = exactMemberMatch();
+    if (exact) { selectMember(exact); raw = String(exact.memberId); }
+  }
   const memberId = Number(raw);
   if (!raw || !Number.isInteger(memberId) || memberId <= 0) {
     setLinkError("Select a member from the search results first"
