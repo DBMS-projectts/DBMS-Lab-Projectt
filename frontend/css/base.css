@@ -8,11 +8,16 @@ body {
   min-height: 100vh;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
+  /* Premium aurora wash: gold dawn top-left, teal top-right, emerald
+     pooling at the foot, over a mint-cream gradient. Fixed so the light
+     stays put while content scrolls over it. */
   background:
-    radial-gradient(ellipse 60% 42% at 88% -5%, rgba(8, 145, 178, .16) 0, transparent 60%),
-    radial-gradient(ellipse 48% 34% at -5% 0%, rgba(245, 158, 11, .18) 0, transparent 55%),
-    radial-gradient(ellipse 42% 30% at 55% 110%, rgba(8, 127, 91, .12) 0, transparent 60%),
-    var(--bg);
+    radial-gradient(ellipse 55% 40% at -5% -5%, var(--aurora-gold) 0, transparent 58%),
+    radial-gradient(ellipse 60% 44% at 92% -8%, var(--aurora-teal) 0, transparent 62%),
+    radial-gradient(ellipse 70% 46% at 50% 115%, var(--aurora-emerald) 0, transparent 62%),
+    radial-gradient(ellipse 34% 26% at 68% 38%, var(--aurora-emerald) 0, transparent 70%),
+    var(--bg-grad);
+  background-attachment: fixed;
 }
 
 ::selection { background: rgba(245, 158, 11, .38); color: var(--navy); }
@@ -38,6 +43,10 @@ a { color: var(--accent-text); }
   border-radius: var(--radius); font-weight: 800; text-decoration: none;
 }
 .skip-link:focus { top: 12px; }
+
+@media (max-width: 600px) {
+  body { background-attachment: scroll; }  /* fixed backgrounds jank on mobile */
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

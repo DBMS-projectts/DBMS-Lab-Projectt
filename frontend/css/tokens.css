@@ -52,10 +52,28 @@
   --grad-gold:     linear-gradient(120deg, #f59e0b, #d97706);
   --grad-hero:     linear-gradient(118deg, #ffffff 0%, #ecfdf3 42%, #e0f2fe 78%, #fef3c7 118%);
 
+  /* premium depth: aurora page wash, glass header, hero/card elevation.
+     Every theme redefines these in themes.css; text tokens are unchanged,
+     so AA contrast on surfaces is preserved (body text 13.9:1 on --bg,
+     faintest text 5.0:1; gradient stops stay at/above that luminance). */
+  --bg-grad: linear-gradient(155deg, #f7f4e7 0%, #eef7ee 34%, #e4f1ea 68%, #e9f1f2 100%);
+  --aurora-gold:    rgba(245, 158, 11, .20);
+  --aurora-teal:    rgba(8, 145, 178, .16);
+  --aurora-emerald: rgba(8, 127, 91, .14);
+  --glass-bg: linear-gradient(90deg, rgba(236,253,243,.82), rgba(255,255,255,.86) 45%, rgba(224,242,254,.82));
+  --glass-border: rgba(8, 127, 91, .22);
+  --edge-light: rgba(255, 255, 255, .85);
+  --gold-glow: rgba(217, 119, 6, .45);
+  --hero-sheen: rgba(255, 255, 255, .38);
+
   /* elevation */
   --shadow-sm: 0 1px 2px rgba(15, 47, 61, .08), 0 1px 3px rgba(27, 38, 32, .05);
   --shadow-md: 0 4px 14px rgba(27, 38, 32, .08), 0 2px 4px rgba(27, 38, 32, .05);
   --shadow-lg: 0 18px 44px rgba(15, 47, 61, .18), 0 4px 12px rgba(27, 38, 32, .08);
+  --shadow-card: inset 0 1px 0 var(--edge-light), 0 2px 5px rgba(15,47,61,.06), 0 12px 28px rgba(15,47,61,.09);
+  --shadow-hero: inset 0 1px 0 var(--edge-light), inset 0 0 0 1px rgba(255,255,255,.35),
+                 0 2px 6px rgba(15,47,61,.08), 0 24px 48px rgba(10,72,58,.16),
+                 0 48px 90px rgba(15,47,61,.10);
 
   /* shape + type */
   --radius-sm: 8px;
