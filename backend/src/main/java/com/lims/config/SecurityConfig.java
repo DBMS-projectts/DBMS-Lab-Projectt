@@ -56,6 +56,8 @@ public class SecurityConfig {
                     "/api/auth/register/request-code", "/api/auth/register/verify",
                     "/api/auth/forgot-password/request-code", "/api/auth/forgot-password/reset").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/public/**").permitAll()
+                // E-resource read/download links: signed-in users only.
+                .requestMatchers(HttpMethod.GET, "/api/books/*/resource-links").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/ai/public-chat").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/register").hasAnyRole(STAFF)
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")

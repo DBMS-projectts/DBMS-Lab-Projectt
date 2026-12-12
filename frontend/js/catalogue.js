@@ -269,8 +269,8 @@ function coverNode(book, className) {
 }
 
 /* Read / Download links for e-resources (e-books, e-journals, e-magazines,
-   e-newspapers, e-thesis). Read opens the resource in a new tab; Download
-   appears only where a direct file link exists. */
+   e-newspapers, e-thesis). Signed-in users open the resource in a new tab;
+   guests only see a sign-in prompt - the backend never sends them the URLs. */
 function safeResourceUrl(value) {
   if (typeof value !== "string" || !value.trim()) return null;
   try {
@@ -285,26 +285,51 @@ function resourceLinks(book) {
   const row = el("div", "resource-links");
   const recordUrl = safeResourceUrl(book.contentUrl);
   const fileUrl = safeResourceUrl(book.downloadUrl);
+  /* Guests receive availability flags only - the backend strips the
+     URLs from public responses. Reading/downloading needs sign-in. */
+  const hasRecord = book.contentAvailable ?? !!recordUrl;
+  const hasFile = book.downloadAvailable ?? !!fileUrl;
   const category = String(book.categoryName || "").toLowerCase();
   const recordLabel = category === "e-thesis" ? "Open thesis record"
     : category === "e-journals" ? "Open journal / article"
     : category === "e-books" || category.startsWith("e-books:") ? "Read online"
     : "Open resource";
 
-  // contentUrl is a bibliographic/record landing page (for example a DOI),
-  // not a raw PDF. downloadUrl is the optional direct full-text file.
-  if (recordUrl) {
-    const record = el("a", "btn btn-secondary", recordLabel);
-    record.href = recordUrl;
-    record.target = "_blank";
-    record.rel = "noopener noreferrer";
+  async function openResource(kind, knownUrl, button) {
+    if (!hasToken()) {
+      showToast("Sign in first to read or download e-resources.");
+      $("sign-in-button")?.click();
+      return;
+    }
+    if (knownUrl) { window.open(knownUrl, "_blank", "noopener,noreferrer"); return; }
+    /* Detail view data comes from the public endpoint (URLs stripped),
+       so fetch the link from the authenticated endpoint on click. */
+    const tab = window.open("", "_blank");
+    button.disabled = true;
+    try {
+      const links = await api("/books/" + encodeURIComponent(book.id) + "/resource-links");
+      const url = safeResourceUrl(kind === "download" ? links.downloadUrl : links.contentUrl);
+      if (!url) throw new Error("This e-resource has no link yet.");
+      if (tab) tab.location.href = url;
+      else window.open(url, "_blank", "noopener,noreferrer");
+    } catch (error) {
+      if (tab) tab.close();
+      showToast("Could not open e-resource: " + error.message);
+    } finally { button.disabled = false; }
+  }
+
+  if (hasRecord) {
+    const record = el("button", "btn btn-secondary",
+      hasToken() ? recordLabel : "Sign in to read");
+    record.type = "button";
+    record.addEventListener("click", () => openResource("read", recordUrl, record));
     row.append(record);
   }
-  if (fileUrl) {
-    const download = el("a", "btn btn-secondary", "Download full text");
-    download.href = fileUrl;
-    download.target = "_blank";
-    download.rel = "noopener noreferrer";
+  if (hasFile) {
+    const download = el("button", "btn btn-secondary",
+      hasToken() ? "Download full text" : "Sign in to download");
+    download.type = "button";
+    download.addEventListener("click", () => openResource("download", fileUrl, download));
     row.append(download);
   }
   return row.children.length ? row : null;
