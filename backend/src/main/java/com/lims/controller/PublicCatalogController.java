@@ -18,9 +18,10 @@ import java.util.Map;
 /**
  * The public catalogue: anyone may browse and search the collection and
  * see category names without an account. BookResponse carries no member
- * or circulation data - only bibliographic fields - so the staff search
- * service can be reused as-is. Reserving or borrowing still needs a
- * login (Phase 3 design rule: guests may look, never reserve).
+ * or circulation data - only bibliographic fields. E-resource read /
+ * download URLs are stripped via {@link BookResponse#publicView()}:
+ * guests may browse metadata, but opening or downloading an e-resource
+ * requires sign-in. Reserving or borrowing also needs a login.
  */
 @RestController
 @RequestMapping("/api/public")
@@ -40,7 +41,8 @@ public class PublicCatalogController {
                                        @RequestParam(required = false) Long categoryId,
                                        @RequestParam(required = false) Long publisherId,
                                        @RequestParam(required = false, defaultValue = "false") boolean availableOnly) {
-        return bookService.findAll(search, author, isbn, categoryId, publisherId, availableOnly);
+        return bookService.findAll(search, author, isbn, categoryId, publisherId, availableOnly)
+            .stream().map(BookResponse::publicView).toList();
     }
 
     @GetMapping("/books/search")
@@ -55,12 +57,13 @@ public class PublicCatalogController {
                                           @RequestParam(required = false) String sort,
                                           Pageable pageable) {
         return bookService.search(search, author, isbn, categoryId, publisherId, availableOnly,
-            collection, categoryName, sort, pageable);
+            collection, categoryName, sort, pageable).map(BookResponse::publicView);
     }
 
     @GetMapping("/books/{id}")
     public BookDetailResponse getBook(@PathVariable Long id) {
-        return bookService.findDetail(id);
+        BookDetailResponse detail = bookService.findDetail(id);
+        return new BookDetailResponse(detail.book().publicView(), detail.copies());
     }
 
     /** Hero totals for one collection, so the catalogue first paint
