@@ -30,6 +30,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -84,7 +85,24 @@ class SecurityMatrixTest {
             .andExpect(status().isUnauthorized());
     }
 
+    @Test
+    void guestCannotGetEresourceLinks() throws Exception {
+        mvc.perform(get("/api/books/7/resource-links"))
+            .andExpect(status().isUnauthorized());
+    }
+
     // ---- members ----------------------------------------------------------
+    @Test
+    @WithMockUser(username = "student@ugrad.iiuc.ac.bd", roles = "STUDENT")
+    void memberCanGetEresourceLinks() throws Exception {
+        Mockito.when(bookService.findById(7L)).thenReturn(new com.lims.dto.BookResponse(
+            7L, "978", "E-book", "1st", 2024, 1L, "e-Books", null, null, List.of(),
+            null, 0, 0, "https://example.org/read", "https://example.org/file.pdf"));
+        mvc.perform(get("/api/books/7/resource-links"))
+            .andExpect(status().isOk())
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("example.org/read")));
+    }
+
     @Test
     @WithMockUser(username = "student@ugrad.iiuc.ac.bd", roles = "STUDENT")
     void memberCanReadOwnLoansFinesAndReservations() throws Exception {
