@@ -209,7 +209,6 @@
             </div>
             <p id="adv-summary" class="advanced-summary" role="status"></p>
           </form>
-          <div id="category-chips" class="chip-row" aria-label="Filter by category"></div>
           <p id="hero-stats" class="hero-stats" role="status"></p>
         </div>
         <div class="hero-art">
@@ -231,6 +230,13 @@
           <span class="hero-sparkle hero-sparkle-c" aria-hidden="true"></span>
         </div>
       </section>
+
+      <div id="chip-bar" class="chip-bar" aria-label="Browse categories">
+        <button id="chip-scroll-prev" class="chip-scroll-btn" type="button" aria-label="Scroll categories left" hidden>&#8249;</button>
+        <div id="category-chips" class="chip-row" role="group" aria-label="Filter by category"></div>
+        <button id="chip-scroll-next" class="chip-scroll-btn" type="button" aria-label="Scroll categories right" hidden>&#8250;</button>
+        <button id="chip-more" class="chip-more-btn" type="button" aria-expanded="false" aria-controls="category-chips" hidden>More categories</button>
+      </div>
 
       <section class="catalogue" aria-labelledby="catalogue-title">
         <div class="section-head"><div><h2 id="catalogue-title">Book catalogue</h2></div><span id="result-count" class="count" role="status">Loading…</span></div>

@@ -92,15 +92,73 @@ async function loadCategoryNames() {
   return categoryNames;
 }
 
+/* Popular categories lead the single scrollable chip row; the rest keep
+   their catalogue order behind them (all reachable by scrolling or via
+   "More categories", which expands the row into a wrapped grid). */
+const POPULAR_CATEGORIES = [
+  "Computer Science & Engineering (CSE)", "Computer Science",
+  "Database Management", "Artificial Intelligence", "Machine Learning",
+  "Business Administration (BBA)",
+  "Electrical & Electronics Engineering (EEE)",
+  "English Language & Literature (ELL)", "Law (LLB)", "Mathematics",
+  "Periodicals & Journals",
+];
+
+/* Centre the active chip by scrolling the row itself only — never the
+   page (scrollIntoView would yank the hero off screen on load). */
+function centerActiveChip() {
+  const row = $("category-chips");
+  const chip = row?.querySelector(".chip.active");
+  if (!row || !chip) return;
+  row.scrollLeft = chip.offsetLeft - (row.clientWidth - chip.offsetWidth) / 2;
+}
+
+function syncChipBar() {
+  const row = $("category-chips");
+  const bar = $("chip-bar");
+  if (!row || !bar) return;
+  const prev = $("chip-scroll-prev"), next = $("chip-scroll-next"), more = $("chip-more");
+  const expanded = bar.classList.contains("expanded");
+  const overflowing = row.scrollWidth > row.clientWidth + 4;
+  if (prev) prev.hidden = expanded || !overflowing || row.scrollLeft <= 4;
+  if (next) next.hidden = expanded || !overflowing
+    || row.scrollLeft + row.clientWidth >= row.scrollWidth - 4;
+  if (more) {
+    more.hidden = !expanded && !overflowing;
+    more.textContent = expanded ? "Show less" : "More categories";
+    more.setAttribute("aria-expanded", String(expanded));
+  }
+}
+
+function wireChipBar() {
+  const row = $("category-chips");
+  const bar = $("chip-bar");
+  if (!row || !bar || bar.dataset.wired) return;
+  bar.dataset.wired = "1";
+  const page = dir => row.scrollBy({ left: dir * Math.max(240, row.clientWidth * .8),
+                                     behavior: "smooth" });
+  $("chip-scroll-prev")?.addEventListener("click", () => page(-1));
+  $("chip-scroll-next")?.addEventListener("click", () => page(1));
+  $("chip-more")?.addEventListener("click", () => {
+    bar.classList.toggle("expanded");
+    syncChipBar();
+    if (!bar.classList.contains("expanded")) centerActiveChip();
+  });
+  row.addEventListener("scroll", syncChipBar, { passive: true });
+  window.addEventListener("resize", syncChipBar);
+}
+
 function renderChips() {
   const row = $("category-chips");
   row.replaceChildren();
   const names = categoryNames || [];
+  const physical = names.filter(name => !/^e-/i.test(name));
   const ordered = collection === "eresources"
     ? ERESOURCE_TYPES.filter(type => type === "e-Books"
         ? names.some(name => name === "e-Books" || name.startsWith("E-Books:"))
         : names.includes(type))
-    : names.filter(name => !/^e-/i.test(name));
+    : [...POPULAR_CATEGORIES.filter(name => physical.includes(name)),
+       ...physical.filter(name => !POPULAR_CATEGORIES.includes(name))];
   const all = ["All", ...ordered];
   if (!all.includes(activeCategory)) activeCategory = "All";
   all.forEach(name => {
@@ -128,6 +186,10 @@ function renderChips() {
     });
     row.append(chip);
   });
+  wireChipBar();
+  /* Keep the selected chip visible in the one-row scroller. */
+  centerActiveChip();
+  requestAnimationFrame(syncChipBar);
 }
 
 async function renderHeroStats() {
