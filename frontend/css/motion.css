@@ -608,3 +608,38 @@ html { scroll-behavior: smooth; }
   bottom: max(20px, env(safe-area-inset-bottom));
   z-index: 1200;
 }
+
+/* Inside the Library motion: scroll reveal, slow Ken Burns zoom,
+   scroll parallax (motion.js sets --inside-parallax), periodic light
+   sweep and staggered copy/stat entrance. All off under reduced motion. */
+.inside-library { opacity: 0; transform: translateY(28px) scale(.99);
+  transition: opacity .65s var(--ease-out), transform .65s var(--ease-out); }
+.inside-library.revealed { opacity: 1; transform: none; }
+.inside-library-photo { animation: inside-kenburns 26s ease-in-out infinite alternate; }
+@keyframes inside-kenburns {
+  from { transform: scale(1.08) translateY(var(--inside-parallax, 0px)); }
+  to   { transform: scale(1.16) translateY(calc(var(--inside-parallax, 0px) - 10px)); }
+}
+.inside-library-sweep { animation: inside-sweep 9s ease-in-out infinite; }
+@keyframes inside-sweep {
+  0%, 55% { transform: translateX(-70%); opacity: 0; }
+  68% { opacity: 1; }
+  85%, 100% { transform: translateX(70%); opacity: 0; }
+}
+.inside-library-content > * { opacity: 0; transform: translateY(16px);
+  transition: opacity .55s var(--ease-out), transform .55s var(--ease-out); }
+.inside-library.revealed .inside-library-content > * { opacity: 1; transform: none; }
+.inside-library.revealed .inside-library-content > *:nth-child(2) { transition-delay: .08s; }
+.inside-library.revealed .inside-library-content > *:nth-child(3) { transition-delay: .16s; }
+.inside-library.revealed .inside-library-content > *:nth-child(4) { transition-delay: .24s; }
+.inside-library.revealed .inside-library-content > *:nth-child(5) { transition-delay: .32s; }
+.inside-stat { transition: transform .25s var(--ease-out), box-shadow .25s ease; }
+.inside-stat:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); }
+@media (prefers-reduced-motion: reduce) {
+  .inside-library, .inside-library-content > * {
+    opacity: 1; transform: none; transition: none;
+  }
+  .inside-library-photo, .inside-library-sweep { animation: none; }
+  .inside-library-photo { transform: none; }
+  .inside-stat:hover { transform: none; }
+}

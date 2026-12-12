@@ -209,6 +209,13 @@ async function renderHeroStats() {
     : total + (total === 1 ? " book" : " books") + " in the catalogue";
   if (available) text += " \u00b7 " + available + " copies available now";
   setText($("hero-stats"), text);
+  // Inside the Library banner mirrors the physical catalogue totals.
+  if (wanted === "physical") {
+    const booksEl = document.querySelector('[data-inside-stat="books"]');
+    const copiesEl = document.querySelector('[data-inside-stat="copies"]');
+    if (booksEl && total) booksEl.textContent = total.toLocaleString("en-US");
+    if (copiesEl && available) copiesEl.textContent = available.toLocaleString("en-US");
+  }
 }
 
 function renderBooks() {
