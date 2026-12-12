@@ -209,6 +209,8 @@ async function renderHeroStats() {
     : total + (total === 1 ? " book" : " books") + " in the catalogue";
   if (available) text += " \u00b7 " + available + " copies available now";
   setText($("hero-stats"), text);
+  setText($("home-stat-books"), total.toLocaleString("en-US"));
+  setText($("home-stat-copies"), available.toLocaleString("en-US"));
 }
 
 function renderBooks() {
