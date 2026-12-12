@@ -3,7 +3,10 @@
    refines component surfaces (shadows, hover, tables) without touching
    component structure or any class/ID hooks the JS depends on. */
 .ai-fab {
-  position: fixed; right: 20px; bottom: 20px; z-index: 50;
+  position: fixed;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  z-index: 1200; white-space: nowrap;
   padding: 13px 20px; border: 0; border-radius: 999px;
   background: linear-gradient(145deg, var(--accent), var(--accent-strong));
   color: var(--accent-ink); font-weight: 700; cursor: pointer;
@@ -12,8 +15,12 @@
 }
 .ai-fab:hover { transform: translateY(-2px); }
 .ai-panel {
-  position: fixed; right: 20px; bottom: 80px; z-index: 50;
-  width: min(370px, calc(100vw - 40px)); height: 470px;
+  position: fixed;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: calc(max(20px, env(safe-area-inset-bottom)) + 64px);
+  z-index: 1200;
+  width: min(370px, calc(100vw - 40px));
+  height: min(470px, calc(100dvh - 110px));
   display: flex; flex-direction: column; background: var(--surface); color: var(--text);
   border: 1px solid var(--line-panel); border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg); overflow: hidden;
