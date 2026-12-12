@@ -193,7 +193,7 @@ body > .back-to-top:active { transform: translate(-50%, 2px); }
    themes.css glass header made sepia header cream while home.css nav
    text stayed white (invisible); hero overlay was hardcoded emerald
    in every theme (green mismatch in sepia/purple/midnight). */
-:root { --hero-rgb: 3 43 32; --hero-accent-a: #6ee7b7; --hero-accent-b: #34d399; }
+:root { --hero-rgb: 10 110 82; --hero-accent-a: #6ee7b7; --hero-accent-b: #34d399; }
 html[data-theme="dark"] { --hero-rgb: 7 19 14; --hero-accent-a: #6ee7b7; --hero-accent-b: #34d399; }
 html[data-theme="midnight"] { --hero-rgb: 6 13 34; --hero-accent-a: #93c5fd; --hero-accent-b: #38bdf8; }
 html[data-theme="sepia"] { --hero-rgb: 61 40 18; --hero-accent-a: #f5c86b; --hero-accent-b: #e8a33d; }

@@ -1,8 +1,8 @@
-/* Hybrid homepage layer: dark emerald header, photo-forward hero,
+/* Hybrid homepage layer: fresh emerald header, photo-forward hero,
    real-data stats bar, services cards and quote band.
    Additive only — motion.css (3D/glow/star/light/scroll effects),
    themes, logo and Ask AI are untouched and keep working. */
-:root { --header-bg: linear-gradient(90deg, #04382a, #06402e 55%, #075e4a); --header-ink: #ffffff; }
+:root { --header-bg: linear-gradient(90deg, #0a6e52, #0e8560 55%, #0f766e); --header-ink: #ffffff; }
 html[data-theme="dark"] { --header-bg: linear-gradient(90deg, #07130e, #0b241a 55%, #0e3527); }
 html[data-theme="midnight"] { --header-bg: linear-gradient(90deg, #060d22, #0a1a3d 55%, #10295c); }
 html[data-theme="sepia"] { --header-bg: linear-gradient(90deg, #3d2812, #5a3a16 55%, #7c4a16); }
