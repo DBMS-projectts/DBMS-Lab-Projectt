@@ -65,21 +65,24 @@ html[data-theme="ocean"] { --header-bg: linear-gradient(90deg, #032830, #06424e 
 
 /* Stats bar overlapping the hero, real catalogue data only. */
 .home-stats {
-  position: relative; z-index: 4; margin: -34px 28px 0;
+  position: relative; z-index: 4; margin: -30px 28px 0;
   display: grid; grid-template-columns: repeat(4, 1fr);
   background: var(--surface); border: 1px solid var(--line-card);
-  border-radius: 18px; box-shadow: var(--shadow-lg); padding: 20px 10px;
+  border-radius: 10px; box-shadow: var(--shadow-sm); padding: 18px 6px;
   animation: rise-in .55s .22s var(--ease-out, ease) both;
 }
-.home-stat { display: flex; align-items: center; gap: 14px; justify-content: center; padding: 4px 14px; }
+.home-stat { padding: 2px 10px 2px 30px; }
 .home-stat + .home-stat { border-left: 1px solid var(--line); }
-.home-stat-icon {
-  width: 46px; height: 46px; flex: none; display: grid; place-items: center;
-  border-radius: 50%; background: var(--surface-tag); color: var(--accent-text);
-  font-size: 21px; font-weight: 800;
+.home-stat strong {
+  display: block; font-family: var(--font-display); font-size: 28px;
+  font-weight: 600; line-height: 1.15; color: var(--text);
+  font-variant-numeric: tabular-nums;
 }
-.home-stat strong { display: block; font-size: 25px; line-height: 1.1; color: var(--text); font-variant-numeric: tabular-nums; }
-.home-stat small { color: var(--text-dim); font-size: var(--fs-xs); }
+.home-stat small {
+  display: block; margin-top: 4px; color: var(--text-dim);
+  font-size: 11px; font-weight: 600; letter-spacing: .09em;
+  text-transform: uppercase;
+}
 
 /* Services */
 .home-services { margin-top: 52px; text-align: center; animation: rise-in .55s .28s var(--ease-out, ease) both; }
@@ -142,7 +145,7 @@ html[data-theme="ocean"] { --header-bg: linear-gradient(90deg, #032830, #06424e 
   .hero::before { background: linear-gradient(180deg, rgba(3,43,32,.88), rgba(4,56,42,.72) 65%, rgba(4,56,42,.55)); }
   .home-stats { margin-top: 18px; }
   .service-grid { grid-template-columns: 1fr; }
-  .home-stat { justify-content: flex-start; }
+  .home-stat { padding-left: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .hero-photo, .home-stats, .home-services { animation: none; }

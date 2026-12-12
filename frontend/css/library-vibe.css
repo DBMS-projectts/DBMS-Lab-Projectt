@@ -27,9 +27,7 @@ h1,h2,.section-head h2,.home-services h2,.quote-band blockquote{font-family:var(
 .quote-band blockquote{color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.35)}
 .quote-band blockquote{font-style:italic;font-size:clamp(22px,3vw,32px);line-height:1.35}
 .quote-band cite{letter-spacing:.14em;text-transform:uppercase;font-size:12px;color:#f5c86b}
-/* stats + services: warm wood/paper cards, spine accents */
-.home-stats{background-image:var(--paper-grain);border-top:4px solid var(--wood-2)}
-.home-stat-icon{color:var(--wood-2)}
+/* services: warm paper cards, spine accents (stats bar stays plain) */
 .service-card{position:relative;overflow:hidden;background-image:var(--paper-grain)}
 .service-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:7px;background:var(--spine-a)}
 .service-card:nth-child(2)::before{background:var(--spine-b)}
