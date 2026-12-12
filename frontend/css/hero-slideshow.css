@@ -49,30 +49,29 @@
  .hero .hero-search{max-width:none}
 }
 
-/* --- Hero heading light sweep (not blur glow) ----------------------
-   A band of light passes across the letters; text stays sharp.
-   Only a subtle dark under-shadow for readability over slides.
-   Overrides the earlier text-shadow glow in polish.css. */
+/* --- Hero heading: clear solid text, slow subtle light -------------
+   Main line is solid white (no transparent fill / blur), so it stays
+   sharp over every slide. Only "great read." carries a slow, subtle
+   light sweep through its emerald-gold gradient. */
 .hero h1{
-  text-shadow:0 2px 8px rgba(0,0,0,.45);
-  background:linear-gradient(100deg,#fff 38%,#fff3c4 48%,#ffffff 52%,#fff 62%);
-  background-size:220% 100%;
-  -webkit-background-clip:text;background-clip:text;
-  -webkit-text-fill-color:transparent;color:transparent;
-  animation:hero-light-sweep 4.5s ease-in-out infinite;
+  color:#ffffff;
+  -webkit-text-fill-color:#ffffff;
+  background:none;
+  text-shadow:0 2px 10px rgba(0,0,0,.5);
+  animation:none;
 }
 .hero h1 span{
   filter:none;
-  background:linear-gradient(100deg,var(--hero-accent-a,#6ee7b7) 30%,#f5c86b 44%,#fffbe8 50%,#f5c86b 56%,var(--hero-accent-b,#34d399) 72%);
+  background:linear-gradient(100deg,var(--hero-accent-a,#34d399) 32%,#f5c86b 46%,#fff7d6 50%,#f5c86b 54%,var(--hero-accent-b,#10b981) 68%);
   background-size:220% 100%;
   -webkit-background-clip:text;background-clip:text;
   -webkit-text-fill-color:transparent;color:transparent;
-  animation:hero-light-sweep 4.5s ease-in-out infinite;
+  animation:hero-light-sweep 9s ease-in-out infinite;
 }
 @keyframes hero-light-sweep{
-  0%,18%{background-position:120% 0}
-  55%,100%{background-position:-120% 0}
+  0%,30%{background-position:120% 0}
+  70%,100%{background-position:-120% 0}
 }
 @media (prefers-reduced-motion:reduce){
-  .hero h1,.hero h1 span{animation:none;background-position:50% 0}
+  .hero h1 span{animation:none;background-position:50% 0}
 }
