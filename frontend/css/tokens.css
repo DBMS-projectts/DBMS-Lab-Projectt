@@ -1,53 +1,64 @@
-/* Design tokens. Every colour, radius and size used by the UI lives here,
-   so a theme change is a one-file edit. Values are the original LIMS palette. */
+/* LIMS design tokens — professional academic theme.
+   Palette: warm paper neutrals (library feel), one deep-emerald primary,
+   one amber accent for focus/highlights, muted semantic colours.
+   Every colour, radius and size used by the UI lives here, so a theme
+   change is a one-file edit. Text colours meet WCAG AA on --bg/--surface. */
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
   /* surfaces */
-  --bg:            #081426;
-  --surface:       #101f34;
-  --surface-card-from: #142944;
-  --surface-card-to:   #101d30;
-  --surface-input: #081426;
-  --surface-hover: #142944;
-  --surface-tag:   #203b5e;
-  --surface-action:#19365c;
-  --surface-action-hover:#22497a;
-  --surface-subpanel: rgba(25, 54, 92, .25);
+  --bg:            #f6f4ee;
+  --surface:       #ffffff;
+  --surface-card-from: #ffffff;
+  --surface-card-to:   #fbf9f3;
+  --surface-input: #ffffff;
+  --surface-hover: #eef4f0;
+  --surface-tag:   #e2efe7;
+  --surface-action:#e7f0ea;
+  --surface-action-hover:#d7e7dc;
+  --surface-subpanel: rgba(14, 107, 74, .05);
 
   /* lines */
-  --line:          #263750;
-  --line-card:     #293e5a;
-  --line-panel:    #2b405e;
-  --line-input:    #344c6b;
-  --line-action:   #2c4a73;
+  --line:          #e4dfd2;
+  --line-card:     #e6e1d4;
+  --line-panel:    #ddd6c6;
+  --line-input:    #c9c2b0;
+  --line-action:   #b9d0c1;
 
   /* text */
-  --text:          #eaf0ff;
-  --text-muted:    #a9bad2;
-  --text-soft:     #a8b8cf;
-  --text-dim:      #9db1ce;
-  --text-faint:    #8fa4c2;   /* lowest-contrast text allowed on --bg */
+  --text:          #1b2620;
+  --text-muted:    #43534a;
+  --text-soft:     #4d5f54;
+  --text-dim:      #57685d;
+  --text-faint:    #64756a;   /* lowest-contrast text allowed on --bg */
 
   /* accents */
-  --accent:        #6ca8ff;
-  --accent-text:   #79b1ff;
-  --accent-ink:    #071426;   /* text on --accent */
-  --tag-text:      #9cc5ff;
-  --ok:            #65d6a0;
-  --warn:          #f5b84b;
-  --danger:        #ffb3bd;
-  --danger-line:   #a75d67;
-  --focus:         #ffd479;
+  --accent:        #0e6b4a;
+  --accent-strong: #0a5539;
+  --accent-text:   #0b5c3f;
+  --accent-ink:    #ffffff;   /* text on --accent */
+  --tag-text:      #0b5c3f;
+  --ok:            #12734a;
+  --warn:          #8f5a05;
+  --danger:        #b4233a;
+  --danger-line:   #d98a96;
+  --focus:         #b45309;
+
+  /* elevation */
+  --shadow-sm: 0 1px 2px rgba(27, 38, 32, .06), 0 1px 3px rgba(27, 38, 32, .05);
+  --shadow-md: 0 4px 14px rgba(27, 38, 32, .08), 0 2px 4px rgba(27, 38, 32, .05);
+  --shadow-lg: 0 18px 44px rgba(27, 38, 32, .16), 0 4px 12px rgba(27, 38, 32, .08);
 
   /* shape + type */
-  --radius-sm: 7px;
-  --radius:    8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --font: Inter, "Segoe UI", Arial, sans-serif;
+  --radius-sm: 8px;
+  --radius:    10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --font: Inter, "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  --font-display: Georgia, "Times New Roman", serif;
   --fs-xs: 12px;   /* smallest text in the UI */
   --fs-sm: 13px;
   --fs-md: 14px;
-  --content-width: 1120px;
+  --fs-lg: 17px;
+  --content-width: 1200px;
 }

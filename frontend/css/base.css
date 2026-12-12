@@ -6,18 +6,26 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background: radial-gradient(ellipse at 80% 0%, #19365c 0, transparent 38%), var(--bg);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  background:
+    radial-gradient(ellipse 60% 42% at 85% -5%, rgba(14, 107, 74, .10) 0, transparent 60%),
+    radial-gradient(ellipse 45% 32% at -5% 0%, rgba(217, 164, 65, .12) 0, transparent 55%),
+    var(--bg);
 }
+
+::selection { background: rgba(14, 107, 74, .22); }
 
 [hidden] { display: none !important; }
 
-h1, h2, h3 { margin: 0; }
+h1, h2, h3 { margin: 0; line-height: 1.2; }
 button, input, select, textarea { font: inherit; color: inherit; }
+a { color: var(--accent-text); }
 
-/* Visible keyboard focus everywhere (the original UI had none). */
-:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* Visible keyboard focus everywhere. */
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
 .search input:focus-visible { outline: none; }          /* the .search wrapper shows focus instead */
-.search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(108, 168, 255, .35); }
+.search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(14, 107, 74, .18); }
 
 .sr-only {
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
