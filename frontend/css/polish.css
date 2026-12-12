@@ -1,0 +1,77 @@
+/* Final best-UI polish layer — additive only, loaded last.
+   Preserves 3D/glow/star/light/motion (motion.css), 6 themes,
+   logo, Ask AI and every existing flow. */
+
+/* Header: balanced three-zone alignment */
+.topbar { gap: 18px; padding-inline: clamp(16px, 3vw, 34px); }
+.topbar .brand { flex: none; }
+.topbar .app-nav { margin-inline: auto; display: flex; align-items: center; gap: 6px; }
+.topbar-side { flex: none; display: flex; align-items: center; gap: 12px; }
+
+/* Hero: clean single photo scene, balanced type */
+.hero { display: flex; align-items: center; border-radius: 26px; overflow: hidden; }
+.hero-copy { padding-block: 10px; }
+.hero h1 { font-size: clamp(40px, 5.6vw, 64px); line-height: 1.04; letter-spacing: -.01em; margin: 6px 0 14px; }
+.hero .sub { font-size: clamp(15px, 1.6vw, 18px); margin-bottom: 22px; }
+.hero-search { max-width: 640px; }
+.hero-stats { margin-top: 16px; min-height: 1.2em; }
+
+/* Stats: skeleton shimmer while real data loads, no bare dashes */
+.home-stat strong.stat-loading {
+  color: transparent; border-radius: 8px; min-width: 64px;
+  background: linear-gradient(100deg, var(--surface-tag) 40%, var(--surface) 50%, var(--surface-tag) 60%);
+  background-size: 200% 100%; animation: stat-shimmer 1.3s ease-in-out infinite;
+}
+@keyframes stat-shimmer { from { background-position: 180% 0; } to { background-position: -20% 0; } }
+
+/* Services: equal-height cards, aligned icons/arrows */
+.service-grid { align-items: stretch; }
+.service-card { height: 100%; align-items: flex-start; }
+.service-card > span:nth-child(2) { flex: 1; }
+.service-icon, .service-arrow { margin-top: 2px; }
+
+/* Quote band + framed bookshelf art */
+.quote-band { margin-top: 48px; }
+.quote-art { transform: rotate(-1.2deg); transition: transform .35s var(--ease-out, ease); }
+.quote-art:hover { transform: rotate(0) translateY(-4px); }
+
+/* Catalogue heading + chips tidy */
+.chip-bar { margin-top: 44px; }
+.catalogue { margin-top: 22px; }
+.catalogue .section-head { align-items: baseline; gap: 16px; flex-wrap: wrap; }
+.catalogue .section-head h2 { font-family: var(--font-display); font-size: clamp(26px, 3.4vw, 34px); margin: 0; }
+#result-count { font-weight: 700; color: var(--accent-text); }
+#message { min-height: 1.4em; }
+.catalogue-retry { margin: 6px 0 18px; }
+
+/* Rich footer */
+.site-footer {
+  margin-top: 64px; padding: 38px clamp(18px, 4vw, 44px) 30px;
+  background: var(--header-bg); color: rgba(255,255,255,.86);
+  border-top: 3px solid rgba(245,200,107,.55); text-align: left;
+}
+.site-footer-inner {
+  max-width: 1180px; margin-inline: auto; display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr; gap: clamp(20px, 4vw, 48px);
+}
+.site-footer strong { color: #fff; font-family: var(--font-display); font-size: 19px; }
+.site-footer p { margin: 8px 0 0; line-height: 1.55; font-size: var(--fs-sm); }
+.site-footer h3 { color: #f5c86b; margin: 2px 0 12px; font-size: var(--fs-sm); letter-spacing: .12em; text-transform: uppercase; }
+.site-footer a { display: block; color: rgba(255,255,255,.86); text-decoration: none; padding: 4px 0; font-size: var(--fs-sm); }
+.site-footer a:hover { color: #fff; text-decoration: underline; }
+.site-footer-base {
+  max-width: 1180px; margin: 26px auto 0; padding-top: 18px;
+  border-top: 1px solid rgba(255,255,255,.18);
+  display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+  font-size: var(--fs-xs); color: rgba(255,255,255,.68);
+}
+
+@media (max-width: 820px) {
+  .topbar .app-nav { order: 3; width: 100%; justify-content: center; }
+  .site-footer-inner { grid-template-columns: 1fr; }
+  .quote-art { transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-stat strong.stat-loading { animation: none; }
+  .quote-art { transition: none; }
+}

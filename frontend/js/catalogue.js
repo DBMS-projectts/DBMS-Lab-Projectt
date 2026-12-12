@@ -199,7 +199,12 @@ async function renderHeroStats() {
     try {
       stats = await api("/public/catalogue-stats?collection=" + wanted);
       statsCache.set(wanted, stats);
-    } catch (_) { return; }
+    } catch (_) {
+      /* Backend may be waking from free-tier sleep: retry once. */
+      await new Promise(r => setTimeout(r, 5000));
+      try { stats = await api("/public/catalogue-stats?collection=" + wanted); statsCache.set(wanted, stats); }
+      catch (_) { return; }
+    }
   }
   if (wanted !== collection) return;
   const total = Number(stats.total_books ?? stats.totalBooks ?? 0);
@@ -211,6 +216,8 @@ async function renderHeroStats() {
   setText($("hero-stats"), text);
   setText($("home-stat-books"), total.toLocaleString("en-US"));
   setText($("home-stat-copies"), available.toLocaleString("en-US"));
+  $("home-stat-books")?.classList.remove("stat-loading");
+  $("home-stat-copies")?.classList.remove("stat-loading");
 }
 
 function renderBooks() {
@@ -573,7 +580,7 @@ async function fetchPage(page) {
   }
 }
 
-export async function loadBooks() {
+export async function loadBooks(attempt = 0) {
   const seq = ++loadSeq;
   setText($("message"), "Loading catalogue\u2026");
   setText($("result-count"), "\u2026");
@@ -599,8 +606,20 @@ export async function loadBooks() {
     $("book-list").replaceChildren();
     $("catalogue-more").hidden = true;
     $("catalogue-empty").hidden = true;
+    if (attempt < 2) {
+      /* Render free tier cold start can take ~50s: keep retrying
+         with a friendly message instead of a dead "Failed to fetch". */
+      setText($("result-count"), "Waking server…");
+      setText($("message"), "The library server is waking up — retrying automatically…");
+      showSkeletons();
+      await new Promise(r => setTimeout(r, 6000));
+      if (seq === loadSeq) return loadBooks(attempt + 1);
+      return;
+    }
     setText($("result-count"), "Unavailable");
-    setText($("message"), "Could not load catalogue: " + error.message);
+    setText($("message"), "Could not load catalogue. Check your connection and try again.");
+    const retry = $("catalogue-retry");
+    if (retry) { retry.hidden = false; retry.onclick = () => { retry.hidden = true; loadBooks(); }; }
   }
 }
 

@@ -26,6 +26,7 @@
   <link rel="stylesheet" href="css/home.css">
   <link rel="stylesheet" href="css/themes.css">
   <link rel="stylesheet" href="css/library-vibe.css">
+  <link rel="stylesheet" href="css/polish.css">
   <script src="js/theme.js"></script>
 </head>
 <body>
@@ -226,8 +227,8 @@
       </section>
 
       <section class="home-stats" aria-label="Library at a glance">
-        <div class="home-stat"><span class="home-stat-icon" aria-hidden="true">▤</span><div><strong id="home-stat-books">—</strong><small>Books in catalogue</small></div></div>
-        <div class="home-stat"><span class="home-stat-icon" aria-hidden="true">✓</span><div><strong id="home-stat-copies">—</strong><small>Copies available now</small></div></div>
+        <div class="home-stat"><span class="home-stat-icon" aria-hidden="true">▤</span><div><strong id="home-stat-books" class="stat-loading">—</strong><small>Books in catalogue</small></div></div>
+        <div class="home-stat"><span class="home-stat-icon" aria-hidden="true">✓</span><div><strong id="home-stat-copies" class="stat-loading">—</strong><small>Copies available now</small></div></div>
         <div class="home-stat"><span class="home-stat-icon" aria-hidden="true">⌂</span><div><strong>15</strong><small>Departments</small></div></div>
         <div class="home-stat"><span class="home-stat-icon" aria-hidden="true">✦</span><div><strong>24/7</strong><small>Online catalogue</small></div></div>
       </section>
@@ -275,6 +276,7 @@
       <section class="catalogue" aria-labelledby="catalogue-title">
         <div class="section-head"><div><h2 id="catalogue-title">Book catalogue</h2></div><span id="result-count" class="count" role="status">Loading…</span></div>
         <p id="message" class="message" role="status">Connecting to the library API…</p>
+        <button id="catalogue-retry" type="button" class="btn btn-secondary catalogue-retry" hidden>Retry loading catalogue</button>
         <div id="catalogue-empty" class="empty-state" hidden>
           <p>No books match your search yet.</p>
           <button id="catalogue-clear" type="button" class="btn btn-secondary">Clear search</button>
@@ -642,7 +644,17 @@
       <p id="import-history-empty" class="empty-line" hidden>No imports yet.</p>
     </section>
   </main>
-  <footer>Library Information Management System · University DBMS Project</footer>
+  <footer class="site-footer">
+    <div class="site-footer-inner">
+      <div><strong>LIMS — Library Information Management</strong>
+        <p>Browse the catalogue, reserve books, track loans and fines, and ask the library AI — your knowledge, our priority.</p></div>
+      <nav aria-label="Library"><h3>Library</h3>
+        <a href="#/catalogue">Book catalogue</a><a href="#/reservations">Reservations</a><a href="#/loans">My loans</a></nav>
+      <nav aria-label="Account"><h3>Account</h3>
+        <a href="#/profile">Profile</a><a href="#/fines">My fines</a><a href="#/catalogue">Ask Library AI</a></nav>
+    </div>
+    <div class="site-footer-base"><span>Library Information Management System · University DBMS Project</span><span>Read · Learn · Grow</span></div>
+  </footer>
   <script src="js/runtime-config.js"></script>
   <script type="module" src="js/main.js"></script>
   <script src="js/motion.js" defer></script>
