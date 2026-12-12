@@ -6,10 +6,12 @@
 .hero-slide.is-active{opacity:1;animation:hero-slide-kenburns 6s ease-out forwards}
 .hero-slide--shelves{object-position:38% 42%}
 .hero-slide--tables{object-position:88% 58%}
+.hero-slide--outside{object-position:center 58%}
 .hero-slide--art{object-fit:contain;object-position:88% center;padding:28px 4% 28px 46%;box-sizing:border-box;background:radial-gradient(circle at 78% 45%,rgba(245,200,107,.28),transparent 46%),linear-gradient(100deg,rgb(var(--hero-rgb,3 43 32)),rgb(var(--hero-rgb,3 43 32)/.72))}
 @keyframes hero-slide-kenburns{from{transform:scale(1.02)}to{transform:scale(1.1) translateX(-1%)}}
 .hero-slide--shelves.is-active{animation-name:hero-slide-zoom-left}
 .hero-slide--tables.is-active{animation-name:hero-slide-zoom-right}
+.hero-slide--outside.is-active{animation-name:hero-slide-zoom-right}
 .hero-slide--art.is-active{animation-name:hero-slide-art}
 @keyframes hero-slide-zoom-left{from{transform:scale(1.14) translateX(1.5%)}to{transform:scale(1.24) translateX(-1%)}}
 @keyframes hero-slide-zoom-right{from{transform:scale(1.12) translateX(-1%)}to{transform:scale(1.22) translateX(1%)}}
@@ -19,7 +21,8 @@
 .hero-dot:hover{background:rgba(255,255,255,.65)}
 .hero-dot.is-active{width:26px;background:#f5c86b;box-shadow:0 0 12px rgba(245,200,107,.75)}
 .hero-dot:focus-visible{outline:2px solid #f5c86b;outline-offset:3px}
-@media (max-width:600px){.hero-dots{right:16px;bottom:14px}.hero-slide--art{padding:20px 8% 52px 30%}}
+@media (max-width:600px){.hero-dots{right:16px;bottom:14px}.hero-slide--outside{object-position:center 58%}
+.hero-slide--art{padding:20px 8% 52px 30%}}
 @media (prefers-reduced-motion:reduce){.hero-slide{transition:none;animation:none!important}}
 
 /* --- Hero layout restore (urgent) -----------------------------------
