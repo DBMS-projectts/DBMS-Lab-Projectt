@@ -35,6 +35,102 @@
     });
   }
 
+
+  // --- button star sparkles ---------------------------------------------
+  // Inject real twinkling stars into primary buttons (incl. ones added
+  // later by app rendering). Decorative only.
+  var STAR_SELECTOR = '.btn:not(.btn-secondary):not(.btn-ghost):not(.btn-link)' +
+    ':not(.btn-danger):not(.btn-danger-solid):not(.back-to-top)';
+  function addStars(root) {
+    root.querySelectorAll(STAR_SELECTOR).forEach(function (btn) {
+      if (btn.querySelector(':scope > .btn-stars')) return;
+      var wrap = document.createElement('span');
+      wrap.className = 'btn-stars';
+      wrap.setAttribute('aria-hidden', 'true');
+      for (var i = 0; i < 5; i++) wrap.appendChild(document.createElement('i'));
+      btn.appendChild(wrap);
+    });
+  }
+  addStars(document);
+  if ('MutationObserver' in window) {
+    var starMo = new MutationObserver(function (muts) {
+      muts.forEach(function (m) {
+        m.addedNodes.forEach(function (n) {
+          if (n.nodeType === 1) addStars(n.parentNode || document);
+        });
+      });
+    });
+    starMo.observe(document.body, { childList: true, subtree: true });
+  }
+
+  // --- scrolling motion ---------------------------------------------------
+  var progress = document.createElement('div');
+  progress.className = 'scroll-progress';
+  progress.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(progress);
+
+  var toTop = document.createElement('button');
+  toTop.type = 'button';
+  toTop.className = 'back-to-top';
+  toTop.setAttribute('aria-label', 'Back to top');
+  toTop.textContent = '\u2191';
+  toTop.addEventListener('click', function () {
+    window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+  });
+  document.body.appendChild(toTop);
+
+  var topbar = document.querySelector('.topbar');
+  var ticking = false;
+  function onScroll() {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(function () {
+      ticking = false;
+      var y = window.scrollY || 0;
+      var max = document.documentElement.scrollHeight - window.innerHeight;
+      progress.style.width = (max > 0 ? Math.min(y / max, 1) * 100 : 0) + '%';
+      if (topbar) topbar.classList.toggle('scrolled', y > 24);
+      toTop.classList.toggle('show', y > 600);
+      if (!reduced && heroArt) {
+        var shift = Math.max(-46, Math.min(46, y * 0.12));
+        heroArt.style.setProperty('--scroll-parallax', shift.toFixed(1) + 'px');
+      }
+    });
+  }
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', onScroll, { passive: true });
+  onScroll();
+
+  // Reveal cards/sections with direction + stagger as they scroll in,
+  // including catalogue cards rendered after load.
+  if (!reduced && 'IntersectionObserver' in window) {
+    var revealCount = 0;
+    var io2 = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting) { e.target.classList.add('revealed'); io2.unobserve(e.target); }
+      });
+    }, { threshold: 0.08, rootMargin: '0px 0px -6% 0px' });
+    var REVEAL_SELECTOR = '.book, .stat, .info-card, .pstat, .desk-card, ' +
+      '.category-chips, .advanced-panel, .section-head';
+    function watchReveal(root) {
+      root.querySelectorAll(REVEAL_SELECTOR).forEach(function (el) {
+        if (el.dataset.scrollReveal) return;
+        el.dataset.scrollReveal = '1';
+        var variant = el.classList.contains('book') || el.classList.contains('stat')
+          ? 'reveal-up'
+          : (revealCount++ % 2 ? 'reveal-right' : 'reveal-left');
+        el.classList.add(variant);
+        el.style.transitionDelay = ((revealCount % 6) * 55) + 'ms';
+        io2.observe(el);
+      });
+    }
+    watchReveal(document);
+    if ('MutationObserver' in window) {
+      var revealMo = new MutationObserver(function () { watchReveal(document); });
+      revealMo.observe(document.body, { childList: true, subtree: true });
+    }
+  }
+
   // --- stat count-up ------------------------------------------------------
   // Animate plain-integer stat values when they first appear/change.
   if (reduced || !('MutationObserver' in window)) return;
