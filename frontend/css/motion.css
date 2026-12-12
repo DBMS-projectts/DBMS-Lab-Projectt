@@ -415,3 +415,80 @@ input, select, textarea {
   .btn::before, .btn::after { animation: none !important; }
   .hero-art::after, .btn::after { display: none; }
 }
+
+/* --- Button star sparkles (fix) ----------------------------------------
+   The old effect was 1.1-1.6px background dots whose whole layer only
+   faded in/out, so it looked static. Real star shapes are injected by
+   motion.js as .btn-stars > i and twinkle individually. */
+.btn:not(.btn-secondary):not(.btn-ghost):not(.btn-link):not(.btn-danger):not(.btn-danger-solid)::before {
+  background: none; animation: none;
+}
+.btn-stars {
+  position: absolute; inset: 0; z-index: 1;
+  pointer-events: none; overflow: hidden; border-radius: inherit;
+}
+.btn-stars i {
+  position: absolute; width: 15px; height: 15px; display: block;
+  background: radial-gradient(circle, #fff 0 22%, #fde68a 55%, rgba(253,230,138,0) 78%);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  filter: drop-shadow(0 0 4px rgba(253, 224, 71, .95));
+  opacity: 0; transform: scale(.2) rotate(0deg);
+  animation: btn-star-twinkle 2.4s ease-in-out infinite;
+}
+.btn-stars i:nth-child(1) { left: 7%;  top: 12%; animation-delay: 0s; }
+.btn-stars i:nth-child(2) { right: 9%; top: 8%;  width: 11px; height: 11px; animation-delay: .55s; }
+.btn-stars i:nth-child(3) { left: 14%; bottom: 8%; width: 10px; height: 10px; animation-delay: 1.1s; }
+.btn-stars i:nth-child(4) { right: 16%; bottom: 12%; animation-delay: 1.6s; }
+.btn-stars i:nth-child(5) { left: 46%; top: 4%; width: 9px; height: 9px; animation-delay: .9s; }
+@keyframes btn-star-twinkle {
+  0%, 100% { opacity: 0; transform: scale(.2) rotate(0deg); }
+  35% { opacity: 1; transform: scale(1.15) rotate(70deg); }
+  55% { opacity: .85; transform: scale(.8) rotate(110deg); }
+  75% { opacity: 0; transform: scale(.25) rotate(160deg); }
+}
+.btn:hover:not(:disabled) .btn-stars i { animation-duration: 1s; }
+.btn:active:not(:disabled) .btn-stars i { animation-duration: .55s; }
+
+/* --- Scrolling motion --------------------------------------------------- */
+html { scroll-behavior: smooth; }
+.scroll-progress {
+  position: fixed; top: 0; left: 0; height: 3px; width: 0; z-index: 1200;
+  background: linear-gradient(90deg, #087f5b, #22d3ee, #d97706);
+  box-shadow: 0 0 8px rgba(34, 211, 238, .55);
+  pointer-events: none;
+}
+.topbar { transition: box-shadow .25s ease, background-color .25s ease, padding .25s ease; }
+.topbar.scrolled {
+  box-shadow: 0 8px 24px rgba(10, 60, 45, .16);
+  backdrop-filter: blur(10px);
+}
+.topbar.scrolled .brand-mark { transform: scale(.92); }
+.brand-mark { transition: transform .25s ease; }
+.reveal-left { opacity: 0; transform: translateX(-26px); transition: opacity .55s var(--ease-out), transform .55s var(--ease-out); }
+.reveal-right { opacity: 0; transform: translateX(26px); transition: opacity .55s var(--ease-out), transform .55s var(--ease-out); }
+.reveal-up { opacity: 0; transform: translateY(24px) scale(.985); transition: opacity .55s var(--ease-out), transform .55s var(--ease-out); }
+.reveal-left.revealed, .reveal-right.revealed, .reveal-up.revealed { opacity: 1; transform: none; }
+@keyframes hero-float {
+  0%, 100% { transform: translateY(calc(var(--scroll-parallax, 0px))); }
+  50% { transform: translateY(calc(var(--scroll-parallax, 0px) - 8px)); }
+}
+.back-to-top {
+  position: fixed; right: 18px; bottom: 18px; z-index: 1100;
+  width: 46px; height: 46px; border: 0; border-radius: 50%; cursor: pointer;
+  color: #fff; font-size: 20px; line-height: 1;
+  background: linear-gradient(145deg, #0a8a64, #0e7490);
+  box-shadow: 0 4px 0 #064e3b, 0 12px 24px rgba(8, 90, 70, .35),
+    0 0 14px rgba(34, 211, 238, .35);
+  opacity: 0; transform: translateY(16px) scale(.9); pointer-events: none;
+  transition: opacity .3s ease, transform .3s var(--ease-out), box-shadow .2s ease;
+}
+.back-to-top.show { opacity: 1; transform: none; pointer-events: auto; }
+.back-to-top:hover { transform: translateY(-3px); box-shadow: 0 7px 0 #064e3b, 0 16px 28px rgba(8,90,70,.4), 0 0 20px rgba(34,211,238,.55); }
+.back-to-top:active { transform: translateY(2px); box-shadow: 0 1px 0 #064e3b, 0 6px 14px rgba(8,90,70,.35); }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .btn-stars i { animation: none; opacity: .8; transform: scale(.8); }
+  .reveal-left, .reveal-right, .reveal-up { opacity: 1; transform: none; transition: none; }
+  .back-to-top { transition: none; }
+}
