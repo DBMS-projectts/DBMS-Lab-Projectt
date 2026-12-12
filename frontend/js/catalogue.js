@@ -71,7 +71,7 @@ function isEresource(book) {
    totalCopies numbers, or a copies array). */
 function availabilityOf(book) {
   if (typeof book.availableCopies === "number" && typeof book.totalCopies === "number") {
-    return "Available " + book.availableCopies + " of " + book.totalCopies;
+    return book.availableCopies > 0 ? "Available: " + book.availableCopies + " of " + book.totalCopies + " copies" : "Unavailable (0 of " + book.totalCopies + " copies)";
   }
   if (Array.isArray(book.copies)) {
     const available = book.copies.filter(copy => copy.status === "AVAILABLE" || copy.available === true).length;
@@ -153,7 +153,8 @@ async function renderHeroStats() {
 function renderBooks() {
   const list = $("book-list");
   list.replaceChildren();
-  setText($("result-count"), totalBooks + (totalBooks === 1 ? " book" : " books"));
+  setText($("result-count"), "Showing " + books.length + " of " + totalBooks + (totalBooks === 1 ? " book" : " books"));
+  setText($("catalogue-title"), (collection === "eresources" ? "e-Resources" : "Book catalogue") + " (" + totalBooks + ")");
   $("catalogue-empty").hidden = totalBooks !== 0;
   if (!totalBooks) {
     setText($("message"), "");
@@ -253,11 +254,11 @@ function renderBookDetail(body, info, copies) {
     coverNode(info, "cover detail-cover"),
     el("span", "tag", info.categoryName || "Library book"),
     el("h3", null, info.title || "Untitled book"));
-  if (Array.isArray(info.authors) && info.authors.length) {
-    body.append(el("p", null, "By " + info.authors.map(author => author.name).join(", ")));
-  }
+  body.append(el("p", "book-author", "Author: " + (Array.isArray(info.authors) && info.authors.length
+    ? info.authors.map(author => author.name).join(", ") : "Not specified")));
   body.append(
-    el("p", null, "ISBN: " + (info.isbn || "Not available")),
+    el("p", "book-isbn", "ISBN: " + (info.isbn || "Not available")),
+    el("p", null, "Category: " + (info.categoryName || "Not specified")),
     el("p", null, "Publisher: " + (info.publisherName || "Not specified")),
     el("p", null, "Publication year: " + (info.publicationYear || "Not specified")));
   if (info.edition) body.append(el("p", null, "Edition: " + info.edition));
@@ -338,13 +339,13 @@ function bookCard(book) {
   card.append(
     el("span", "tag", book.categoryName || "Library book"),
     el("h3", null, book.title || "Untitled book"),
-    el("p", null, "ISBN: " + (book.isbn || "Not available")),
+    el("p", "book-author", "Author: " + (Array.isArray(book.authors) && book.authors.length
+      ? book.authors.map(author => author.name).join(", ") : "Not specified")),
+    el("p", "book-isbn", "ISBN: " + (book.isbn || "Not available")),
     el("p", null, "Publication year: " + (book.publicationYear || "Not specified")));
-  if (Array.isArray(book.authors) && book.authors.length) {
-    card.append(el("p", null, "By " + book.authors.map(author => author.name).join(", ")));
-  }
   const availability = availabilityOf(book);
-  if (availability) card.append(el("p", "availability", availability));
+  card.append(el("span", "availability-badge" + (book.availableCopies > 0 ? " is-available" : " is-unavailable"),
+    availability || "Availability: check details"));
   const cardLinks = resourceLinks(book);
   if (cardLinks) card.append(cardLinks);
   if (state.me?.memberId && !isStaff() && !isEresource(book)

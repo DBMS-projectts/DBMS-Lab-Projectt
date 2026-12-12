@@ -446,3 +446,11 @@
   box-shadow: 0 6px 18px rgba(0,0,0,.18); object-fit: cover; }
 .cover-browse { color: var(--primary, #0e6b4a); font-weight: 700; cursor: pointer; text-decoration: underline; }
 .cover-hint { display: block; margin-top: 2px; opacity: .75; }
+
+/* Book card bibliographic lines + availability badge (always visible) */
+.book-author { font-weight: 700; color: var(--text) !important; font-size: var(--fs-sm) !important; }
+.book-isbn { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .2px; }
+.availability-badge { display: inline-block; margin-top: 8px; padding: 5px 10px; border-radius: 999px; font-size: var(--fs-xs); font-weight: 800; }
+.availability-badge.is-available { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+.availability-badge.is-unavailable { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+.book-detail-body .book-author { font-size: var(--fs-md, 15px) !important; }
