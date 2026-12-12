@@ -76,6 +76,12 @@ final class StudentIdValidator {
     static String validate(String normalizedStudentId, String departmentCode) {
         Matcher matcher = IIUC_ID.matcher(normalizedStudentId == null ? "" : normalizedStudentId);
         if (!matcher.matches()) {
+            if (normalizedStudentId != null && normalizedStudentId.matches("\\d+")) {
+                return "Student ID must start with the department prefix letters"
+                    + " (C for CSE, ET for EEE, B for BBA, EL for ELL, L for LLB), e.g. C251040."
+                    + " A number-only ID like " + normalizedStudentId
+                    + " could belong to any department.";
+            }
             return "Invalid student ID format: " + normalizedStudentId
                 + " (expected department prefix + year + semester 1/3 + 3-digit roll, e.g. C251040)";
         }

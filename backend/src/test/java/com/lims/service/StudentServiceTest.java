@@ -238,6 +238,16 @@ class StudentServiceTest {
     }
 
     @Test
+    void createRejectsNumberOnlyStudentId() {
+        when(departments.findById(1L)).thenReturn(Optional.of(law));
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+            () -> service.create(request("261090", null)));
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertTrue(ex.getReason().contains("department prefix"));
+        verify(students, never()).save(any(StudentRecord.class));
+    }
+
+    @Test
     void createRejectsFutureAdmissionYear() {
         when(departments.findById(1L)).thenReturn(Optional.of(law));
         int future = java.time.LocalDate.now().getYear() + 1;
