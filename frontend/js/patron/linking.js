@@ -36,14 +36,27 @@ function renderLinkResults() {
   const box = $("link-member-results");
   box.replaceChildren();
   if (!linkMembers) { box.append(el("p", "empty-line", "Loading members…")); return; }
-  const q = $("link-member-search").value.trim().toLowerCase();
+  const q = $("link-member-search").value.trim().toLowerCase().replace(/\s+/g, "");
   const matches = linkMembers.filter(member => !q
-    || [member.fullName, member.email, "member #" + member.memberId, String(member.memberId)]
-      .some(value => String(value || "").toLowerCase().includes(q)))
+    || [member.fullName, member.email, member.studentId,
+        "member #" + member.memberId, String(member.memberId)]
+      .some(value => String(value || "").toLowerCase().replace(/\s+/g, "").includes(q)))
     .slice(0, 8);
   if (!matches.length) {
+    /* A student record is not a member account. When nobody matches, the
+       account simply does not exist yet - offer to create it (prefilled
+       from the student record) and link it in one flow, instead of leaving
+       staff to guess an internal Member # from the student ID. */
     box.append(el("p", "empty-line",
-      "No member matches. Check the name/email, or create the member first with Create member."));
+      "No member account matches yet - this student probably has no library"
+      + " member account. Create one and link it:"));
+    if (linking) {
+      const create = el("button", "btn btn-sm link-create-member",
+        "Create member & link for " + linking.fullName);
+      create.type = "button";
+      create.addEventListener("click", () => openMemberPanel(linking));
+      box.append(create);
+    }
     return;
   }
   matches.forEach(member => {
@@ -87,10 +100,27 @@ function openLinkPanel(student) {
 
 async function confirmLink() {
   if (!linking) return;
-  const memberId = Number($("link-member-id").value);
-  if (!memberId) {
+  const raw = $("link-member-id").value.trim();
+  const memberId = Number(raw);
+  if (!raw || !Number.isInteger(memberId) || memberId <= 0) {
     setLinkError("Select a member from the search results first"
       + " (Member # is the small internal number, not the student ID).");
+    return;
+  }
+  /* Catch the common mix-up before calling the API: typing the numeric part
+     of the student ID (e.g. 253925 from A253925) as the Member #. Member #
+     values are the small internal numbers shown in the search results. */
+  const studentDigits = String(linking.studentId || "").replace(/\D/g, "");
+  if (linkMembers && linkMembers.length
+      && !linkMembers.some(member => Number(member.memberId) === memberId)) {
+    setLinkError("Member #" + memberId + " does not exist."
+      + (raw === studentDigits
+        ? " " + raw + " is part of the student ID " + linking.studentId
+          + ", not a Member #."
+        : "")
+      + " Member # is the small internal number shown in the search results"
+      + " (e.g. Member #12). If no account matches above, use"
+      + " \u201cCreate member & link\u201d instead.");
     return;
   }
   setLinkError("");
@@ -127,6 +157,7 @@ function openMemberPanel(student) {
   f.email.value = student.email || "";
   f.phone.value = student.phone || "";
   f.password.value = "";
+  if (f.memberTypeName) f.memberTypeName.value = "STUDENT";
   setText($("member-panel-title"), "Create member for " + student.fullName + " (" + student.studentId + ")");
   $("member-panel").hidden = false;
   $("link-panel").hidden = true;

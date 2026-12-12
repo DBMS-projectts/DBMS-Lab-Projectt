@@ -113,9 +113,17 @@ public class StudentService {
                 "Student record is already linked to member " + record.getMember().getId()
                     + " - unlink it first");
         }
+        if (memberId == null || memberId <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Member # is required - it is the small internal member number, "
+                    + "not the student ID");
+        }
         Member member = members.findById(memberId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                "Member not found: " + memberId));
+                "Member #" + memberId + " not found. Member # is the small "
+                    + "internal number (e.g. Member #12), not the student ID - "
+                    + "if this student has no member account yet, create the "
+                    + "member first and then link it"));
         students.findByMemberId(memberId)
             .ifPresent(other -> {
                 throw new CodedResponseStatusException(HttpStatus.CONFLICT, "MEMBER_ALREADY_LINKED",
