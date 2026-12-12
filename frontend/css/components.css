@@ -122,19 +122,14 @@
 .nav-dropdown:hover .nav-submenu, .nav-dropdown:focus-within .nav-submenu { display: block; }
 .nav-submenu a { display: block; padding: 8px 10px; border-radius: 7px; white-space: nowrap; }
 .nav-submenu a:hover { background: var(--surface-hover); }
+/* Uniform professional category chips: one calm surface for every chip,
+   colour reserved for hover/active so a full row never looks rainbow. */
 .chip {
-  background: var(--surface); color: var(--text-soft); cursor: pointer;
-  border: 1.5px solid var(--line-panel); border-radius: 999px;
+  background: #fbfefc; color: var(--text); cursor: pointer;
+  border: 1.5px solid rgba(8, 127, 91, .35); border-radius: 999px;
   min-height: 44px; padding: 9px 16px; font-size: var(--fs-sm); font-weight: 700;
 }
-/* Colourful category chips: soft jewel tints, dark AA text. */
-.chip-row .chip:nth-child(6n+1) { background: #dff5e9; color: #075e4a; border-color: #8fc7ab; }
-.chip-row .chip:nth-child(6n+2) { background: #e0f2fe; color: #155e75; border-color: #7dd3fc; }
-.chip-row .chip:nth-child(6n+3) { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
-.chip-row .chip:nth-child(6n+4) { background: #fce7f3; color: #9d174d; border-color: #f9a8d4; }
-.chip-row .chip:nth-child(6n+5) { background: #ede9fe; color: #5b21b6; border-color: #c4b5fd; }
-.chip-row .chip:nth-child(6n)   { background: #ffedd5; color: #9a3412; border-color: #fdba74; }
-.chip:hover { border-color: var(--accent); color: var(--text); filter: saturate(1.25); }
+.chip:hover { background: var(--surface-hover); border-color: var(--accent); color: var(--accent-text); }
 .chip.active { background: var(--grad-primary); color: #fff; border-color: transparent; box-shadow: 0 5px 14px rgba(8,127,91,.35); }
 .availability { color: var(--ok); font-weight: 700; }
 .empty-state {
@@ -163,12 +158,10 @@
   border: 1px solid var(--line-card); border-top: 4px solid var(--accent);
   border-radius: 13px; padding: 20px; min-height: 145px;
 }
-/* Rotating jewel accent along each book card's top edge. */
-.book-grid .book:nth-child(6n+2) { border-top-color: var(--cyan); }
-.book-grid .book:nth-child(6n+3) { border-top-color: var(--gold); }
-.book-grid .book:nth-child(6n+4) { border-top-color: #db2777; }
-.book-grid .book:nth-child(6n+5) { border-top-color: #7c3aed; }
-.book-grid .book:nth-child(6n)   { border-top-color: #ea580c; }
+/* Subtle single-family accent along each book card's top edge:
+   emerald / teal / gold only, no rainbow rotation. */
+.book-grid .book:nth-child(3n+2) { border-top-color: var(--teal); }
+.book-grid .book:nth-child(3n)   { border-top-color: var(--gold); }
 .book h3 { font-size: 16px; margin: 0 0 12px; line-height: 1.4; }
 .book p { color: var(--text-soft); font-size: var(--fs-xs); margin: 5px 0; }
 .book .cover { width: 100%; height: 150px; object-fit: cover; border-radius: 9px; margin-bottom: 12px; background: #0b1a2e; }
@@ -208,12 +201,9 @@
   border: 1px solid var(--line-card); border-top: 4px solid var(--accent);
   border-radius: var(--radius-md); padding: 16px; display: grid; gap: 6px;
 }
-/* Distinct hue per dashboard stat card. */
-.stat-grid .stat:nth-child(6n+2) { background: linear-gradient(145deg,#fff,#e0f2fe); border-top-color: var(--cyan); }
-.stat-grid .stat:nth-child(6n+3) { background: linear-gradient(145deg,#fff,#fef3c7); border-top-color: var(--gold); }
-.stat-grid .stat:nth-child(6n+4) { background: linear-gradient(145deg,#fff,#fce7f3); border-top-color: #db2777; }
-.stat-grid .stat:nth-child(6n+5) { background: linear-gradient(145deg,#fff,#ede9fe); border-top-color: #7c3aed; }
-.stat-grid .stat:nth-child(6n)   { background: linear-gradient(145deg,#fff,#ffedd5); border-top-color: #ea580c; }
+/* Dashboard stat cards stay in the emerald/teal/gold family. */
+.stat-grid .stat:nth-child(3n+2) { background: linear-gradient(145deg,#fff,#e6f4f1); border-top-color: var(--teal); }
+.stat-grid .stat:nth-child(3n)   { background: linear-gradient(145deg,#fff,#fdf6e3); border-top-color: var(--gold); }
 .stat strong { font-size: 24px; color: var(--text); }
 .stat span { color: var(--text-faint); font-size: var(--fs-xs); letter-spacing: .4px; }
 

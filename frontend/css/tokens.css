@@ -1,7 +1,7 @@
 /* LIMS design tokens — attractive academic library theme.
-   Palette: fresh mint-cream paper, deep emerald + teal/cyan primary,
-   amber-gold highlights, and jewel tints (rose/violet/orange) used only
-   as small accents on chips, cards and stats. Dark navy-green text keeps
+   Palette: fresh mint-cream paper, deep emerald + teal primary and
+   amber-gold highlights — one harmonious family, no rainbow accents.
+   Dark navy-green text keeps
    WCAG AA contrast on --bg/--surface; white text on --accent is 5.0:1. */
 :root {
   color-scheme: light;
@@ -48,9 +48,6 @@
   --cyan:          #0891b2;
   --gold:          #d97706;
   --gold-soft:     #fef3c7;
-  --rose:          #9d174d;
-  --violet:        #5b21b6;
-  --orange:        #9a3412;
   --grad-primary:  linear-gradient(120deg, #0a5c46, #087f5b 45%, #0e7490);
   --grad-gold:     linear-gradient(120deg, #f59e0b, #d97706);
   --grad-hero:     linear-gradient(118deg, #ffffff 0%, #ecfdf3 42%, #e0f2fe 78%, #fef3c7 118%);
