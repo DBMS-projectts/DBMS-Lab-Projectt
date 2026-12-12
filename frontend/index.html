@@ -368,7 +368,11 @@
         </div>
       </section>
       <section id="view-reservations" class="catalogue view" aria-labelledby="my-reservations-title">
-        <div class="section-head"><div><h2 id="my-reservations-title">My reservations</h2><p class="view-sub">Books you have reserved.</p></div></div>
+        <div class="section-head"><div><h2 id="my-reservations-title">My borrow requests &amp; reservations</h2><p class="view-sub">Available books: request to borrow (staff approve at the desk). Unavailable books: reserve your place in the queue.</p></div><a href="#/catalogue" class="btn btn-secondary">Browse catalogue</a></div>
+        <h3>Borrow requests</h3>
+        <div id="requests-empty" class="empty-state" hidden><h3>No borrow requests</h3><p>Find an available book in the catalogue and choose Request to borrow.</p></div>
+        <div class="table-scroll"><table class="data-table"><thead><tr><th scope="col">Book</th><th scope="col">Requested on</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody id="my-requests-body"></tbody></table></div>
+        <h3>Reservations</h3>
         <div id="reservations-empty" class="empty-state" hidden>
           <h3>No reservations</h3>
           <p>You have no reservations yet.</p>
@@ -479,6 +483,20 @@
               <label>Accession number<input name="accession" required placeholder="e.g. ACC-0001"><small class="field-hint">Printed on the copy label — scan or type it.</small></label>
               <button type="submit" class="btn desk-issue-btn">Issue book</button>
             </form>
+          </article>
+          <article class="desk-card">
+            <div class="desk-card-head"><div><h3>Borrow requests</h3><p class="view-sub">Students requesting available books. Approve to issue a copy, or reject.</p></div><span id="desk-requests-count" class="desk-count" aria-label="Pending borrow request count"></span></div>
+            <div class="table-scroll"><table class="data-table desk-table"><caption class="sr-only">Borrow requests</caption><thead><tr><th scope="col">Student</th><th scope="col">Student ID</th><th scope="col">Book</th><th scope="col">Requested</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody id="desk-requests-body"></tbody></table></div>
+            <p id="desk-requests-empty" class="empty-line desk-empty" hidden><span class="empty-text">No borrow requests.</span></p>
+          </article>
+          <article class="desk-card">
+            <div class="desk-card-head"><div><h3>Borrowed books tracking</h3><p class="view-sub">Who borrowed what, issue and due dates, return status and fines.</p></div><span id="desk-tracking-count" class="desk-count" aria-label="Borrowed book count"></span></div>
+            <div class="form-grid">
+              <label>Search<input id="tracking-search" type="search" placeholder="Student, student ID, book or accession…"></label>
+              <label>Status<select id="tracking-filter"><option value="">All</option><option value="ACTIVE">Borrowed</option><option value="OVERDUE">Overdue</option><option value="RETURNED">Returned</option></select></label>
+            </div>
+            <div class="table-scroll"><table class="data-table desk-table"><caption class="sr-only">Borrowed books tracking</caption><thead><tr><th scope="col">Student</th><th scope="col">Book</th><th scope="col">Accession</th><th scope="col">Issued</th><th scope="col">Due</th><th scope="col">Returned</th><th scope="col">Status</th><th scope="col">Fine</th><th scope="col">Actions</th></tr></thead><tbody id="desk-tracking-body"></tbody></table></div>
+            <p id="desk-tracking-empty" class="empty-line desk-empty" hidden><span class="empty-text">No borrowed books match.</span></p>
           </article>
           <article class="desk-card">
             <div class="desk-card-head"><div><h3>Active loans</h3><p class="view-sub">Books currently out. Return or renew from here.</p></div><span id="desk-loans-count" class="desk-count" aria-label="Active loan count"></span></div>

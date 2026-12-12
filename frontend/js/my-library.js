@@ -159,8 +159,9 @@ async function refreshMyLibrary() {
   if (!state.me?.memberId) { section.hidden = true; return; }
   section.hidden = false;
   try {
-    const [loans, finesPayload, reservationRows] = await Promise.all([
-      api("/borrowings/my"), api("/fines/my"), api("/reservations/my")
+    const [loans, finesPayload, reservationRows, requestRows] = await Promise.all([
+      api("/borrowings/my"), api("/fines/my"), api("/reservations/my"),
+      api("/borrow-requests/my").catch(() => [])
     ]);
     const fines = normaliseFines(finesPayload);
     const reservations = (reservationRows || []).map(normaliseReservation);
@@ -171,6 +172,13 @@ async function refreshMyLibrary() {
       fine.title || ("Fine #" + fine.fineId), fine.amount, orDash(fine.paidAmount),
       fine.status, orDash(fine.balanceDue)
     ]));
+    fillMemberTable("my-requests-body", "requests-empty", requestRows || [], request => {
+      const row = textRow([request.bookTitle || ("Book #" + request.bookId),
+        orDash(request.requestedAt), request.status]);
+      const cell = document.createElement("td");
+      if (request.status === "PENDING") cell.append(actionButton("Cancel", () => cancelBorrowRequest(request.id)));
+      row.append(cell); return row;
+    });
     fillMemberTable("my-reservations-body", "reservations-empty", reservations, reservation => {
       const row = textRow([
         reservation.bookTitle || ("Book #" + reservation.bookId),
@@ -195,6 +203,14 @@ async function refreshMyLibrary() {
   } catch (_) {
     fillMemberTable("my-history-body", "history-empty", [], loan => loanRow(loan, "returnDate"));
   }
+}
+
+async function cancelBorrowRequest(id) {
+  try {
+    await api("/borrow-requests/" + id + "/cancel", { method: "POST" });
+    showToast("Borrow request cancelled.");
+    await refreshMyLibrary();
+  } catch (error) { setText($("my-library-message"), "Cancel failed: " + error.message); }
 }
 
 async function cancelReservation(id) {
