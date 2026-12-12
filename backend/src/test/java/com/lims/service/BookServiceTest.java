@@ -120,12 +120,11 @@ class BookServiceTest {
         // page size clamped.
         String[] sql = new String[1];
         Object[][] args = new Object[1][];
-        when(jdbc.query(anyString(), any(RowCallbackHandler.class), any(Object[].class)))
-            .thenAnswer(invocation -> {
+        doAnswer(invocation -> {
                 sql[0] = invocation.getArgument(0);
                 args[0] = invocation.getArgument(2);
                 return null;
-            });
+            }).when(jdbc).query(anyString(), any(RowCallbackHandler.class), any(Object[].class));
         when(jdbc.queryForObject(anyString(), eq(Long.class), any(Object[].class)))
             .thenReturn(0L);
 
