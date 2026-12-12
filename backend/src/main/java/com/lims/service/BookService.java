@@ -15,11 +15,17 @@ import com.lims.repository.PublisherRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -35,15 +41,17 @@ public class BookService {
     private final PublisherRepository publishers;
     private final AuthorRepository authors;
     private final BookCopyRepository copies;
+    private final JdbcTemplate jdbc;
 
     public BookService(BookRepository books, CategoryRepository categories,
                        PublisherRepository publishers, AuthorRepository authors,
-                       BookCopyRepository copies) {
+                       BookCopyRepository copies, JdbcTemplate jdbc) {
         this.books = books;
         this.categories = categories;
         this.publishers = publishers;
         this.authors = authors;
         this.copies = copies;
+        this.jdbc = jdbc;
     }
 
     @Transactional(readOnly = true)
@@ -72,19 +80,143 @@ public class BookService {
         return toResponses(result);
     }
 
+    /**
+     * One page of the catalogue in ONE SQL query: category, publisher,
+     * authors (GROUP_CONCAT) and copy counts are joined in, and the total
+     * comes from a window count. The old JPA path needed ~6 sequential
+     * round trips (page + count + lazy category/publisher/authors +
+     * grouped copy counts), which dominated load time when the database
+     * is in another region. Filters mirror findAll, plus the catalogue
+     * collection split (physical vs e-Resources, by category name) and
+     * the category-chip name filter, so the frontend never has to
+     * download the whole catalogue to filter it client-side.
+     */
     @Transactional(readOnly = true)
     public Page<BookResponse> search(String search, String author, String isbn,
                                      Long categoryId, Long publisherId, boolean availableOnly,
                                      Pageable pageable) {
+        return search(search, author, isbn, categoryId, publisherId, availableOnly,
+            null, null, null, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<BookResponse> search(String search, String author, String isbn,
+                                     Long categoryId, Long publisherId, boolean availableOnly,
+                                     String collection, String categoryName, String sort,
+                                     Pageable pageable) {
+        int page = Math.max(0, pageable.getPageNumber());
+        int size = Math.min(100, Math.max(1, pageable.getPageSize()));
+        StringBuilder where = new StringBuilder(" WHERE 1 = 1");
+        List<Object> args = new ArrayList<>();
         String searchText = blankToNull(search);
+        if (searchText != null) {
+            where.append(" AND (LOWER(b.title) LIKE LOWER(?) OR LOWER(b.isbn) LIKE LOWER(?)"
+                + " OR EXISTS (SELECT 1 FROM book_authors ba JOIN authors a ON a.author_id = ba.author_id"
+                + " WHERE ba.book_id = b.book_id AND LOWER(a.author_name) LIKE LOWER(?)))");
+            String like = "%" + searchText + "%";
+            args.add(like); args.add(like); args.add(like);
+        }
         String authorText = blankToNull(author);
+        if (authorText != null) {
+            where.append(" AND EXISTS (SELECT 1 FROM book_authors ba JOIN authors a"
+                + " ON a.author_id = ba.author_id WHERE ba.book_id = b.book_id"
+                + " AND LOWER(a.author_name) LIKE LOWER(?))");
+            args.add("%" + authorText + "%");
+        }
         String isbnText = normalizeIsbn(isbn);
-        Page<Book> page = availableOnly
-            ? books.searchAvailableBooks(searchText, authorText, isbnText, categoryId, publisherId, pageable)
-            : books.searchBooks(searchText, authorText, isbnText, categoryId, publisherId, pageable);
-        // One grouped count query for the whole page, not one per book.
-        Map<Long, long[]> counts = countsFor(page.getContent());
-        return page.map(book -> toResponse(book, counts));
+        if (isbnText != null) {
+            where.append(" AND REPLACE(REPLACE(b.isbn, '-', ''), ' ', '') = ?");
+            args.add(isbnText);
+        }
+        if (categoryId != null) { where.append(" AND b.category_id = ?"); args.add(categoryId); }
+        if (publisherId != null) { where.append(" AND b.publisher_id = ?"); args.add(publisherId); }
+        String collectionText = blankToNull(collection);
+        if ("eresources".equalsIgnoreCase(collectionText)) {
+            where.append(" AND LOWER(c.category_name) LIKE 'e-%'");
+        } else if ("physical".equalsIgnoreCase(collectionText)) {
+            where.append(" AND LOWER(c.category_name) NOT LIKE 'e-%'");
+        }
+        String categoryText = blankToNull(categoryName);
+        if (categoryText != null) {
+            if ("e-Books".equals(categoryText)) {
+                // The e-Books chip also covers the per-department
+                // "E-Books: <dept>" categories.
+                where.append(" AND (c.category_name = 'e-Books'"
+                    + " OR c.category_name LIKE 'E-Books:%')");
+            } else {
+                where.append(" AND c.category_name = ?");
+                args.add(categoryText);
+            }
+        }
+        if (availableOnly) where.append(" AND COALESCE(cc.available_copies, 0) > 0");
+
+        String from = " FROM books b JOIN categories c ON c.category_id = b.category_id"
+            + " LEFT JOIN publishers p ON p.publisher_id = b.publisher_id"
+            + " LEFT JOIN (SELECT book_id, COUNT(*) AS total_copies,"
+            + " SUM(copy_status = 'AVAILABLE') AS available_copies"
+            + " FROM book_copies GROUP BY book_id) cc ON cc.book_id = b.book_id";
+        String orderBy = switch (sort == null ? "" : sort) {
+            case "title-asc" -> "b.title ASC, b.book_id ASC";
+            case "title-desc" -> "b.title DESC, b.book_id ASC";
+            case "year-asc" -> "(b.publication_year IS NULL), b.publication_year ASC, b.title ASC";
+            case "year-desc" -> "(b.publication_year IS NULL), b.publication_year DESC, b.title ASC";
+            // e-Resources: IIUC-subscribed databases (IIUC- ISBNs) first.
+            case "eresources" -> "(b.isbn NOT LIKE 'IIUC-%'), b.book_id ASC";
+            default -> "b.book_id ASC";
+        };
+        String sql = "SELECT b.book_id, b.isbn, b.title, b.edition, b.publication_year,"
+            + " b.category_id, c.category_name, b.publisher_id, p.publisher_name,"
+            + " b.cover_image_url, b.content_url, b.download_url,"
+            + " COALESCE(cc.total_copies, 0) AS total_copies,"
+            + " COALESCE(cc.available_copies, 0) AS available_copies,"
+            + " (SELECT GROUP_CONCAT(CONCAT(a.author_id, CHAR(31), a.author_name)"
+            + " ORDER BY a.author_name SEPARATOR CHAR(30))"
+            + " FROM book_authors ba JOIN authors a ON a.author_id = ba.author_id"
+            + " WHERE ba.book_id = b.book_id) AS author_list,"
+            + " COUNT(*) OVER () AS total_rows"
+            + from + where + " ORDER BY " + orderBy + " LIMIT ? OFFSET ?";
+        List<Object> pageArgs = new ArrayList<>(args);
+        pageArgs.add(size);
+        pageArgs.add(page * size);
+        List<BookResponse> content = new ArrayList<>();
+        long[] total = {-1};
+        jdbc.query(sql, rs -> {
+            total[0] = rs.getLong("total_rows");
+            content.add(mapBookRow(rs));
+        }, pageArgs.toArray());
+        if (total[0] < 0) {
+            // Empty page (no matches, or past the end): one count query
+            // so the frontend still knows the real total.
+            Long count = jdbc.queryForObject(
+                "SELECT COUNT(*) " + from + where, Long.class, args.toArray());
+            total[0] = count == null ? 0 : count;
+        }
+        return new PageImpl<>(content, PageRequest.of(page, size), total[0]);
+    }
+
+    private BookResponse mapBookRow(ResultSet rs) throws SQLException {
+        List<BookResponse.AuthorSummary> authorSummaries = new ArrayList<>();
+        String authorList = rs.getString("author_list");
+        if (authorList != null && !authorList.isBlank()) {
+            for (String entry : authorList.split("\u001e")) {
+                int split = entry.indexOf('\u001f');
+                if (split > 0) {
+                    authorSummaries.add(new BookResponse.AuthorSummary(
+                        Long.valueOf(entry.substring(0, split)), entry.substring(split + 1)));
+                }
+            }
+        }
+        long publisherId = rs.getLong("publisher_id");
+        boolean publisherMissing = rs.wasNull();
+        Integer year = rs.getObject("publication_year", Integer.class);
+        return new BookResponse(
+            rs.getLong("book_id"), rs.getString("isbn"), rs.getString("title"),
+            rs.getString("edition"), year,
+            rs.getLong("category_id"), rs.getString("category_name"),
+            publisherMissing ? null : publisherId, rs.getString("publisher_name"),
+            authorSummaries, rs.getString("cover_image_url"),
+            rs.getLong("total_copies"), rs.getLong("available_copies"),
+            rs.getString("content_url"), rs.getString("download_url"));
     }
 
     @Transactional(readOnly = true)

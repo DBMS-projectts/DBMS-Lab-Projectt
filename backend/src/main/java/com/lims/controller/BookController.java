@@ -38,8 +38,12 @@ public class BookController {
                                           @RequestParam(required = false) Long categoryId,
                                           @RequestParam(required = false) Long publisherId,
                                           @RequestParam(required = false, defaultValue = "false") boolean availableOnly,
+                                          @RequestParam(required = false) String collection,
+                                          @RequestParam(required = false) String categoryName,
+                                          @RequestParam(required = false) String sort,
                                           Pageable pageable) {
-        return bookService.search(search, author, isbn, categoryId, publisherId, availableOnly, pageable);
+        return bookService.search(search, author, isbn, categoryId, publisherId, availableOnly,
+            collection, categoryName, sort, pageable);
     }
 
     @GetMapping("/{id}")

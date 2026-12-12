@@ -16,7 +16,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Optional;
@@ -33,6 +36,7 @@ class BookServiceTest {
     @Mock private PublisherRepository publishers;
     @Mock private AuthorRepository authors;
     @Mock private BookCopyRepository copies;
+    @Mock private JdbcTemplate jdbc;
 
     @InjectMocks private BookService service;
 
@@ -107,5 +111,35 @@ class BookServiceTest {
 
         assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
         verify(books, never()).save(any(Book.class));
+    }
+
+    @Test
+    void pagedSearchIsOneQueryWithCollectionAndChipFilters() {
+        // Catalogue first paint: one SQL query (window-count total), with
+        // the physical/e-Resources split and category chip as filters,
+        // page size clamped.
+        String[] sql = new String[1];
+        Object[][] args = new Object[1][];
+        when(jdbc.query(anyString(), any(RowCallbackHandler.class), any(Object[].class)))
+            .thenAnswer(invocation -> {
+                sql[0] = invocation.getArgument(0);
+                args[0] = invocation.getArgument(2);
+                return null;
+            });
+        when(jdbc.queryForObject(anyString(), eq(Long.class), any(Object[].class)))
+            .thenReturn(0L);
+
+        var page = service.search(null, null, null, null, null, false,
+            "physical", "Computer Science", "title-asc", PageRequest.of(0, 500));
+
+        assertEquals(0, page.getTotalElements());
+        assertTrue(sql[0].contains("COUNT(*) OVER ()"));
+        assertTrue(sql[0].contains("NOT LIKE 'e-%'"));
+        assertTrue(sql[0].contains("c.category_name = ?"));
+        assertTrue(sql[0].contains("ORDER BY b.title ASC"));
+        // category name, then clamped LIMIT 100 / OFFSET 0
+        assertEquals("Computer Science", args[0][0]);
+        assertEquals(100, args[0][1]);
+        assertEquals(0, args[0][2]);
     }
 }

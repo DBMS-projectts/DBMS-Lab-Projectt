@@ -1,13 +1,20 @@
 /* Book catalogue: hero search, category chips, cards, "show more", staff
    delete. Guests read the public catalogue; signed-in users the full one. */
 import { api, hasToken } from "./api.js";
-import { CATALOGUE_PAGE_SIZE } from "./config.js";
 import { state, isStaff } from "./state.js";
 import { emit } from "./events.js";
 import { $, closeDialog, confirmAction, el, hasTextSelection, openDialog, setText, showToast } from "./ui.js";
 
+/* Server-paged catalogue: only the pages the user has scrolled to are
+   downloaded (48 at a time), instead of the whole 1,200+ book list
+   before first paint. Filters/search/sort/chips are server params. */
+const PAGE_SIZE = 48;
 let books = [];
-let shown = 0;
+let totalBooks = 0;
+let nextPage = 0;
+let loadingMore = false;
+let categoryNames = null;
+const statsCache = new Map();
 let activeCategory = "All";
 let activeGroup = "All";
 /* Advanced search filters, applied on panel submit and sent as backend
@@ -30,67 +37,6 @@ function isEresource(book) {
   return /^e-/i.test(name) || /^E-Books:/i.test(name);
 }
 
-function scopeBooks() {
-  return collection === "eresources" ? books.filter(isEresource) : books.filter(book => !isEresource(book));
-}
-
-function syncCollectionFromHash() {
-  const match = window.location.hash.match(/^#\/eresources(?:\/(.+))?/);
-  const next = match ? "eresources" : "physical";
-  let changed = next !== collection;
-  collection = next;
-  if (collection === "eresources") {
-    const wanted = match[1] ? decodeURIComponent(match[1]) : "All";
-    const cat = ["All", ...ERESOURCE_TYPES].includes(wanted) ? wanted : "All";
-    if (cat !== activeCategory) { activeCategory = cat; changed = true; }
-  } else if (activeCategory !== "All"
-      && !scopeBooks().some(book => (book.categoryName || "Library book") === activeCategory)) {
-    activeCategory = "All";
-    changed = true;
-  }
-  return changed;
-}
-
-function filteredBooks() {
-  const inScope = scopeBooks();
-  if (activeCategory === "All") return sortScope(inScope);
-  return sortScope(inScope.filter(book => {
-    const name = book.categoryName || "Library book";
-    if (collection === "eresources" && activeCategory === "e-Books") {
-      return name === "e-Books" || name.startsWith("E-Books:");
-    }
-    return name === activeCategory;
-  }));
-}
-
-/* In the e-Resources section the IIUC-subscribed databases (ISBN
-   placeholders IIUC-J###, from the priority seed) always list first;
-   everything else keeps its catalogue order. */
-function sortScope(list) {
-  const sort = advanced?.sort;
-  if (sort && collection === "physical") {
-    const byTitle = (a, b) => String(a.title || "").localeCompare(String(b.title || ""));
-    /* Books with no year sort last in both directions, never as year 0. */
-    const byYear = (a, b) => {
-      if (!a.publicationYear && !b.publicationYear) return byTitle(a, b);
-      if (!a.publicationYear) return 1;
-      if (!b.publicationYear) return -1;
-      return a.publicationYear - b.publicationYear;
-    };
-    const sorted = [...list];
-    if (sort === "title-asc") sorted.sort(byTitle);
-    else if (sort === "title-desc") sorted.sort((a, b) => byTitle(b, a));
-    else if (sort === "year-asc") sorted.sort(byYear);
-    else if (sort === "year-desc") sorted.sort((a, b) =>
-      (!a.publicationYear || !b.publicationYear) ? byYear(a, b)
-        : b.publicationYear - a.publicationYear);
-    return sorted;
-  }
-  if (collection !== "eresources") return list;
-  const rank = book => (String(book.isbn || "").startsWith("IIUC-") ? 0 : 1);
-  return [...list].sort((a, b) => rank(a) - rank(b));
-}
-
 /* The catalogue payload carries no copy counts today, so the badge appears
    only when a book object actually carries copy data (availableCopies /
    totalCopies numbers, or a copies array). */
@@ -108,18 +54,28 @@ function availabilityOf(book) {
   return null;
 }
 
+async function loadCategoryNames() {
+  if (categoryNames) return categoryNames;
+  try {
+    const rows = await api("/public/categories");
+    categoryNames = (Array.isArray(rows) ? rows : [])
+      .map(row => row.category_name || row.name).filter(Boolean);
+  } catch (_) { categoryNames = []; }
+  return categoryNames;
+}
+
 function renderChips() {
   const row = $("category-chips");
   row.replaceChildren();
-  const present = new Set(scopeBooks().map(book => book.categoryName || "Library book"));
+  const names = categoryNames || [];
   const ordered = collection === "eresources"
     ? ERESOURCE_TYPES.filter(type => type === "e-Books"
-        ? present.has("e-Books") || [...present].some(name => name.startsWith("E-Books:"))
-        : present.has(type))
-    : [...present];
-  const names = ["All", ...ordered];
-  if (!names.includes(activeCategory)) activeCategory = "All";
-  names.forEach(name => {
+        ? names.some(name => name === "e-Books" || name.startsWith("E-Books:"))
+        : names.includes(type))
+    : names.filter(name => !/^e-/i.test(name));
+  const all = ["All", ...ordered];
+  if (!all.includes(activeCategory)) activeCategory = "All";
+  all.forEach(name => {
     const chip = el("button", "chip" + (name === activeCategory ? " active" : ""), name);
     chip.type = "button";
     chip.setAttribute("aria-pressed", String(name === activeCategory));
@@ -132,59 +88,57 @@ function renderChips() {
           : "#/eresources/" + encodeURIComponent(name);
         if (window.location.hash !== target) { window.location.hash = target; return; }
       }
+      if (name === activeCategory && !advanced?.categoryId) return;
       activeCategory = name;
       if (advanced?.categoryId) {
-        /* The loaded list was server-filtered to the advanced category;
-           clearing it must refetch, or other categories stay missing. */
         advanced = { ...advanced, categoryId: "", categoryName: "" };
         const select = $("adv-category");
         if (select) select.value = "";
         renderAdvancedSummary();
-        loadBooks();
-        return;
       }
-      shown = Math.min(CATALOGUE_PAGE_SIZE, filteredBooks().length);
-      renderChips();
-      renderBooks();
+      loadBooks();
     });
     row.append(chip);
   });
 }
 
-function renderHeroStats() {
-  const scoped = scopeBooks();
-  let text = collection === "eresources"
-    ? scoped.length + (scoped.length === 1 ? " e-resource" : " e-resources")
-    : scoped.length + (scoped.length === 1 ? " book" : " books") + " in the catalogue";
-  const withCopies = scoped.filter(book => typeof book.availableCopies === "number");
-  if (withCopies.length) {
-    const available = withCopies.reduce((sum, book) => sum + book.availableCopies, 0);
-    text += " · " + available + " copies available now";
+async function renderHeroStats() {
+  const wanted = collection;
+  let stats = statsCache.get(wanted);
+  if (!stats) {
+    try {
+      stats = await api("/public/catalogue-stats?collection=" + wanted);
+      statsCache.set(wanted, stats);
+    } catch (_) { return; }
   }
+  if (wanted !== collection) return;
+  const total = Number(stats.total_books ?? stats.totalBooks ?? 0);
+  const available = Number(stats.available_copies ?? stats.availableCopies ?? 0);
+  let text = wanted === "eresources"
+    ? total + (total === 1 ? " e-resource" : " e-resources")
+    : total + (total === 1 ? " book" : " books") + " in the catalogue";
+  if (available) text += " \u00b7 " + available + " copies available now";
   setText($("hero-stats"), text);
 }
 
 function renderBooks() {
   const list = $("book-list");
   list.replaceChildren();
-  const visible = filteredBooks();
-  setText($("result-count"), visible.length + (visible.length === 1 ? " book" : " books"));
-  /* Empty state follows what is visible, not the raw payload: a search,
-     advanced filter or category with no matches all land here. */
-  $("catalogue-empty").hidden = visible.length !== 0;
-  if (!visible.length) {
+  setText($("result-count"), totalBooks + (totalBooks === 1 ? " book" : " books"));
+  $("catalogue-empty").hidden = totalBooks !== 0;
+  if (!totalBooks) {
     setText($("message"), "");
     $("catalogue-more").hidden = true;
     return;
   }
   setText($("message"), "");
-
-  visible.slice(0, shown).forEach(book => list.append(bookCard(book)));
-
+  books.forEach(book => list.append(bookCard(book)));
   const more = $("catalogue-more");
-  more.hidden = shown >= visible.length;
-  setText(more, "Show more (" + Math.min(CATALOGUE_PAGE_SIZE, visible.length - shown) + " of "
-    + (visible.length - shown) + " remaining)");
+  more.hidden = books.length >= totalBooks;
+  more.disabled = loadingMore;
+  setText(more, loadingMore ? "Loading\u2026"
+    : "Show more (" + Math.min(PAGE_SIZE, totalBooks - books.length) + " of "
+      + (totalBooks - books.length) + " remaining)");
 }
 
 /* Cover image when the book has one; a titled placeholder otherwise (and
@@ -471,45 +425,82 @@ function clearAdvanced() {
   renderAdvancedSummary();
 }
 
+function catalogueParams(page) {
+  const params = new URLSearchParams();
+  const search = $("search-input").value.trim();
+  if (search) params.set("search", search);
+  params.set("collection", collection);
+  if (activeCategory !== "All") params.set("categoryName", activeCategory);
+  if (advanced && collection === "physical") {
+    if (advanced.author) params.set("author", advanced.author);
+    if (advanced.isbn) params.set("isbn", advanced.isbn);
+    if (advanced.categoryId) params.set("categoryId", advanced.categoryId);
+    if (advanced.publisherId) params.set("publisherId", advanced.publisherId);
+    if (advanced.availableOnly) params.set("availableOnly", "true");
+    if (advanced.sort) params.set("sort", advanced.sort);
+  } else if (collection === "eresources") {
+    params.set("sort", "eresources");
+  }
+  params.set("page", String(page));
+  params.set("size", String(PAGE_SIZE));
+  return params;
+}
+
+async function fetchPage(page) {
+  const base = hasToken() ? "/books/search" : "/public/books/search";
+  const result = await api(base + "?" + catalogueParams(page).toString());
+  if (!result || !Array.isArray(result.content)) throw new Error("Unexpected API response");
+  return result;
+}
+
 export async function loadBooks() {
   const seq = ++loadSeq;
-  const search = $("search-input").value.trim();
-  setText($("message"), "Loading catalogue…");
-  setText($("result-count"), "…");
+  setText($("message"), "Loading catalogue\u2026");
+  setText($("result-count"), "\u2026");
   showSkeletons();
   try {
     syncCollectionFromHash();
     updateAdvancedVisibility();
-    const params = new URLSearchParams();
-    if (search) params.set("search", search);
-    if (advanced && collection === "physical") {
-      if (advanced.author) params.set("author", advanced.author);
-      if (advanced.isbn) params.set("isbn", advanced.isbn);
-      if (advanced.categoryId) params.set("categoryId", advanced.categoryId);
-      if (advanced.publisherId) params.set("publisherId", advanced.publisherId);
-      if (advanced.availableOnly) params.set("availableOnly", "true");
-    }
-    const query = params.toString();
-    const base = hasToken() ? "/books" : "/public/books";
-    const result = await api(base + (query ? "?" + query : ""));
+    const [result] = await Promise.all([fetchPage(0), loadCategoryNames()]);
     if (seq !== loadSeq) return; /* a newer load superseded this one */
-    if (!Array.isArray(result)) throw new Error("Unexpected API response");
-    books = result;
+    books = result.content;
+    totalBooks = Number(result.totalElements ?? books.length);
+    nextPage = 1;
     syncCollectionFromHash();
     updateAdvancedVisibility();
     renderAdvancedSummary();
-    shown = Math.min(CATALOGUE_PAGE_SIZE, filteredBooks().length);
     renderChips();
     renderHeroStats();
     renderBooks();
   } catch (error) {
     if (seq !== loadSeq) return;
     books = [];
+    totalBooks = 0;
     $("book-list").replaceChildren();
     $("catalogue-more").hidden = true;
     $("catalogue-empty").hidden = true;
     setText($("result-count"), "Unavailable");
     setText($("message"), "Could not load catalogue: " + error.message);
+  }
+}
+
+async function loadMoreBooks() {
+  if (loadingMore || books.length >= totalBooks) return;
+  const seq = loadSeq;
+  loadingMore = true;
+  renderBooks();
+  try {
+    const result = await fetchPage(nextPage);
+    if (seq !== loadSeq) return;
+    const seen = new Set(books.map(book => book.id));
+    books = books.concat(result.content.filter(book => !seen.has(book.id)));
+    totalBooks = Number(result.totalElements ?? totalBooks);
+    nextPage += 1;
+  } catch (error) {
+    if (seq === loadSeq) setText($("message"), "Could not load more: " + error.message);
+  } finally {
+    loadingMore = false;
+    if (seq === loadSeq) renderBooks();
   }
 }
 
@@ -543,11 +534,7 @@ export function initCatalogue() {
         loadBooks();
         return;
       }
-      if (!books.length) { loadBooks(); return; }
-      shown = Math.min(CATALOGUE_PAGE_SIZE, filteredBooks().length);
-      renderChips();
-      renderHeroStats();
-      renderBooks();
+      loadBooks();
     }
   });
   $("search-form").addEventListener("submit", event => {
@@ -579,10 +566,7 @@ export function initCatalogue() {
     activeCategory = "All";
     loadBooks();
   });
-  $("catalogue-more").addEventListener("click", () => {
-    shown = Math.min(shown + CATALOGUE_PAGE_SIZE, filteredBooks().length);
-    renderBooks();
-  });
+  $("catalogue-more").addEventListener("click", loadMoreBooks);
   $("catalogue-clear").addEventListener("click", () => {
     clearAdvanced();
     $("search-input").value = "";

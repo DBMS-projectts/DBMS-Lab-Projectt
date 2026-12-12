@@ -50,13 +50,33 @@ public class PublicCatalogController {
                                           @RequestParam(required = false) Long categoryId,
                                           @RequestParam(required = false) Long publisherId,
                                           @RequestParam(required = false, defaultValue = "false") boolean availableOnly,
+                                          @RequestParam(required = false) String collection,
+                                          @RequestParam(required = false) String categoryName,
+                                          @RequestParam(required = false) String sort,
                                           Pageable pageable) {
-        return bookService.search(search, author, isbn, categoryId, publisherId, availableOnly, pageable);
+        return bookService.search(search, author, isbn, categoryId, publisherId, availableOnly,
+            collection, categoryName, sort, pageable);
     }
 
     @GetMapping("/books/{id}")
     public BookDetailResponse getBook(@PathVariable Long id) {
         return bookService.findDetail(id);
+    }
+
+    /** Hero totals for one collection, so the catalogue first paint
+        does not need the full list just to count it. */
+    @GetMapping("/catalogue-stats")
+    public Map<String, Object> getCatalogueStats(
+            @RequestParam(required = false, defaultValue = "physical") String collection) {
+        String condition = "eresources".equalsIgnoreCase(collection)
+            ? "LOWER(c.category_name) LIKE 'e-%'"
+            : "LOWER(c.category_name) NOT LIKE 'e-%'";
+        return jdbc.queryForMap(
+            "SELECT COUNT(DISTINCT b.book_id) AS total_books,"
+            + " COALESCE(SUM(bc.copy_status = 'AVAILABLE'), 0) AS available_copies"
+            + " FROM books b JOIN categories c ON c.category_id = b.category_id"
+            + " LEFT JOIN book_copies bc ON bc.book_id = b.book_id"
+            + " WHERE " + condition);
     }
 
     @GetMapping("/publishers")
