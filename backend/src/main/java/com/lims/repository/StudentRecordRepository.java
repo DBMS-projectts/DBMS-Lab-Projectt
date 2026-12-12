@@ -33,8 +33,20 @@ public interface StudentRecordRepository extends JpaRepository<StudentRecord, Lo
         + "WHERE s.member IS NOT NULL GROUP BY s.department.id")
     java.util.List<Object[]> countLinkedByDepartment();
 
-    @Query("""
+    @Query(value = """
         SELECT s FROM StudentRecord s
+        LEFT JOIN FETCH s.department
+        LEFT JOIN FETCH s.member m
+        LEFT JOIN FETCH m.user
+        LEFT JOIN FETCH m.memberType
+        WHERE (:departmentId IS NULL OR s.department.id = :departmentId)
+          AND (:batch IS NULL OR s.batch = :batch)
+          AND (:session IS NULL OR s.academicSession = :session)
+          AND (:q IS NULL OR LOCATE(LOWER(:q), LOWER(s.fullName)) > 0
+               OR LOCATE(LOWER(:q), LOWER(s.studentId)) > 0
+               OR (s.email IS NOT NULL AND LOCATE(LOWER(:q), LOWER(s.email)) > 0))
+        """, countQuery = """
+        SELECT COUNT(s) FROM StudentRecord s
         WHERE (:departmentId IS NULL OR s.department.id = :departmentId)
           AND (:batch IS NULL OR s.batch = :batch)
           AND (:session IS NULL OR s.academicSession = :session)
