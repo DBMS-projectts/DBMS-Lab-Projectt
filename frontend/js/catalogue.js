@@ -32,6 +32,34 @@ let loadSeq = 0;
 let collection = "physical";
 const ERESOURCE_TYPES = ["e-Books", "e-Journals", "e-Magazines", "e-Newspapers", "e-Thesis"];
 
+/* Sync the active collection (and e-Resources type chip) from the URL
+   hash: #/catalogue = physical books, #/eresources[/<type>] = e-Resources.
+   Returns true when anything changed, so hashchange can reload. A plain
+   #/catalogue hash must not reset a physical category chip the user just
+   clicked, so the chip is only reset when the collection itself changes. */
+function syncCollectionFromHash() {
+  const match = /^#\/eresources(?:\/(.+))?$/.exec(window.location.hash);
+  const nextCollection = match ? "eresources" : "physical";
+  let changed = false;
+  if (nextCollection !== collection) {
+    collection = nextCollection;
+    activeCategory = "All";
+    changed = true;
+  }
+  if (collection === "eresources") {
+    let type = "All";
+    if (match && match[1]) {
+      try { type = decodeURIComponent(match[1]); } catch (_) { type = "All"; }
+      if (!ERESOURCE_TYPES.includes(type)) type = "All";
+    }
+    if (type !== activeCategory) {
+      activeCategory = type;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 function isEresource(book) {
   const name = book.categoryName || "";
   return /^e-/i.test(name) || /^E-Books:/i.test(name);
