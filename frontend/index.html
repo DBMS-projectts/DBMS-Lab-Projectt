@@ -23,6 +23,7 @@
   <link rel="stylesheet" href="css/components.css">
   <link rel="stylesheet" href="css/ai-chat.css">
   <link rel="stylesheet" href="css/motion.css">
+  <link rel="stylesheet" href="css/home.css">
   <link rel="stylesheet" href="css/themes.css">
   <script src="js/theme.js"></script>
 </head>
@@ -189,7 +190,9 @@
   <main id="main" class="container">
     <div id="view-catalogue" class="view">
       <section class="hero">
-        <div>
+        <img class="hero-photo" src="assets/library-photo.svg" width="1440" height="810" alt="" aria-hidden="true" decoding="async">
+        <div class="hero-copy">
+          <p class="eyebrow hero-eyebrow">Read · Learn · Grow</p>
           <h1>Find your next<br><span>great read.</span></h1>
           <p class="sub">Search the library catalogue by title, author or ISBN.</p>
           <form id="search-form" class="search hero-search" role="search">
@@ -237,6 +240,28 @@
           <span class="hero-sparkle hero-sparkle-b" aria-hidden="true"></span>
           <span class="hero-sparkle hero-sparkle-c" aria-hidden="true"></span>
         </div>
+      </section>
+
+      <section class="home-stats" aria-label="Library at a glance">
+        <div class="home-stat"><span class="home-stat-icon" aria-hidden="true">▤</span><div><strong id="home-stat-books">—</strong><small>Books in catalogue</small></div></div>
+        <div class="home-stat"><span class="home-stat-icon" aria-hidden="true">✓</span><div><strong id="home-stat-copies">—</strong><small>Copies available now</small></div></div>
+        <div class="home-stat"><span class="home-stat-icon" aria-hidden="true">⌂</span><div><strong>15</strong><small>Departments</small></div></div>
+        <div class="home-stat"><span class="home-stat-icon" aria-hidden="true">✦</span><div><strong>24/7</strong><small>Online catalogue</small></div></div>
+      </section>
+
+      <section class="home-services" aria-labelledby="services-title">
+        <p class="eyebrow">Our services</p>
+        <h2 id="services-title">Everything you need for a better library experience</h2>
+        <div class="service-grid">
+          <a class="service-card" href="#/catalogue"><span class="service-icon" aria-hidden="true">▤</span><span><strong>Browse Catalogue</strong><small>Explore our collection of books and resources.</small></span><span class="service-arrow" aria-hidden="true">→</span></a>
+          <a class="service-card" href="#/loans"><span class="service-icon" aria-hidden="true">⇄</span><span><strong>Borrow &amp; Return</strong><small>Track borrowed books, due dates and renewals.</small></span><span class="service-arrow" aria-hidden="true">→</span></a>
+          <a class="service-card" href="#/reservations"><span class="service-icon" aria-hidden="true">▦</span><span><strong>Reserve Books</strong><small>Reserve your favourite books for later.</small></span><span class="service-arrow" aria-hidden="true">→</span></a>
+          <a class="service-card" href="#/profile"><span class="service-icon" aria-hidden="true">●</span><span><strong>Manage Account</strong><small>View your loans, fines and profile.</small></span><span class="service-arrow" aria-hidden="true">→</span></a>
+        </div>
+      </section>
+
+      <section class="quote-band" aria-label="Library quote">
+        <blockquote>“A library is a hospital for the mind.”<cite>— Anonymous</cite></blockquote>
       </section>
 
       <div id="chip-bar" class="chip-bar" aria-label="Browse categories">
