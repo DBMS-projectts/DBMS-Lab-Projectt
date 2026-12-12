@@ -218,3 +218,43 @@ html[data-theme] .topbar { background: var(--header-bg); }
 @media (max-width: 600px) {
   .hero::before { background: linear-gradient(180deg, rgb(var(--hero-rgb) / .88), rgb(var(--hero-rgb) / .72) 65%, rgb(var(--hero-rgb) / .55)); }
 }
+
+/* --- Stats bar: deep library gradient, not white -------------------
+   Warm wood edge + reading-lamp glow over the theme's deep tone
+   (--hero-rgb follows all 6 themes); gold serif numbers, cream
+   labels. Restrained editorial layout, no pastel AI look. */
+.home-stats {
+  background:
+    radial-gradient(circle at 12% -40%, rgba(245,200,107,.30), transparent 46%),
+    radial-gradient(circle at 88% 140%, color-mix(in srgb, var(--accent) 38%, transparent), transparent 48%),
+    linear-gradient(120deg, rgb(var(--hero-rgb)) 0%, color-mix(in srgb, rgb(var(--hero-rgb)) 72%, #5b3a1a) 58%, rgb(var(--hero-rgb)) 100%);
+  border: 1px solid rgba(245,200,107,.45);
+  border-top: 3px solid #b07a2a;
+  border-radius: 16px;
+  padding: 24px 10px;
+  box-shadow: 0 22px 44px rgba(6,40,30,.30), 0 0 0 1px rgba(255,255,255,.06) inset,
+    0 1px 0 rgba(255,255,255,.14) inset, 0 0 34px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.home-stat { padding: 2px 12px 2px 32px; }
+.home-stat + .home-stat { border-left: 1px solid rgba(245,200,107,.28); }
+.home-stat strong {
+  font-size: 34px; font-weight: 700; color: #f5c86b;
+  text-shadow: 0 0 18px rgba(245,200,107,.35), 0 2px 8px rgba(0,0,0,.35);
+}
+.home-stat small { color: rgba(255,248,230,.88); letter-spacing: .11em; }
+.home-stat strong.stat-loading {
+  color: rgba(255,248,230,.72); font-size: 15px; line-height: 38px;
+  animation: stat-loading-pulse 1.6s ease-in-out infinite;
+}
+@keyframes stat-loading-pulse { 50% { opacity: .45; } }
+@media (max-width: 980px) {
+  .home-stat:nth-child(3) { border-left: 0; }
+}
+@media (max-width: 600px) {
+  .home-stats { padding: 20px 4px; }
+  .home-stat { padding-left: 20px; }
+  .home-stat strong { font-size: 28px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-stat strong.stat-loading { animation: none; }
+}
