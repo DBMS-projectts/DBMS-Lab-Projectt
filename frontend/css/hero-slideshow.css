@@ -48,3 +48,31 @@
  .hero>.hero-dots{right:16px;bottom:14px}
  .hero .hero-search{max-width:none}
 }
+
+/* --- Hero heading glow (restored, stronger) ------------------------
+   White halo on the main line, emerald-gold glow pulse on
+   "great read." Drop-shadow (not text-shadow) on the span so the
+   glow follows the gradient-clipped letters. Dark under-shadow
+   keeps it readable over every slide and theme. */
+.hero h1{
+  text-shadow:
+    0 0 6px rgba(255,255,255,.85),
+    0 0 18px rgba(255,255,255,.55),
+    0 0 42px rgba(190,242,214,.45),
+    0 3px 14px rgba(0,0,0,.55);
+}
+.hero h1 span{
+  filter:
+    drop-shadow(0 0 6px rgba(52,211,153,.85))
+    drop-shadow(0 0 18px rgba(16,185,129,.65))
+    drop-shadow(0 0 36px rgba(245,200,107,.45))
+    drop-shadow(0 3px 10px rgba(0,0,0,.5));
+  animation:hero-heading-glow 2.8s ease-in-out infinite;
+}
+@keyframes hero-heading-glow{
+  0%,100%{filter:drop-shadow(0 0 5px rgba(52,211,153,.75)) drop-shadow(0 0 14px rgba(16,185,129,.55)) drop-shadow(0 0 28px rgba(245,200,107,.35)) drop-shadow(0 3px 10px rgba(0,0,0,.5))}
+  50%{filter:drop-shadow(0 0 10px rgba(110,231,183,.95)) drop-shadow(0 0 26px rgba(52,211,153,.8)) drop-shadow(0 0 48px rgba(245,200,107,.6)) drop-shadow(0 3px 10px rgba(0,0,0,.5))}
+}
+@media (prefers-reduced-motion:reduce){
+  .hero h1 span{animation:none}
+}
