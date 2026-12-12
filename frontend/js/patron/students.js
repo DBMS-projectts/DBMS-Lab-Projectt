@@ -11,20 +11,12 @@ let editingStudentId = null;
 let pageNumber = 0;
 let totalPages = 0;
 let sort = "studentId,asc";
-let departmentRows = [];
-/* Prefix the admin manually chose a department for. Auto-select respects
-   that choice until the ID prefix itself changes, so completing the roll
-   digits never fights a manual correction (e.g. E... kept as ELL). */
-let manualDepartmentPrefix = null;
-let autoBatch = "";
 
 export function currentStudentPage() { return pageNumber; }
 
 function resetForm() {
   editingId = null;
   editingStudentId = null;
-  manualDepartmentPrefix = null;
-  autoBatch = "";
   setText($("student-form-title"), "Add a student record");
   $("student-cancel-edit").hidden = true;
   $("student-form").reset();
@@ -108,11 +100,7 @@ function editStudent(student) {
   f.email.value = student.email || "";
   f.phone.value = student.phone || "";
   f.admissionYear.value = student.admissionYear || "";
-  /* Keep the record's own department (an E... ID may legitimately be ELL);
-     auto-select only takes over if the admin changes the ID prefix. */
-  manualDepartmentPrefix = studentIdPrefix(student.studentId);
-  autoBatch = "";
-  fillAdmissionFromId(true);
+  fillAdmissionFromId();
   f.enrollmentStatus.value = student.enrollmentStatus;
   $("student-cancel-edit").hidden = false;
   scrollToNode($("student-form"));
@@ -129,8 +117,12 @@ async function submitStudent(event) {
   const rawId = text("studentId").toUpperCase();
   if (!(editingId && rawId === String(editingStudentId || "").toUpperCase())
       && !/^[A-Z]{1,2}\d{2}[13]\d{3}$/.test(rawId)) {
-    showPatronMessage("Could not save student: Invalid student ID format: " + rawId
-      + " (expected department prefix + year + semester 1/3 + 3-digit roll, e.g. C251040)");
+    showPatronMessage(/^\d+$/.test(rawId)
+      ? "Could not save student: Student ID must start with the department prefix letters"
+        + " (C for CSE, ET for EEE, B for BBA, EL for ELL, L for LLB), e.g. C251040."
+        + " A number-only ID like " + rawId + " could belong to any department."
+      : "Could not save student: Invalid student ID format: " + rawId
+        + " (expected department prefix + year + semester 1/3 + 3-digit roll, e.g. C251040)");
     return;
   }
   const yearText = text("admissionYear");
@@ -169,70 +161,14 @@ async function submitStudent(event) {
   });
 }
 
-/* Student ID prefix -> department code. Longest prefix wins, so ET is EEE
-   (not E), CE/CC are CE/CCE (not C=CSE) and EB/EL are EB/ELL (not E).
-   Bare E is ambiguous (validator accepts it for EEE and ELL); auto-select
-   chooses EEE, and the admin can still switch to ELL manually. */
-const DEPARTMENT_BY_ID_PREFIX = {
-  ET: "EEE", TE: "ETE", CC: "CCE", CE: "CE", EB: "EB", EL: "ELL",
-  HS: "SHIS",
-  C: "CSE", E: "EEE", T: "ETE", M: "CCE", V: "CE", P: "PHARM",
-  B: "BBA", K: "EB", N: "ELL", A: "ALL", I: "ALL", L: "LLB",
-  Q: "QSIS", D: "DIS", H: "SHIS"
-};
-/* Department codes as stored may use a longer spelling for a few rows. */
-const DEPARTMENT_CODE_ALIASES = { PHARM: ["PHARM", "PHARMACY"], LLB: ["LLB", "LAW"] };
-
-function studentIdPrefix(value) {
-  const match = /^[A-Z]+/.exec(String(value || "").trim().toUpperCase());
-  return match ? match[0] : "";
-}
-
-function departmentCodeForId(value) {
-  const prefix = studentIdPrefix(value);
-  /* Try the full leading letters first, then shorter prefixes, so a
-     two-letter prefix always beats its one-letter head. */
-  for (let length = Math.min(prefix.length, 2); length >= 1; length--) {
-    const code = DEPARTMENT_BY_ID_PREFIX[prefix.slice(0, length)];
-    if (code) return { prefix: prefix.slice(0, length), code };
-  }
-  return null;
-}
-
-/* Auto-select the department dropdown from the ID prefix (ET... -> EEE,
-   C... -> CSE). Runs on every ID keystroke and again when the department
-   list arrives, in case the admin typed before it loaded. */
-function autoSelectDepartmentFromId() {
-  const f = $("student-form").elements;
-  const found = departmentCodeForId(f.studentId.value);
-  if (!found) return;
-  if (manualDepartmentPrefix === found.prefix) return;
-  manualDepartmentPrefix = null;
-  const wanted = DEPARTMENT_CODE_ALIASES[found.code] || [found.code];
-  const row = departmentRows.find(d => wanted.includes(String(d.code || "").toUpperCase()));
-  if (row) f.departmentId.value = row.id;
-}
-
 /* Admission year/session are encoded in the ID (E251042 -> 2025, Spring);
-   fill them in so the mandatory fields never block a correct insert, and
-   keep them in step when the ID changes. Batch follows the same derived
-   value unless the admin typed their own. */
-function fillAdmissionFromId(preserveExisting = false) {
+   fill them in so the mandatory fields never block a correct insert. */
+function fillAdmissionFromId() {
   const f = $("student-form").elements;
-  autoSelectDepartmentFromId();
   const match = /^[A-Z]{1,2}(\d{2})([13])\d{3}$/.exec(f.studentId.value.trim().toUpperCase());
   if (!match) return;
-  const year = 2000 + Number(match[1]);
-  const session = match[2] === "1" ? "Spring" : "Autumn";
-  /* On edit, stored values win; while typing a (new) ID they follow it. */
-  if (!preserveExisting || !f.admissionYear.value) f.admissionYear.value = year;
-  if (!preserveExisting || !f.academicSession.value) f.academicSession.value = session;
-  const found = departmentCodeForId(f.studentId.value);
-  if (found && (!f.batch.value || f.batch.value === autoBatch)) {
-    const selected = departmentRows.find(d => String(d.id) === String(f.departmentId.value));
-    autoBatch = (selected ? selected.code : found.code) + " " + session + " " + year;
-    f.batch.value = autoBatch;
-  }
+  if (!f.admissionYear.value) f.admissionYear.value = 2000 + Number(match[1]);
+  if (!f.academicSession.value) f.academicSession.value = match[2] === "1" ? "Spring" : "Autumn";
 }
 
 export function initStudents() {
@@ -255,15 +191,9 @@ export function initStudents() {
     if (start !== null) input.setSelectionRange(start, start);
     fillAdmissionFromId();
   });
-  $("student-department").addEventListener("change", () => {
-    const found = departmentCodeForId($("student-form").elements.studentId.value);
-    manualDepartmentPrefix = found ? found.prefix : "";
-  });
   $("student-cancel-edit").addEventListener("click", resetForm);
   on("patron:departments-loaded", rows => {
-    departmentRows = rows;
     fillSelect($("student-filter-department"), "All departments", rows, d => d.id, d => d.code + " — " + d.name);
     fillSelect($("student-department"), "Choose department", rows, d => d.id, d => d.code + " — " + d.name);
-    autoSelectDepartmentFromId();
   });
 }

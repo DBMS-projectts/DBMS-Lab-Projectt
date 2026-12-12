@@ -487,7 +487,14 @@
 
       <div id="link-panel" class="subpanel" hidden>
         <p id="link-text"></p>
-        <label>Member ID<input id="link-member-id" type="number" min="1" autocomplete="off"></label>
+        <label>Search member by name, email or student ID<input id="link-member-search" type="search" autocomplete="off" placeholder="e.g. Nabir, c251010@ugrad.iiuc.ac.bd"></label>
+        <div id="link-member-results" class="link-member-results" role="listbox" aria-label="Matching members"></div>
+        <p id="link-member-selected" class="link-member-selected" role="status"></p>
+        <details class="link-manual">
+          <summary>Or enter Member # manually</summary>
+          <label>Member # (internal number, not the student ID)<input id="link-member-id" type="number" min="1" autocomplete="off"></label>
+        </details>
+        <p id="link-error" class="link-error" role="alert" hidden></p>
         <button id="link-confirm" type="button" class="btn">Link</button>
         <button id="link-cancel" type="button" class="btn btn-secondary">Cancel</button>
       </div>

@@ -3,33 +3,111 @@
    the member API (staff set the first password) and then linked. */
 import { api } from "../api.js";
 import { on } from "../events.js";
-import { $, closeDialog, confirmAction, openDialog, scrollToNode, setText, showToast, withBusy } from "../ui.js";
+import { $, closeDialog, confirmAction, el, openDialog, scrollToNode, setText, showToast, withBusy } from "../ui.js";
 import { patronChanged, showPatronMessage } from "./shared.js";
 
 const FALLBACK_MEMBER_TYPES = ["STUDENT", "TEACHER", "GENERAL", "ADMIN_STAFF"];
 let linking = null;
 let creatingFor = null;
+let linkMembers = null; // cached GET /members list for the picker
+let selectedMember = null;
+
+function setLinkError(message) {
+  const node = $("link-error");
+  node.hidden = !message;
+  setText(node, message || "");
+}
+
+function memberLabel(member) {
+  return member.fullName + " — " + (member.email || "no email")
+    + " · Member #" + member.memberId
+    + " · " + (member.memberType || "") + " · " + (member.status || "");
+}
+
+function selectMember(member) {
+  selectedMember = member;
+  $("link-member-id").value = member ? member.memberId : "";
+  setText($("link-member-selected"), member ? "Selected: " + memberLabel(member) : "");
+  setLinkError("");
+  renderLinkResults();
+}
+
+function renderLinkResults() {
+  const box = $("link-member-results");
+  box.replaceChildren();
+  if (!linkMembers) { box.append(el("p", "empty-line", "Loading members…")); return; }
+  const q = $("link-member-search").value.trim().toLowerCase();
+  const matches = linkMembers.filter(member => !q
+    || [member.fullName, member.email, "member #" + member.memberId, String(member.memberId)]
+      .some(value => String(value || "").toLowerCase().includes(q)))
+    .slice(0, 8);
+  if (!matches.length) {
+    box.append(el("p", "empty-line",
+      "No member matches. Check the name/email, or create the member first with Create member."));
+    return;
+  }
+  matches.forEach(member => {
+    const button = el("button", "btn btn-secondary btn-sm link-member-option", memberLabel(member));
+    button.type = "button";
+    button.setAttribute("role", "option");
+    button.setAttribute("aria-selected", String(selectedMember?.memberId === member.memberId));
+    button.addEventListener("click", () => selectMember(member));
+    box.append(button);
+  });
+}
+
+async function loadLinkMembers() {
+  renderLinkResults();
+  try {
+    linkMembers = await api("/members");
+  } catch (error) {
+    linkMembers = [];
+    setLinkError("Could not load members: " + error.message
+      + " You can still enter the Member # manually below.");
+  }
+  renderLinkResults();
+}
 
 function openLinkPanel(student) {
   linking = student;
-  setText($("link-text"), "Link " + student.fullName + " (" + student.studentId + ") to an existing member ID:");
+  selectedMember = null;
+  setText($("link-text"), "Link " + student.fullName + " (" + student.studentId
+    + ") to an existing member — search and select:");
   $("link-member-id").value = "";
+  /* Prefill with the student email/ID so the matching account is on top. */
+  $("link-member-search").value = student.email || student.studentId || "";
+  setText($("link-member-selected"), "");
+  setLinkError("");
   $("link-panel").hidden = false;
   $("member-panel").hidden = true;
   scrollToNode($("link-panel"));
-  $("link-member-id").focus();
+  $("link-member-search").focus();
+  loadLinkMembers();
 }
 
 async function confirmLink() {
-  if (!linking || !$("link-member-id").value) return;
+  if (!linking) return;
   const memberId = Number($("link-member-id").value);
+  if (!memberId) {
+    setLinkError("Select a member from the search results first"
+      + " (Member # is the small internal number, not the student ID).");
+    return;
+  }
+  setLinkError("");
   try {
     await api("/students/" + linking.id + "/link-member", { method: "POST", body: JSON.stringify({ memberId }) });
-    showPatronMessage("Linked " + linking.studentId + " to member " + memberId + ".");
+    showPatronMessage("Linked " + linking.studentId + " to member #" + memberId + ".");
     $("link-panel").hidden = true;
     linking = null;
+    selectedMember = null;
     patronChanged({ students: "page", analytics: true });
-  } catch (error) { showPatronMessage("Link failed: " + error.message); }
+  } catch (error) {
+    setLinkError("Link failed: " + error.message);
+    showPatronMessage("Link failed: " + error.message);
+    if (error.code === "ALREADY_LINKED" || error.code === "MEMBER_ALREADY_LINKED") {
+      showAlreadyLinkedPopup(error.message);
+    }
+  }
 }
 
 async function unlink(student) {
@@ -119,6 +197,11 @@ export async function loadMemberTypes() {
 
 export function initLinking() {
   $("link-confirm").addEventListener("click", confirmLink);
+  $("link-member-search").addEventListener("input", renderLinkResults);
+  $("link-member-id").addEventListener("input", () => {
+    selectedMember = null;
+    setText($("link-member-selected"), "");
+  });
   $("link-cancel").addEventListener("click", () => { $("link-panel").hidden = true; linking = null; });
   $("member-cancel").addEventListener("click", () => { $("member-panel").hidden = true; creatingFor = null; });
   $("member-form").addEventListener("submit", submitMember);
