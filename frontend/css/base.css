@@ -9,12 +9,13 @@ body {
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   background:
-    radial-gradient(ellipse 60% 42% at 85% -5%, rgba(14, 107, 74, .10) 0, transparent 60%),
-    radial-gradient(ellipse 45% 32% at -5% 0%, rgba(217, 164, 65, .12) 0, transparent 55%),
+    radial-gradient(ellipse 60% 42% at 88% -5%, rgba(8, 145, 178, .16) 0, transparent 60%),
+    radial-gradient(ellipse 48% 34% at -5% 0%, rgba(245, 158, 11, .18) 0, transparent 55%),
+    radial-gradient(ellipse 42% 30% at 55% 110%, rgba(8, 127, 91, .12) 0, transparent 60%),
     var(--bg);
 }
 
-::selection { background: rgba(14, 107, 74, .22); }
+::selection { background: rgba(245, 158, 11, .38); color: var(--navy); }
 
 [hidden] { display: none !important; }
 
@@ -25,7 +26,7 @@ a { color: var(--accent-text); }
 /* Visible keyboard focus everywhere. */
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
 .search input:focus-visible { outline: none; }          /* the .search wrapper shows focus instead */
-.search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(14, 107, 74, .18); }
+.search:focus-within { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(8, 145, 178, .22); }
 
 .sr-only {
   position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
