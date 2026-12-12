@@ -492,3 +492,107 @@ html { scroll-behavior: smooth; }
   .reveal-left, .reveal-right, .reveal-up { opacity: 1; transform: none; transition: none; }
   .back-to-top { transition: none; }
 }
+
+/* --- All-button star / 3D / click-glow ----------------------------------
+   Every clickable control gets the treatment, not just primary buttons:
+   nav pills, e-Resources, Advanced search, category chips, tabs, table
+   actions, dialog buttons and the Ask Library AI launcher. Secondary /
+   ghost / chip stars are smaller and softer so labels stay readable;
+   the cyan wall-of-glow problem stays avoided — rest glow is gentle and
+   the strong glow is the click burst. Colours come from theme variables
+   so all six themes keep working. */
+.btn, .chip, .user-chip, .app-nav a, .auth-tab, .loan-tab,
+.theme-picker, .ai-fab, button:not(.btn-link):not(.th-sort) {
+  position: relative; overflow: hidden; isolation: isolate;
+  transform: translateY(0);
+  transition: transform .16s var(--ease-out), box-shadow .16s ease,
+    background-color .16s ease, border-color .16s ease, color .16s ease;
+  --btn-lip: color-mix(in srgb, var(--accent, #087f5b) 58%, #000);
+  --btn-glow: color-mix(in srgb, var(--accent, #087f5b) 55%, transparent);
+}
+/* 3D depth: solid bottom lip + soft drop shadow */
+.btn:not(:disabled), .chip:not(:disabled), .app-nav a, .auth-tab,
+.loan-tab, .ai-fab, .user-chip {
+  box-shadow: 0 4px 0 var(--btn-lip), 0 8px 16px rgba(10, 60, 45, .16);
+}
+.btn-secondary, .btn-ghost, .chip:not(.active), .app-nav a:not(.active),
+.auth-tab:not(.active), .loan-tab:not(.active), .theme-picker {
+  --btn-lip: color-mix(in srgb, var(--accent, #087f5b) 34%, var(--surface, #fff));
+  box-shadow: 0 3px 0 var(--btn-lip), 0 6px 12px rgba(10, 60, 45, .10);
+}
+.btn-danger, .btn-danger-solid {
+  --btn-lip: color-mix(in srgb, var(--danger, #b91c1c) 55%, #000);
+  --btn-glow: color-mix(in srgb, var(--danger, #b91c1c) 50%, transparent);
+}
+/* Hover lift: lip grows, gentle glow */
+.btn:hover:not(:disabled), .chip:hover:not(:disabled),
+.app-nav a:hover, .auth-tab:hover, .loan-tab:hover,
+.ai-fab:hover, .user-chip:hover, .theme-picker:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 var(--btn-lip), 0 12px 22px rgba(10, 60, 45, .18),
+    0 0 14px var(--btn-glow);
+}
+/* Press: button physically sinks, lip collapses, glow flashes */
+.btn:active:not(:disabled), .chip:active:not(:disabled),
+.app-nav a:active, .auth-tab:active, .loan-tab:active,
+.ai-fab:active, .user-chip:active, .theme-picker:active {
+  transform: translateY(3px) scale(.99);
+  box-shadow: 0 1px 0 var(--btn-lip), 0 3px 8px rgba(10, 60, 45, .16),
+    0 0 22px var(--btn-glow), inset 0 2px 6px rgba(0, 0, 0, .18);
+}
+/* Disabled stays flat */
+.btn:disabled, .chip:disabled, button:disabled {
+  transform: none; box-shadow: none;
+}
+.btn:disabled .btn-stars, button:disabled .btn-stars { display: none; }
+
+/* Stars on every button; subtle variant for light surfaces */
+.btn-stars i { z-index: 1; }
+.btn-secondary .btn-stars i, .btn-ghost .btn-stars i,
+.chip:not(.active) .btn-stars i, .app-nav a:not(.active) .btn-stars i,
+.auth-tab:not(.active) .btn-stars i, .loan-tab:not(.active) .btn-stars i,
+.theme-picker .btn-stars i, .user-chip .btn-stars i {
+  width: 9px; height: 9px;
+  background: radial-gradient(circle, #fff 0 20%,
+    color-mix(in srgb, var(--gold, #d97706) 75%, #fff) 55%, transparent 78%);
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--gold, #d97706) 65%, transparent));
+}
+.btn-danger .btn-stars i, .btn-danger-solid .btn-stars i {
+  background: radial-gradient(circle, #fff 0 20%, #fca5a5 55%, transparent 78%);
+  filter: drop-shadow(0 0 3px rgba(248, 113, 113, .8));
+}
+.chip:hover .btn-stars i, .app-nav a:hover .btn-stars i,
+.auth-tab:hover .btn-stars i, .loan-tab:hover .btn-stars i,
+.ai-fab:hover .btn-stars i { animation-duration: 1s; }
+.chip:active .btn-stars i, .app-nav a:active .btn-stars i,
+.ai-fab:active .btn-stars i { animation-duration: .55s; }
+
+/* Click glow burst: expanding ring + flash injected by motion.js at the
+   pointer position, plus a brief outer glow on the whole button. */
+.btn-click-glow {
+  position: absolute; z-index: 2; width: 14px; height: 14px;
+  margin: -7px 0 0 -7px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgba(255,255,255,.95) 0 18%,
+    var(--btn-glow) 45%, transparent 72%);
+  box-shadow: 0 0 0 2px var(--btn-glow), 0 0 26px 8px var(--btn-glow);
+  animation: btn-click-burst .55s var(--ease-out) forwards;
+}
+@keyframes btn-click-burst {
+  0% { transform: scale(.4); opacity: 1; }
+  60% { opacity: .85; }
+  100% { transform: scale(9); opacity: 0; }
+}
+.btn-clicked {
+  box-shadow: 0 1px 0 var(--btn-lip), 0 0 0 3px var(--btn-glow),
+    0 0 30px 6px var(--btn-glow) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn, .chip, .user-chip, .app-nav a, .auth-tab, .loan-tab,
+  .theme-picker, .ai-fab { transition: none; }
+  .btn:hover:not(:disabled), .chip:hover, .app-nav a:hover,
+  .auth-tab:hover, .loan-tab:hover, .ai-fab:hover {
+    transform: none;
+  }
+  .btn-click-glow { display: none; }
+}
