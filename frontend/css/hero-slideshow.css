@@ -75,3 +75,18 @@
 @media (prefers-reduced-motion:reduce){
   .hero h1 span{animation:none;background-position:50% 0}
 }
+
+/* --- Great read original bright colour restore ---------------------
+   Pre-effect look: bright mint-to-gold gradient, solid and clear
+   over the green hero. Slow light band only, no dark green fill. */
+.hero h1 span{
+  background:linear-gradient(100deg,#7ef0c1 0%,#a7f3d0 28%,#f5c86b 48%,#fff7d6 52%,#f5c86b 58%,#d9f99d 82%,#f5c86b 100%);
+  background-size:220% 100%;
+  -webkit-background-clip:text;background-clip:text;
+  -webkit-text-fill-color:transparent;color:transparent;
+  filter:drop-shadow(0 2px 6px rgba(0,0,0,.45));
+  animation:hero-light-sweep 9s ease-in-out infinite;
+}
+@media (prefers-reduced-motion:reduce){
+  .hero h1 span{animation:none;background-position:50% 0}
+}
