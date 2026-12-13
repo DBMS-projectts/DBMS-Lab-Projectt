@@ -9,7 +9,7 @@ test("circulation tables show evaluation data columns", () => {
     "Loan / overdue", "Days left / overdue", "Renewals"])
     assert.ok(html.includes(h), h);
   assert.ok(!html.includes("Student ID / Dept"), "ID and department are separate columns");
-  assert.match(js, /orDash\(loan\.studentId\), deptCell\(loan\)/);
+  assert.match(js, /orDash\(studentField\(loan, "studentId"\)\), deptCell\(loan\)/);
   for (const id of ["desk-requests-summary", "desk-tracking-summary",
     "desk-loans-summary", "desk-returned-summary"])
     assert.ok(html.includes(id), id);
@@ -32,8 +32,17 @@ test("compact profile dropdown + notification bell", () => {
   for (const id of ["notify-button", "notify-badge", "notify-panel", "user-menu-initials"])
     assert.ok(html.includes(id), id);
   assert.match(css, /\.user-menu \{ width: min\(280px/);
-  assert.match(css, /\.user-menu-logout \{ color: var\(--danger-ink/);
+  assert.match(css, /\.user-menu-logout \{ color: var\(--danger/);
   assert.doesNotMatch(html, /class="btn user-menu-logout"/);
   for (const path of ["/borrow-requests", "/reports/student", "/borrowings/my", "/fines/my"])
     assert.ok(auth.includes(path), path);
+});
+
+test("student details derived from IIUC email prefix fallback", () => {
+  assert.match(js, /derivedStudent/);
+  assert.match(js, /studentField\(request, "studentId"\)/);
+  assert.match(js, /\["C","CSE"\]/);
+  const css = readFileSync(new URL("../css/mobile-fix.css", import.meta.url), "utf8");
+  assert.match(css, /\.desk-card \{ width: 100%; max-width: 100%; margin-inline: 0/);
+  assert.match(css, /#desk-requests-body td:last-child \.btn \{ display: block; width: 100%/);
 });
