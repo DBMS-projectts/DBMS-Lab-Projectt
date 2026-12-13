@@ -154,7 +154,7 @@ function fillLoanSummary(loans, fines) {
     (accruing > 0 ? " + " + accruing + " BDT accruing" : ""));
   const type = String(state.me?.memberType ?? "").toUpperCase();
   if (MAX_BOOKS[type]) {
-    setText($("loans-stat-active-label"), Books borrowed (max " + MAX_BOOKS[type] + ")");
+    setText($("loans-stat-active-label"), "Books borrowed (max " + MAX_BOOKS[type] + ")");
     setText($("loans-limit-books"), MAX_BOOKS[type] + (MAX_BOOKS[type] === 1 ? " book" : " books") + " at a time");
     setText($("loans-limit-days"), LOAN_PERIOD[type] + " per loan");
   }
