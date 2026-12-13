@@ -140,3 +140,77 @@ html[data-theme="ocean"] {
 .home-stat strong { color: var(--stats-num); }
 .home-stat small { color: rgba(255,255,255,.94); }
 .home-stat + .home-stat { border-left-color: rgba(255,255,255,.30); }
+
+/* --- Uniform theme accents (Rakib 2026-12-13 screenshot) ----------
+   Catalogue divider was emerald/gold wood-grad and card top borders
+   rotated blue/teal/orange (components.css nth-child teal/gold +
+   library-vibe spine rainbow) in every theme, so Midnight/Purple/
+   Sepia looked mismatched. Everything below is theme-token based:
+   one accent family per theme (emerald, dark emerald, midnight
+   blue, sepia brown, purple, ocean teal), no rainbow rotation. */
+:root {
+  --ui-accent-grad: linear-gradient(90deg, var(--accent), var(--accent-strong) 55%, color-mix(in srgb, var(--accent-strong) 35%, transparent));
+  --ui-accent-soft: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+/* Section / catalogue heading divider + services/catalogue rule */
+.section-head::after, .mm-divider::after {
+  height: 4px; border-radius: 99px;
+  background: var(--ui-accent-grad);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.mm-divider::after { bottom: -14px; }
+.home-services::before, .catalogue::before { background: var(--ui-accent-grad); }
+/* Book cards: same theme accent on every card, top + spine + shelf */
+.book-grid .book, .book-grid .book:nth-child(3n+2), .book-grid .book:nth-child(3n),
+.book-grid .book:nth-child(5n+2), .book-grid .book:nth-child(5n+3),
+.book-grid .book:nth-child(5n+4), .book-grid .book:nth-child(5n) {
+  border-top: 4px solid var(--accent);
+  border-left: 9px solid color-mix(in srgb, var(--accent) 72%, var(--surface));
+}
+.book::after {
+  background: linear-gradient(180deg, var(--accent-strong), var(--accent) 60%, color-mix(in srgb, var(--accent) 55%, #000));
+  box-shadow: 0 4px 7px color-mix(in srgb, var(--accent) 30%, transparent), inset 0 1px 0 rgba(255,255,255,.35);
+}
+.book:hover, .service-card:hover {
+  box-shadow: 0 22px 44px rgba(0,0,0,.20), 0 0 0 1px var(--ui-accent-soft),
+    0 0 26px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+.book .tag { background: var(--surface-tag); color: var(--tag-text); border-color: var(--line-action); }
+.chip-row .chip, .category-chip { border-color: var(--line-action); }
+/* Services + dashboard stats: uniform accent, no spine rainbow */
+.service-card::before, .service-card:nth-child(2)::before,
+.service-card:nth-child(3)::before, .service-card:nth-child(4)::before { background: var(--accent); }
+.stat-grid .stat, .stat-grid .stat:nth-child(3n+2), .stat-grid .stat:nth-child(3n) {
+  border-top-color: var(--accent);
+  background: linear-gradient(145deg, var(--surface-card-from), var(--surface-card-to));
+}
+/* Panels, dialogs, footer, stats bar edge, eyebrows, quote cite */
+.auth-dialog, .book-dialog, .admin-panel, .advanced-panel { border-top-color: var(--accent); }
+.site-footer { border-top-color: var(--accent-strong); }
+.site-footer h3 { color: var(--hero-great); }
+.home-stats { border-color: color-mix(in srgb, var(--stats-b) 55%, transparent); border-top-color: var(--stats-b); }
+.eyebrow { color: var(--accent-text); }
+.quote-band cite { color: var(--hero-great); }
+.topbar { border-image: var(--ui-accent-grad) 1; }
+/* Scroll progress + floating particles follow the theme */
+.scroll-progress {
+  background: var(--ui-accent-grad);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.mm-p { background: radial-gradient(circle at 30% 30%, var(--accent-strong), color-mix(in srgb, var(--accent) 55%, transparent)); }
+/* Back-to-top: theme gradient + lip/glow, not hardcoded emerald */
+body > .back-to-top {
+  background: var(--grad-primary); color: var(--accent-ink);
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--accent) 55%, #000),
+    0 12px 24px color-mix(in srgb, var(--accent) 35%, transparent),
+    0 0 14px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+body > .back-to-top:hover {
+  box-shadow: 0 7px 0 color-mix(in srgb, var(--accent) 55%, #000),
+    0 16px 28px color-mix(in srgb, var(--accent) 40%, transparent),
+    0 0 20px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+body > .back-to-top:active {
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--accent) 55%, #000),
+    0 6px 14px color-mix(in srgb, var(--accent) 35%, transparent);
+}

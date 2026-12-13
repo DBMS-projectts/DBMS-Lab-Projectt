@@ -37,3 +37,18 @@ test("desktop container stays centred, catalogue not stretched", () => {
   assert.doesNotMatch(css, /\.container,[^{]*\{ max-width: 100%/);
   assert.match(css, /@media \(min-width: 641px\)[\s\S]*?minmax\(248px, 1fr\)/);
 });
+
+test("divider/card/back-to-top accents are uniform theme tokens, no rainbow", () => {
+  // catalogue divider follows the theme accent gradient
+  assert.match(css, /\.section-head::after, \.mm-divider::after \{[^}]*background: var\(--ui-accent-grad\)/);
+  assert.match(css, /--ui-accent-grad: linear-gradient\(90deg, var\(--accent\), var\(--accent-strong\)/);
+  // every card nth-child rotation is overridden to the same accent
+  assert.match(css, /\.book-grid \.book:nth-child\(3n\+2\)[\s\S]*?border-top: 4px solid var\(--accent\)/);
+  assert.match(css, /\.book-grid \.book:nth-child\(5n\)[\s\S]*?border-left: 9px solid color-mix\(in srgb, var\(--accent\)/);
+  assert.match(css, /\.service-card:nth-child\(4\)::before \{ background: var\(--accent\)/);
+  assert.match(css, /\.stat-grid \.stat:nth-child\(3n\) \{[^}]*border-top-color: var\(--accent\)/);
+  // back-to-top uses the theme gradient, not hardcoded emerald
+  assert.match(css, /body > \.back-to-top \{[^}]*background: var\(--grad-primary\)/);
+  const tail = css.slice(css.indexOf("Uniform theme accents"));
+  assert.doesNotMatch(tail, /--spine-|--teal\)|--gold\)|#064e3b|#0a8a64/);
+});
