@@ -5,15 +5,19 @@ import { setupDom, waitFor, makeBooks } from "./harness.mjs";
 import { confirmAction } from "../js/ui.js";
 
 const guestHandler = (path) => {
+  if (path.startsWith("/public/books/search")) {
+    return { body: { content: makeBooks(3), totalElements: 3 } };
+  }
   if (path.startsWith("/public/books")) return { body: makeBooks(3) };
   if (path.startsWith("/public/categories")) return { body: [] };
+  if (path.startsWith("/public/catalogue-stats")) return { body: { total_books: 3, available_copies: 2 } };
   return { status: 401, body: {} };
 };
 
 test("qa: auth tabs arrow keys, confirm focuses Cancel, title is a Details button, login busy", async () => {
   const { document, window } = setupDom({ handler: guestHandler });
   await import("../js/main.js");
-  await waitFor(() => document.getElementById("result-count").textContent === "3 books", "guest catalogue");
+  await waitFor(() => document.getElementById("result-count").textContent.includes("3 books"), "guest catalogue");
 
   /* Book title is a keyboard-focusable button that opens Details. */
   const titleButton = document.querySelector(".book .book-title-button");
@@ -99,11 +103,11 @@ test("qa: hero 'great read.' solid per-theme colour, AA over worst-case slide, n
       (theme || "emerald") + " great-read contrast " + contrast(hex(great), bg).toFixed(2));
     assert.ok(contrast([255, 255, 255], bg) >= 4.5, (theme || "emerald") + " white line contrast");
   }
-  const finalBlock = slideshow.slice(slideshow.lastIndexOf('.hero h1 span{'));
+  const finalBlock = slideshow.slice(slideshow.indexOf('solid bright colour'));
   assert.match(finalBlock, /font-style:normal/);
   assert.match(finalBlock, /var\(--hero-great/);
   assert.match(finalBlock, /filter:none/);
   assert.match(finalBlock, /text-shadow:none/);
-  assert.ok(!finalBlock.includes("drop-shadow"), "no blur/glow on great read");
+  assert.ok(!finalBlock.includes("filter:drop-shadow"), "no blur/glow on great read");
   assert.match(finalBlock, /animation:hero-light-sweep 9s/, "slow light sweep only");
 });

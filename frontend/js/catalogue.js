@@ -189,7 +189,9 @@ function renderChips() {
   wireChipBar();
   /* Keep the selected chip visible in the one-row scroller. */
   centerActiveChip();
-  requestAnimationFrame(syncChipBar);
+  if (typeof window.requestAnimationFrame === "function") {
+    window.requestAnimationFrame(syncChipBar);
+  } else syncChipBar();
 }
 
 async function renderHeroStats() {
@@ -642,6 +644,7 @@ export async function loadBooks(attempt = 0) {
     renderBooks();
   } catch (error) {
     if (seq !== loadSeq) return;
+    console.error("Catalogue load failed:", error);
     books = [];
     totalBooks = 0;
     $("book-list").replaceChildren();
