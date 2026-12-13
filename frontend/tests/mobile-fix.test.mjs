@@ -63,3 +63,9 @@ test("header text visible in every theme (no glass-bg cream header)", () => {
   assert.match(css, /html\[data-theme\] \.topbar \.app-nav > a\.active/);
   assert.match(css, /html\[data-theme\] \.topbar \.user-chip/);
 });
+test("notification bell glass, badge, ring, dropdown polished", () => {
+  assert.match(css, /\.notify-button \{[^}]*border-radius: 50%/s);
+  assert.match(css, /backdrop-filter: blur\(8px\)/);
+  assert.match(css, /@keyframes bell-ring/);
+  assert.match(css, /\.notify-panel \{[^}]*background: var\(--surface\); color: var\(--text\)/s);
+});
