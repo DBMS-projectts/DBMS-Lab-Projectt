@@ -82,5 +82,11 @@ test("notification bell final: circle, badge unclipped, no stars, cache bust", (
   assert.match(css, /#notify-button\.notify-button \{[^}]*overflow: visible !important/s);
   assert.match(css, /#notify-button \.btn-stars[^{]*\{ display: none !important; \}/);
   assert.match(css, /#notify-button \.notify-badge \{[^}]*top: -5px; right: -5px; z-index: 2/s);
-  assert.match(html, /mobile-fix\.css\?v=20261213-172b/);
+  assert.match(html, /mobile-fix\.css\?v=20261213-172c/);
+});
+
+test("bell theme accent + facebook red badge, 9+ cap, cache bust", () => {
+  assert.match(css, /#notify-button\.notify-button \{[^}]*background: linear-gradient\(145deg, var\(--accent-strong\), var\(--accent\)/s);
+  assert.match(css, /#notify-button \.notify-badge \{[^}]*top: -4px; right: -6px; z-index: 3;[^}]*background: #e41e3f; color: #fff;/s);
+  assert.match(html, /mobile-fix\.css\?v=20261213-172c/);
 });
