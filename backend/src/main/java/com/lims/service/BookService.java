@@ -62,8 +62,8 @@ public class BookService {
     @Transactional(readOnly = true)
     public List<BookResponse> findAll(String search, String author, String isbn,
                                       Long categoryId, Long publisherId, boolean availableOnly) {
-        String searchText = blankToNull(search);
-        String authorText = blankToNull(author);
+        String searchText = escapeLike(blankToNull(search));
+        String authorText = escapeLike(blankToNull(author));
         String isbnText = normalizeIsbn(isbn);
         List<Book> result;
         if (authorText == null && isbnText == null && categoryId == null && publisherId == null && !availableOnly) {
@@ -110,18 +110,19 @@ public class BookService {
         List<Object> args = new ArrayList<>();
         String searchText = blankToNull(search);
         if (searchText != null) {
-            where.append(" AND (LOWER(b.title) LIKE LOWER(?) OR LOWER(b.isbn) LIKE LOWER(?)"
+            where.append(" AND (LOWER(b.title) LIKE LOWER(?) ESCAPE '!'"
+                + " OR LOWER(b.isbn) LIKE LOWER(?) ESCAPE '!'"
                 + " OR EXISTS (SELECT 1 FROM book_authors ba JOIN authors a ON a.author_id = ba.author_id"
-                + " WHERE ba.book_id = b.book_id AND LOWER(a.author_name) LIKE LOWER(?)))");
-            String like = "%" + searchText + "%";
+                + " WHERE ba.book_id = b.book_id AND LOWER(a.author_name) LIKE LOWER(?) ESCAPE '!'))");
+            String like = "%" + escapeLike(searchText) + "%";
             args.add(like); args.add(like); args.add(like);
         }
         String authorText = blankToNull(author);
         if (authorText != null) {
             where.append(" AND EXISTS (SELECT 1 FROM book_authors ba JOIN authors a"
                 + " ON a.author_id = ba.author_id WHERE ba.book_id = b.book_id"
-                + " AND LOWER(a.author_name) LIKE LOWER(?))");
-            args.add("%" + authorText + "%");
+                + " AND LOWER(a.author_name) LIKE LOWER(?) ESCAPE '!')");
+            args.add("%" + escapeLike(authorText) + "%");
         }
         String isbnText = normalizeIsbn(isbn);
         if (isbnText != null) {
@@ -153,7 +154,8 @@ public class BookService {
         String from = " FROM books b JOIN categories c ON c.category_id = b.category_id"
             + " LEFT JOIN publishers p ON p.publisher_id = b.publisher_id"
             + " LEFT JOIN (SELECT book_id, COUNT(*) AS total_copies,"
-            + " SUM(copy_status = 'AVAILABLE') AS available_copies"
+            + " SUM(copy_status = 'AVAILABLE' AND condition_status <> 'DAMAGED')"
+            + " AS available_copies"
             + " FROM book_copies GROUP BY book_id) cc ON cc.book_id = b.book_id";
         String orderBy = switch (sort == null ? "" : sort) {
             case "title-asc" -> "b.title ASC, b.book_id ASC";
@@ -180,7 +182,9 @@ public class BookService {
             + from + where + " ORDER BY " + orderBy + " LIMIT ? OFFSET ?";
         List<Object> pageArgs = new ArrayList<>(args);
         pageArgs.add(size);
-        pageArgs.add(page * size);
+        // Long offset: a huge page number must return an empty page,
+        // not overflow int and wrap to a negative OFFSET (500).
+        pageArgs.add((long) page * size);
         List<BookResponse> rows = jdbc.query(sql, (rs, rowNum) -> mapBookRow(rs), pageArgs.toArray());
         return new PageImpl<>(withAuthors(rows), PageRequest.of(page, size), total);
     }
@@ -240,7 +244,8 @@ public class BookService {
             .sorted(Comparator.comparing(BookDetailResponse.CopySummary::accessionNumber))
             .toList();
         long available = copyList.stream()
-            .filter(copy -> "AVAILABLE".equals(copy.copyStatus())).count();
+            .filter(copy -> "AVAILABLE".equals(copy.copyStatus())
+                && !"DAMAGED".equals(copy.conditionStatus())).count();
         Map<Long, long[]> counts = Map.of(id, new long[]{copyList.size(), available});
         return new BookDetailResponse(toResponse(book, counts), copyList);
     }
@@ -318,10 +323,11 @@ public class BookService {
         for (Object[] row : copies.countGroupedByBookIds(ids)) {
             Long bookId = (Long) row[0];
             String status = (String) row[1];
-            long n = (Long) row[2];
+            String condition = (String) row[2];
+            long n = (Long) row[3];
             long[] pair = counts.computeIfAbsent(bookId, key -> new long[2]);
             pair[0] += n;
-            if ("AVAILABLE".equals(status)) pair[1] += n;
+            if ("AVAILABLE".equals(status) && !"DAMAGED".equals(condition)) pair[1] += n;
         }
         return counts;
     }
@@ -358,6 +364,14 @@ public class BookService {
     private static String normalizeIsbn(String value) {
         String text = blankToNull(value);
         return text == null ? null : text.replace("-", "").replace(" ", "");
+    }
+
+    /* Escape LIKE wildcards in user input (ESCAPE '!' in the queries), so
+       searching for "100%" or "a_b" matches literally instead of acting as
+       a pattern that returns the whole catalogue. */
+    static String escapeLike(String value) {
+        return value == null ? null
+            : value.replace("!", "!!").replace("%", "!%").replace("_", "!_");
     }
 
     private static String blankToNull(String value) {

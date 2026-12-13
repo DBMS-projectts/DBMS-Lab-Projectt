@@ -37,6 +37,8 @@
   --accent-strong: #0a6e52;
   --accent-text:   #075e4a;
   --accent-ink:    #ffffff;   /* text on --accent */
+  --accent-hover:  #0a6e52;   /* hover background behind --accent-ink text */
+  --danger-ink:    #ffffff;   /* text on --danger */
   --tag-text:      #075e4a;
   --ok:            #0b7a4b;
   --warn:          #92400e;

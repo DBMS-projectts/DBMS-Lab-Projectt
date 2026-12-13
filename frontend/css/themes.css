@@ -3,6 +3,11 @@
    redefines the design tokens, so cards, tables, dialogs and the
    AI panel follow automatically. Book covers are never recoloured. */
 
+/* Dark themes: --accent-strong is a bright tint for TEXT on dark
+   surfaces, so hover backgrounds behind white text use the separate
+   darker --accent-hover token (white on the bright tint was ~2:1).
+   Likewise --danger is a light pink for text, so solid danger buttons
+   take dark --danger-ink text. */
 /* ---------- Dark (emerald night) ---------- */
 html[data-theme="dark"] {
   color-scheme: dark;
@@ -15,7 +20,7 @@ html[data-theme="dark"] {
   --line-input: #3d5c4a; --line-action: #2f6b4e;
   --text: #e9f3ec; --text-muted: #c6d8cc; --text-soft: #b9cdbf;
   --text-dim: #aac0b2; --text-faint: #9db3a6;
-  --accent: #0b7a55; --accent-strong: #34d399; --accent-text: #6ee7b7;
+  --accent: #0b7a55; --accent-strong: #34d399; --accent-hover: #065f46; --danger-ink: #450a0a; --accent-text: #6ee7b7;
   --accent-ink: #ffffff; --tag-text: #a7f3d0;
   --ok: #34d399; --warn: #fbbf24; --danger: #fda4af; --danger-line: #7f2d3d;
   --focus: #f59e0b; --navy: #e9f3ec; --teal: #2dd4bf; --cyan: #22d3ee;
@@ -46,7 +51,7 @@ html[data-theme="midnight"] {
   --line-input: #3a548c; --line-action: #2f5aa8;
   --text: #e7edff; --text-muted: #c4d2f2; --text-soft: #b6c6ea;
   --text-dim: #a5b8e0; --text-faint: #96aad4;
-  --accent: #2563eb; --accent-strong: #93c5fd; --accent-text: #93c5fd;
+  --accent: #2563eb; --accent-strong: #93c5fd; --accent-hover: #1d4ed8; --danger-ink: #450a0a; --accent-text: #93c5fd;
   --accent-ink: #ffffff; --tag-text: #bfdbfe;
   --ok: #34d399; --warn: #fbbf24; --danger: #fda4af; --danger-line: #7f2d3d;
   --focus: #f59e0b; --navy: #e7edff; --teal: #2dd4bf; --cyan: #38bdf8;
@@ -77,7 +82,7 @@ html[data-theme="sepia"] {
   --line-input: #bfa06e; --line-action: #b45309;
   --text: #3b2c1c; --text-muted: #57432c; --text-soft: #5f4a30;
   --text-dim: #6b543a; --text-faint: #75604a;
-  --accent: #92400e; --accent-strong: #78350f; --accent-text: #7c2d12;
+  --accent: #92400e; --accent-strong: #78350f; --accent-hover: #78350f; --danger-ink: #ffffff; --accent-text: #7c2d12;
   --accent-ink: #ffffff; --tag-text: #7c2d12;
   --ok: #166534; --warn: #92400e; --danger: #be123c; --danger-line: #d98a96;
   --focus: #b45309; --navy: #43301c; --teal: #0f766e; --cyan: #0e7490;
@@ -108,7 +113,7 @@ html[data-theme="purple"] {
   --line-input: #554294; --line-action: #6d28d9;
   --text: #f2ebff; --text-muted: #d8ccf5; --text-soft: #cbbcf0;
   --text-dim: #bda9e6; --text-faint: #ae99da;
-  --accent: #7c3aed; --accent-strong: #c4b5fd; --accent-text: #c4b5fd;
+  --accent: #7c3aed; --accent-strong: #c4b5fd; --accent-hover: #6d28d9; --danger-ink: #450a0a; --accent-text: #c4b5fd;
   --accent-ink: #ffffff; --tag-text: #ddd6fe;
   --ok: #34d399; --warn: #fbbf24; --danger: #fda4af; --danger-line: #7f2d3d;
   --focus: #f59e0b; --navy: #f2ebff; --teal: #2dd4bf; --cyan: #a78bfa;
@@ -139,7 +144,7 @@ html[data-theme="ocean"] {
   --line-input: #2a7f8f; --line-action: #0e7490;
   --text: #e2f6f8; --text-muted: #bfe6ea; --text-soft: #aed9df;
   --text-dim: #9ccad2; --text-faint: #8ab8c0;
-  --accent: #0e7490; --accent-strong: #67e8f9; --accent-text: #67e8f9;
+  --accent: #0e7490; --accent-strong: #67e8f9; --accent-hover: #155e75; --danger-ink: #450a0a; --accent-text: #67e8f9;
   --accent-ink: #ffffff; --tag-text: #a5f3fc;
   --ok: #34d399; --warn: #fbbf24; --danger: #fda4af; --danger-line: #7f2d3d;
   --focus: #f59e0b; --navy: #e2f6f8; --teal: #2dd4bf; --cyan: #22d3ee;

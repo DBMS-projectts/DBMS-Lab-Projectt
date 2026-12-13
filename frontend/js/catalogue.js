@@ -189,7 +189,9 @@ function renderChips() {
   wireChipBar();
   /* Keep the selected chip visible in the one-row scroller. */
   centerActiveChip();
-  requestAnimationFrame(syncChipBar);
+  if (typeof window.requestAnimationFrame === "function") {
+    window.requestAnimationFrame(syncChipBar);
+  } else syncChipBar();
 }
 
 async function renderHeroStats() {
@@ -436,9 +438,17 @@ function bookCard(book) {
     if (hasTextSelection()) return;
     openBookDetail(book);
   });
+  /* The title is a real button so keyboard users can open Details
+     (the whole-card click is mouse-only). */
+  const titleButton = el("button", "book-title-button", book.title || "Untitled book");
+  titleButton.type = "button";
+  titleButton.setAttribute("aria-label", "Details for " + (book.title || "Untitled book"));
+  titleButton.addEventListener("click", () => openBookDetail(book));
+  const heading = el("h3");
+  heading.append(titleButton);
   card.append(
     el("span", "tag", book.categoryName || "Library book"),
-    el("h3", null, book.title || "Untitled book"),
+    heading,
     el("p", "book-author", "Author: " + (Array.isArray(book.authors) && book.authors.length
       ? book.authors.map(author => author.name).join(", ") : "Not specified")),
     el("p", "book-isbn", "ISBN: " + (book.isbn || "Not available")),
@@ -634,6 +644,7 @@ export async function loadBooks(attempt = 0) {
     renderBooks();
   } catch (error) {
     if (seq !== loadSeq) return;
+    console.error("Catalogue load failed:", error);
     books = [];
     totalBooks = 0;
     $("book-list").replaceChildren();

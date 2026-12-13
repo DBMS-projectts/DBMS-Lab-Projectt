@@ -3,7 +3,7 @@
    authorized by the backend; this page only renders what staff may do. */
 import { api, apiBlob } from "./api.js";
 import { isStaff, state } from "./state.js";
-import { $, actionButton, downloadBlob, el, orDash, setText, showToast, textRow } from "./ui.js";
+import { $, actionButton, downloadBlob, el, orDash, setText, showToast, textRow, withBusy, withBusyButton } from "./ui.js";
 
 const REPORT_LABELS = {
   "inventory": "Available books", "borrowing-history": "Borrowing history",
@@ -47,7 +47,7 @@ async function refreshCirculation() {
   if (!isStaff()) { section.hidden = true; return; }
   section.hidden = false;
   try {
-    const requests = await api("/borrow-requests").catch(() => []);
+    const requests = await api("/borrow-requests");
     const pending = requests.filter(r => r.status === "PENDING");
     setDeskCount("desk-requests-count", pending.length);
     setTableEmpty("desk-requests-body", "desk-requests-empty", requests.length === 0);
@@ -57,9 +57,9 @@ async function refreshCirculation() {
         orDash(request.requestedAt), request.status]);
       const cell = document.createElement("td");
       if (request.status === "PENDING") cell.append(
-        actionButton("Approve & issue", () => decideRequest(request.id, "approve")),
+        actionButton("Approve & issue", event => decideRequest(request.id, "approve", event.currentTarget)),
         document.createTextNode(" "),
-        actionButton("Reject", () => decideRequest(request.id, "reject")));
+        actionButton("Reject", event => decideRequest(request.id, "reject", event.currentTarget)));
       row.append(cell); return row;
     });
   } catch (error) {
@@ -80,9 +80,9 @@ async function refreshCirculation() {
       ]);
       const cell = document.createElement("td");
       cell.append(
-        actionButton("Return", () => deskReturn(loan.id)),
+        actionButton("Return", event => deskReturn(loan.id, event.currentTarget)),
         document.createTextNode(" "),
-        actionButton("Renew", () => deskRenew(loan.id)));
+        actionButton("Renew", event => deskRenew(loan.id, event.currentTarget)));
       row.append(cell);
       return row;
     });
@@ -115,9 +115,9 @@ async function refreshCirculation() {
         amount.setAttribute("aria-label", "Payment amount for fine " + loan.fineId);
         cell.append(
           amount, document.createTextNode(" "),
-          actionButton("Pay cash", () => payReturnedFine(loan, amount)),
+          actionButton("Pay cash", event => payReturnedFine(loan, amount, event.currentTarget)),
           document.createTextNode(" "),
-          actionButton("Waive", () => waiveReturnedFine(loan.fineId)));
+          actionButton("Waive", event => waiveReturnedFine(loan.fineId, event.currentTarget)));
       }
       row.append(cell);
       return row;
@@ -177,20 +177,23 @@ function renderTracking() {
       orDash(loan.issueDate), orDash(loan.dueDate), orDash(loan.returnDate),
       loan.trackingStatus, loan.fineText]);
     const cell = document.createElement("td");
-    if (loan.trackingStatus !== "RETURNED") cell.append(actionButton("Return", () => deskReturn(loan.id)));
+    if (loan.trackingStatus !== "RETURNED") cell.append(actionButton("Return", event => deskReturn(loan.id, event.currentTarget)));
     row.append(cell); return row;
   });
 }
 
-async function decideRequest(id, decision) {
+async function decideRequest(id, decision, button) {
+  return withBusyButton(button, async () => {
   try {
     await api("/borrow-requests/" + id + "/" + decision, { method: "POST" });
     showToast(decision === "approve" ? "Request approved and book issued." : "Request rejected.");
     await refreshCirculation();
   } catch (error) { setText($("circulation-message"), "Request update failed: " + error.message); }
+  });
 }
 
-async function deskReturn(id) {
+async function deskReturn(id, button) {
+  return withBusyButton(button, async () => {
   try {
     const result = await api("/borrowings/" + id + "/return", { method: "POST" });
     showToast(result.fineAmount > 0
@@ -198,14 +201,17 @@ async function deskReturn(id) {
       : "Returned with no fine.");
     await refreshCirculation();
   } catch (error) { setText($("circulation-message"), "Return failed: " + error.message); }
+  });
 }
 
-async function deskRenew(id) {
+async function deskRenew(id, button) {
+  return withBusyButton(button, async () => {
   try {
     const result = await api("/borrowings/" + id + "/renew", { method: "POST" });
     showToast("Renewed. New due date: " + (result.due_date ?? result.dueDate) + ".");
     await refreshCirculation();
   } catch (error) { setText($("circulation-message"), "Renew failed: " + error.message); }
+  });
 }
 
 async function deskIssue(event) {
@@ -252,9 +258,9 @@ async function loadFines() {
         amount.setAttribute("aria-label", "Payment amount for fine " + fine.fine_id);
         cell.append(
           amount, document.createTextNode(" "),
-          actionButton("Pay cash", () => payFine(fine, amount)),
+          actionButton("Pay cash", event => payFine(fine, amount, event.currentTarget)),
           document.createTextNode(" "),
-          actionButton("Waive", () => waiveFine(fine.fine_id)));
+          actionButton("Waive", event => waiveFine(fine.fine_id, event.currentTarget)));
       }
       row.append(cell);
       return row;
@@ -262,7 +268,8 @@ async function loadFines() {
   } catch (error) { setText($("circulation-message"), "Fine lookup failed: " + error.message); }
 }
 
-async function payFine(fine, amountInput) {
+async function payFine(fine, amountInput, button) {
+  return withBusyButton(button, async () => {
   const amount = Number(amountInput.value);
   if (!(amount > 0) || amount > Number(fine.balance_due)) {
     setText($("circulation-message"),
@@ -277,9 +284,11 @@ async function payFine(fine, amountInput) {
       ", balance due: " + result.balanceDue + " BDT.");
     await loadFines();
   } catch (error) { setText($("circulation-message"), "Payment failed: " + error.message); }
+  });
 }
 
-async function waiveFine(fineId) {
+async function waiveFine(fineId, button) {
+  return withBusyButton(button, async () => {
   const reason = window.prompt("Reason for waiving this fine (required):");
   if (!reason || !reason.trim()) {
     setText($("circulation-message"), "Waiver cancelled: a reason is required.");
@@ -292,9 +301,11 @@ async function waiveFine(fineId) {
     showToast("Fine waived. Status: " + (result.fineStatus || result.status) + ".");
     await loadFines();
   } catch (error) { setText($("circulation-message"), "Waiver failed: " + error.message); }
+  });
 }
 
-async function payReturnedFine(loan, amountInput) {
+async function payReturnedFine(loan, amountInput, button) {
+  return withBusyButton(button, async () => {
   const amount = Number(amountInput.value);
   if (!(amount > 0) || amount > Number(loan.fineBalance)) {
     setText($("circulation-message"),
@@ -310,9 +321,11 @@ async function payReturnedFine(loan, amountInput) {
     await refreshCirculation();
     await loadFines();
   } catch (error) { setText($("circulation-message"), "Payment failed: " + error.message); }
+  });
 }
 
-async function waiveReturnedFine(fineId) {
+async function waiveReturnedFine(fineId, button) {
+  return withBusyButton(button, async () => {
   const reason = window.prompt("Reason for waiving this fine (required):");
   if (!reason || !reason.trim()) {
     setText($("circulation-message"), "Waiver cancelled: a reason is required.");
@@ -326,6 +339,7 @@ async function waiveReturnedFine(fineId) {
     await refreshCirculation();
     await loadFines();
   } catch (error) { setText($("circulation-message"), "Waiver failed: " + error.message); }
+  });
 }
 
 async function viewReport() {
@@ -367,12 +381,19 @@ export function initCirculation() {
      not an empty table. The first lookup/view swaps them. */
   $("desk-fines-body").closest(".table-scroll").hidden = true;
   $("report-body").closest(".table-scroll").hidden = true;
-  $("issue-form").addEventListener("submit", deskIssue);
+  $("issue-form").addEventListener("submit", event => { event.preventDefault(); withBusy(event.currentTarget, () => deskIssue(event)); });
   $("tracking-search")?.addEventListener("input", renderTracking);
   $("tracking-filter")?.addEventListener("change", renderTracking);
-  $("fine-lookup-form").addEventListener("submit", fineLookup);
+  $("fine-lookup-form").addEventListener("submit", event => { event.preventDefault(); withBusy(event.currentTarget, () => fineLookup(event)); });
   window.addEventListener("hashchange", () => {
-    if ((window.location.hash === "#/reports" || window.location.hash === "#/studentreports") && isStaff()) loadReportTypes();
+    if (!isStaff()) return;
+    if (window.location.hash === "#/reports" || window.location.hash === "#/studentreports") loadReportTypes();
+    /* The desk queue must be fresh when staff open it: a student may
+       have sent a borrow request after the admin signed in, and the
+       queue previously only loaded on login - so new requests never
+       appeared until a full reload/relogin. */
+    if (["#/circulation", "#/fines", "#/reports", "#/studentreports"]
+        .includes(window.location.hash)) refreshCirculation();
   });
   $("report-view").addEventListener("click", viewReport);
   $("report-download").addEventListener("click", downloadReport);

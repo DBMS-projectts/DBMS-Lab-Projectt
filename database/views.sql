@@ -3,7 +3,7 @@ USE lims_db;
 CREATE OR REPLACE VIEW vw_available_books AS
 SELECT b.book_id, b.isbn, b.title, c.category_name,
        COUNT(bc.copy_id) AS total_copies,
-       SUM(CASE WHEN bc.copy_status = 'AVAILABLE' THEN 1 ELSE 0 END) AS available_copies
+       SUM(CASE WHEN bc.copy_status = 'AVAILABLE' AND bc.condition_status <> 'DAMAGED' THEN 1 ELSE 0 END) AS available_copies
 FROM books b
 JOIN categories c ON c.category_id = b.category_id
 LEFT JOIN book_copies bc ON bc.book_id = b.book_id

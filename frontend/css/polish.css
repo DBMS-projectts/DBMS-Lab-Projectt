@@ -193,12 +193,12 @@ body > .back-to-top:active { transform: translate(-50%, 2px); }
    themes.css glass header made sepia header cream while home.css nav
    text stayed white (invisible); hero overlay was hardcoded emerald
    in every theme (green mismatch in sepia/purple/midnight). */
-:root { --hero-rgb: 10 110 82; --hero-accent-a: #6ee7b7; --hero-accent-b: #34d399; --stats-tint: #0f766e; --stats-edge: #d97706; }
-html[data-theme="dark"] { --hero-rgb: 7 19 14; --hero-accent-a: #6ee7b7; --hero-accent-b: #34d399; }
-html[data-theme="midnight"] { --hero-rgb: 6 13 34; --hero-accent-a: #93c5fd; --hero-accent-b: #38bdf8; }
-html[data-theme="sepia"] { --hero-rgb: 61 40 18; --hero-accent-a: #f5c86b; --hero-accent-b: #e8a33d; --stats-tint: #5b3a1a; --stats-edge: #b07a2a; }
-html[data-theme="purple"] { --hero-rgb: 23 11 51; --hero-accent-a: #c4b5fd; --hero-accent-b: #e879f9; }
-html[data-theme="ocean"] { --hero-rgb: 3 40 48; --hero-accent-a: #67e8f9; --hero-accent-b: #2dd4bf; }
+:root { --hero-rgb: 3 43 32; --hero-accent-a: #6ee7b7; --hero-accent-b: #34d399; --hero-great: #6ee7b7; --stats-tint: #0f766e; --stats-edge: #d97706; }
+html[data-theme="dark"] { --hero-rgb: 7 19 14; --hero-accent-a: #6ee7b7; --hero-accent-b: #34d399; --hero-great: #6ee7b7; }
+html[data-theme="midnight"] { --hero-rgb: 6 13 34; --hero-accent-a: #93c5fd; --hero-accent-b: #38bdf8; --hero-great: #93c5fd; }
+html[data-theme="sepia"] { --hero-rgb: 61 40 18; --hero-accent-a: #f5c86b; --hero-accent-b: #e8a33d; --stats-tint: #5b3a1a; --stats-edge: #b07a2a; --hero-great: #fcd34d; }
+html[data-theme="purple"] { --hero-rgb: 23 11 51; --hero-accent-a: #c4b5fd; --hero-accent-b: #e879f9; --hero-great: #d8b4fe; }
+html[data-theme="ocean"] { --hero-rgb: 3 40 48; --hero-accent-a: #67e8f9; --hero-accent-b: #2dd4bf; --hero-great: #67e8f9; }
 html[data-theme] .topbar { background: var(--header-bg); }
 .topbar .app-nav a { color: rgba(255,255,255,.92); }
 .topbar .app-nav .nav-submenu { background: var(--surface); border-color: var(--line-panel); }
@@ -207,7 +207,7 @@ html[data-theme] .topbar { background: var(--header-bg); }
 .topbar .app-nav .nav-submenu a:focus-visible { background: var(--surface-hover); color: var(--accent-text); }
 .hero::before {
   background:
-    linear-gradient(90deg, rgb(var(--hero-rgb) / .93) 0%, rgb(var(--hero-rgb) / .86) 38%, rgb(var(--hero-rgb) / .42) 62%, rgb(var(--hero-rgb) / .08) 100%),
+    linear-gradient(90deg, rgb(var(--hero-rgb) / .96) 0%, rgb(var(--hero-rgb) / .92) 45%, rgb(var(--hero-rgb) / .86) 62%, rgb(var(--hero-rgb) / .35) 82%, rgb(var(--hero-rgb) / .08) 100%),
     linear-gradient(0deg, rgb(var(--hero-rgb) / .45), transparent 45%);
 }
 .hero h1 span { background: linear-gradient(100deg, var(--hero-accent-a), var(--hero-accent-b) 45%, #f5c86b); -webkit-background-clip: text; background-clip: text; }
@@ -216,7 +216,7 @@ html[data-theme] .topbar { background: var(--header-bg); }
               radial-gradient(circle at 85% 110%, color-mix(in srgb, var(--accent) 35%, transparent), transparent 45%);
 }
 @media (max-width: 600px) {
-  .hero::before { background: linear-gradient(180deg, rgb(var(--hero-rgb) / .88), rgb(var(--hero-rgb) / .72) 65%, rgb(var(--hero-rgb) / .55)); }
+  .hero::before { background: linear-gradient(180deg, rgb(var(--hero-rgb) / .94), rgb(var(--hero-rgb) / .90) 65%, rgb(var(--hero-rgb) / .78)); }
 }
 
 /* --- Stats bar: deep library gradient, not white -------------------

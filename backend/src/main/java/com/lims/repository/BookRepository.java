@@ -31,10 +31,10 @@ public interface BookRepository extends JpaRepository<Book, Long> {
     @Query("""
         SELECT DISTINCT b FROM Book b
         LEFT JOIN b.authors a
-        WHERE (:search IS NULL OR LOWER(b.title) LIKE LOWER(CONCAT('%', :search, '%'))
-               OR LOWER(b.isbn) LIKE LOWER(CONCAT('%', :search, '%'))
-               OR LOWER(a.name) LIKE LOWER(CONCAT('%', :search, '%')))
-          AND (:author IS NULL OR LOWER(a.name) LIKE LOWER(CONCAT('%', :author, '%')))
+        WHERE (:search IS NULL OR LOWER(b.title) LIKE LOWER(CONCAT('%', :search, '%')) ESCAPE '!'
+               OR LOWER(b.isbn) LIKE LOWER(CONCAT('%', :search, '%')) ESCAPE '!'
+               OR LOWER(a.name) LIKE LOWER(CONCAT('%', :search, '%')) ESCAPE '!')
+          AND (:author IS NULL OR LOWER(a.name) LIKE LOWER(CONCAT('%', :author, '%')) ESCAPE '!')
           AND (:isbn IS NULL OR REPLACE(REPLACE(b.isbn, '-', ''), ' ', '') = :isbn)
           AND (:categoryId IS NULL OR b.category.id = :categoryId)
           AND (:publisherId IS NULL OR b.publisher.id = :publisherId)
@@ -48,10 +48,10 @@ public interface BookRepository extends JpaRepository<Book, Long> {
     @Query("""
         SELECT DISTINCT b FROM Book b
         LEFT JOIN b.authors a
-        WHERE (:search IS NULL OR LOWER(b.title) LIKE LOWER(CONCAT('%', :search, '%'))
-               OR LOWER(b.isbn) LIKE LOWER(CONCAT('%', :search, '%'))
-               OR LOWER(a.name) LIKE LOWER(CONCAT('%', :search, '%')))
-          AND (:author IS NULL OR LOWER(a.name) LIKE LOWER(CONCAT('%', :author, '%')))
+        WHERE (:search IS NULL OR LOWER(b.title) LIKE LOWER(CONCAT('%', :search, '%')) ESCAPE '!'
+               OR LOWER(b.isbn) LIKE LOWER(CONCAT('%', :search, '%')) ESCAPE '!'
+               OR LOWER(a.name) LIKE LOWER(CONCAT('%', :search, '%')) ESCAPE '!')
+          AND (:author IS NULL OR LOWER(a.name) LIKE LOWER(CONCAT('%', :author, '%')) ESCAPE '!')
           AND (:isbn IS NULL OR REPLACE(REPLACE(b.isbn, '-', ''), ' ', '') = :isbn)
           AND (:categoryId IS NULL OR b.category.id = :categoryId)
           AND (:publisherId IS NULL OR b.publisher.id = :publisherId)
@@ -66,14 +66,14 @@ public interface BookRepository extends JpaRepository<Book, Long> {
     @Query("""
         SELECT DISTINCT b FROM Book b
         LEFT JOIN b.authors a
-        WHERE (:search IS NULL OR LOWER(b.title) LIKE LOWER(CONCAT('%', :search, '%'))
-               OR LOWER(b.isbn) LIKE LOWER(CONCAT('%', :search, '%'))
-               OR LOWER(a.name) LIKE LOWER(CONCAT('%', :search, '%')))
-          AND (:author IS NULL OR LOWER(a.name) LIKE LOWER(CONCAT('%', :author, '%')))
+        WHERE (:search IS NULL OR LOWER(b.title) LIKE LOWER(CONCAT('%', :search, '%')) ESCAPE '!'
+               OR LOWER(b.isbn) LIKE LOWER(CONCAT('%', :search, '%')) ESCAPE '!'
+               OR LOWER(a.name) LIKE LOWER(CONCAT('%', :search, '%')) ESCAPE '!')
+          AND (:author IS NULL OR LOWER(a.name) LIKE LOWER(CONCAT('%', :author, '%')) ESCAPE '!')
           AND (:isbn IS NULL OR REPLACE(REPLACE(b.isbn, '-', ''), ' ', '') = :isbn)
           AND (:categoryId IS NULL OR b.category.id = :categoryId)
           AND (:publisherId IS NULL OR b.publisher.id = :publisherId)
-          AND EXISTS (SELECT c FROM BookCopy c WHERE c.book = b AND c.copyStatus = 'AVAILABLE')
+          AND EXISTS (SELECT c FROM BookCopy c WHERE c.book = b AND c.copyStatus = 'AVAILABLE' AND c.conditionStatus <> 'DAMAGED')
         """)
     List<Book> searchAvailableBooks(@Param("search") String search,
                                     @Param("author") String author,
@@ -84,14 +84,14 @@ public interface BookRepository extends JpaRepository<Book, Long> {
     @Query("""
         SELECT DISTINCT b FROM Book b
         LEFT JOIN b.authors a
-        WHERE (:search IS NULL OR LOWER(b.title) LIKE LOWER(CONCAT('%', :search, '%'))
-               OR LOWER(b.isbn) LIKE LOWER(CONCAT('%', :search, '%'))
-               OR LOWER(a.name) LIKE LOWER(CONCAT('%', :search, '%')))
-          AND (:author IS NULL OR LOWER(a.name) LIKE LOWER(CONCAT('%', :author, '%')))
+        WHERE (:search IS NULL OR LOWER(b.title) LIKE LOWER(CONCAT('%', :search, '%')) ESCAPE '!'
+               OR LOWER(b.isbn) LIKE LOWER(CONCAT('%', :search, '%')) ESCAPE '!'
+               OR LOWER(a.name) LIKE LOWER(CONCAT('%', :search, '%')) ESCAPE '!')
+          AND (:author IS NULL OR LOWER(a.name) LIKE LOWER(CONCAT('%', :author, '%')) ESCAPE '!')
           AND (:isbn IS NULL OR REPLACE(REPLACE(b.isbn, '-', ''), ' ', '') = :isbn)
           AND (:categoryId IS NULL OR b.category.id = :categoryId)
           AND (:publisherId IS NULL OR b.publisher.id = :publisherId)
-          AND EXISTS (SELECT c FROM BookCopy c WHERE c.book = b AND c.copyStatus = 'AVAILABLE')
+          AND EXISTS (SELECT c FROM BookCopy c WHERE c.book = b AND c.copyStatus = 'AVAILABLE' AND c.conditionStatus <> 'DAMAGED')
         """)
     Page<Book> searchAvailableBooks(@Param("search") String search,
                                     @Param("author") String author,

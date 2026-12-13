@@ -46,7 +46,8 @@ class MailServiceTest {
     @Mock private JavaMailSender sender;
 
     private MailService service(String host) {
-        return new MailService(provider, host, "library@iiuc.ac.bd", "", "");
+        return new MailService(provider, new org.springframework.mock.env.MockEnvironment(),
+            host, "library@iiuc.ac.bd", "", "");
     }
 
     private void stubSender() {
@@ -256,5 +257,30 @@ class MailServiceTest {
         });
         server.start();
         return server;
+    }
+
+    @Test
+    void prodProfileFailsFastWithoutMailTransport() {
+        var env = new org.springframework.mock.env.MockEnvironment();
+        env.setActiveProfiles("prod");
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+            () -> new MailService(provider, env, "", "noreply@rakibulhasan.cv", "", ""));
+        assertTrue(ex.getMessage().contains("RESEND_API_KEY"));
+    }
+
+    @Test
+    void prodProfileFailsFastWithDefaultMailFrom() {
+        var env = new org.springframework.mock.env.MockEnvironment();
+        env.setActiveProfiles("prod");
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+            () -> new MailService(provider, env, "", "no-reply@lims.local", "resend-key", ""));
+        assertTrue(ex.getMessage().contains("MAIL_FROM"));
+    }
+
+    @Test
+    void prodProfileStartsWithResendAndVerifiedFrom() {
+        var env = new org.springframework.mock.env.MockEnvironment();
+        env.setActiveProfiles("prod");
+        new MailService(provider, env, "", "noreply@rakibulhasan.cv", "resend-key", "");
     }
 }

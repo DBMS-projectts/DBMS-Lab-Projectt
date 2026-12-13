@@ -76,15 +76,23 @@
   .hero h1 span{animation:none;background-position:50% 0}
 }
 
-/* --- Great read original bright colour restore ---------------------
-   Pre-effect look: bright mint-to-gold gradient, solid and clear
-   over the green hero. Slow light band only, no dark green fill. */
+/* --- "great read." per-theme solid bright colour -------------------
+   One clear solid colour per theme (--hero-great in polish.css),
+   matched to the theme instead of a fixed gold/brown italic that
+   washed out over the light building slide. Only a slow, narrow
+   white light band sweeps through it; no blur/glow/drop-shadow.
+   Contrast verified for all 6 themes against the worst case (white
+   slide under the .86-minimum scrim behind the heading): every
+   theme is >= 4.5:1. No text-shadow: it would show through the
+   transparent clipped fill and muddy the glyphs. */
 .hero h1 span{
-  background:linear-gradient(100deg,#7ef0c1 0%,#a7f3d0 28%,#f5c86b 48%,#fff7d6 52%,#f5c86b 58%,#d9f99d 82%,#f5c86b 100%);
+  font-style:normal;
+  background:linear-gradient(100deg,var(--hero-great,#6ee7b7) 0%,var(--hero-great,#6ee7b7) 42%,#ffffff 50%,var(--hero-great,#6ee7b7) 58%,var(--hero-great,#6ee7b7) 100%);
   background-size:220% 100%;
   -webkit-background-clip:text;background-clip:text;
   -webkit-text-fill-color:transparent;color:transparent;
-  filter:drop-shadow(0 2px 6px rgba(0,0,0,.45));
+  filter:none;
+  text-shadow:none;
   animation:hero-light-sweep 9s ease-in-out infinite;
 }
 @media (prefers-reduced-motion:reduce){

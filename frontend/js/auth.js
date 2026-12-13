@@ -12,7 +12,7 @@
 import { api, probeLogin, toBasicToken, setToken, clearToken, hasToken, ApiError } from "./api.js";
 import { emit, on } from "./events.js";
 import { state } from "./state.js";
-import { $, setText, openDialog, closeDialog, showToast } from "./ui.js";
+import { $, setText, openDialog, closeDialog, showToast, withBusy, withBusyButton } from "./ui.js";
 
 export const PANELS = {
   student: { label: "Student", roles: ["STUDENT", "GENERAL", "MEMBER"] },
@@ -341,8 +341,23 @@ function wirePasswordTools() {
 }
 
 export async function initAuth() {
-  document.querySelectorAll(".auth-tab").forEach(tab =>
-    tab.addEventListener("click", () => selectPanel(tab.dataset.panel)));
+  const tabs = [...document.querySelectorAll(".auth-tab")];
+  tabs.forEach((tab, index) => {
+    tab.addEventListener("click", () => selectPanel(tab.dataset.panel));
+    /* Tablist keyboard pattern: arrows move between panels (wrapping),
+       Home/End jump to the ends; selection follows focus. */
+    tab.addEventListener("keydown", event => {
+      let next = null;
+      if (event.key === "ArrowRight") next = tabs[(index + 1) % tabs.length];
+      else if (event.key === "ArrowLeft") next = tabs[(index - 1 + tabs.length) % tabs.length];
+      else if (event.key === "Home") next = tabs[0];
+      else if (event.key === "End") next = tabs[tabs.length - 1];
+      if (!next) return;
+      event.preventDefault();
+      selectPanel(next.dataset.panel);
+      next.focus();
+    });
+  });
   $("sign-in-button").addEventListener("click", openAuthDialog);
   $("auth-close").addEventListener("click", () => closeDialog($("auth-dialog")));
   /* Backdrop click closes, but only when the press also started on the
@@ -356,14 +371,14 @@ export async function initAuth() {
     if (authBackdropPress && event.target === event.currentTarget) closeDialog($("auth-dialog"));
     authBackdropPress = false;
   });
-  $("login-form").addEventListener("submit", submitLogin);
+  $("login-form").addEventListener("submit", event => { event.preventDefault(); withBusy(event.currentTarget, () => submitLogin(event)); });
   $("show-register").addEventListener("click", () => showAuthForm("register"));
   $("show-forgot").addEventListener("click", () => showAuthForm("forgot"));
   document.querySelectorAll(".back-to-login").forEach(button =>
     button.addEventListener("click", () => showAuthForm("login")));
-  $("register-request-form").addEventListener("submit", submitRegisterRequest);
-  $("register-code-form").addEventListener("submit", submitRegisterVerify);
-  $("register-resend").addEventListener("click", resendRegisterCode);
+  $("register-request-form").addEventListener("submit", event => { event.preventDefault(); withBusy(event.currentTarget, () => submitRegisterRequest(event)); });
+  $("register-code-form").addEventListener("submit", event => { event.preventDefault(); withBusy(event.currentTarget, () => submitRegisterVerify(event)); });
+  $("register-resend").addEventListener("click", event => withBusyButton(event.currentTarget, resendRegisterCode));
   $("register-change-email").addEventListener("click", changeRegisterEmail);
   const registerCodeInput = $("register-code-form").elements.code;
   registerCodeInput.addEventListener("input", () => {
@@ -382,9 +397,9 @@ export async function initAuth() {
     showAuthForm("forgot");
     $("forgot-request-form").elements.email.value = registerExistsEmail;
   });
-  $("forgot-request-form").addEventListener("submit", submitForgotRequest);
-  $("forgot-reset-form").addEventListener("submit", submitForgotReset);
-  $("forgot-resend").addEventListener("click", resendForgotCode);
+  $("forgot-request-form").addEventListener("submit", event => { event.preventDefault(); withBusy(event.currentTarget, () => submitForgotRequest(event)); });
+  $("forgot-reset-form").addEventListener("submit", event => { event.preventDefault(); withBusy(event.currentTarget, () => submitForgotReset(event)); });
+  $("forgot-resend").addEventListener("click", event => withBusyButton(event.currentTarget, resendForgotCode));
   $("logout-button").addEventListener("click", () => { clearToken(); showLoggedOut(); });
   /* Facebook-style account chip: the menu opens on click and closes on
      an outside click or navigation. */
