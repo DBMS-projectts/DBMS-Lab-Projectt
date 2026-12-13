@@ -55,8 +55,15 @@ public class BorrowRequestController {
                         WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'D%' THEN 'DIS' END)
                    AS departmentCode,
                d.department_name AS departmentName,
-               sr.batch AS batch, sr.academic_session AS academicSession,
-               sr.admission_year AS admissionYear, mt.type_name AS memberType,
+               COALESCE(sr.batch, CASE WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) REGEXP '^[A-Z]{1,3}[0-9]{6}$'
+                   THEN CONCAT(CASE WHEN SUBSTRING(RIGHT(UPPER(SUBSTRING_INDEX(u.email,'@',1)),6),3,1)='1'
+                                    THEN 'Spring ' ELSE 'Autumn ' END,
+                               2000 + LEFT(RIGHT(UPPER(SUBSTRING_INDEX(u.email,'@',1)),6),2)) END) AS batch,
+               COALESCE(sr.academic_session, CASE WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) REGEXP '^[A-Z]{1,3}[0-9]{6}$'
+                   THEN CASE WHEN SUBSTRING(RIGHT(UPPER(SUBSTRING_INDEX(u.email,'@',1)),6),3,1)='1'
+                             THEN 'Spring' ELSE 'Autumn' END END) AS academicSession,
+               COALESCE(sr.admission_year, CASE WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) REGEXP '^[A-Z]{1,3}[0-9]{6}$'
+                   THEN 2000 + LEFT(RIGHT(UPPER(SUBSTRING_INDEX(u.email,'@',1)),6),2) END) AS admissionYear, mt.type_name AS memberType,
                m.membership_status AS membershipStatus,
                br.book_id AS bookId, b.title AS bookTitle, b.isbn AS isbn,
                (SELECT COUNT(*) FROM book_copies bc WHERE bc.book_id = br.book_id
