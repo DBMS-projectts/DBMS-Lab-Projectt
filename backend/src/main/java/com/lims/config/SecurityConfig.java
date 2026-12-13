@@ -94,6 +94,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/reservations",
                     "/api/reservations/queue/**", "/api/reservations/ready").hasAnyRole(STAFF)
 
+                // Members renew their own loans (controller enforces ownership).
+                .requestMatchers(HttpMethod.POST, "/api/borrowings/my/*/renew").authenticated()
                 // Only staff may issue, renew, return, record payments, or waive fines.
                 .requestMatchers(HttpMethod.POST,
                     "/api/borrowings/issue", "/api/borrowings/*/renew", "/api/borrowings/*/return")

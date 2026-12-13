@@ -69,13 +69,22 @@ function loanRow(loan, dateField) {
   const statusCell = document.createElement("td");
   statusCell.append(el("span", badgeClass, badgeText));
   row.append(statusCell);
-  row.append(el("td", null, (loan.renewalCount ?? 0) + " of " + MAX_RENEWALS));
+  const used = loan.renewalCount ?? 0;
+  row.append(el("td", null, used + " of " + MAX_RENEWALS +
+    " (" + Math.max(MAX_RENEWALS - used, 0) + " left)"));
   if (!loan.returnDate) {
     /* Accruing fine grows automatically each overdue day; the final fine
        is assessed when the book is returned. */
     row.append(el("td", null, Number(loan.accruingFine) > 0
       ? loan.accruingFine + " BDT so far (finalized on return)"
       : "0 BDT"));
+    const actionCell = document.createElement("td");
+    const days = daysUntil(loan.dueDate);
+    if (used >= MAX_RENEWALS) actionCell.append(el("span", null, "No renewals left"));
+    else if (days !== null && days < 0) actionCell.append(el("span", null, "Overdue — return first"));
+    else actionCell.append(actionButton(
+      "Renew (" + (MAX_RENEWALS - used) + " left)", () => renewMyLoan(loan.id)));
+    row.append(actionCell);
   }
   return row;
 }
@@ -208,6 +217,14 @@ async function refreshMyLibrary() {
   } catch (_) {
     fillMemberTable("my-history-body", "history-empty", [], loan => loanRow(loan, "returnDate"));
   }
+}
+
+async function renewMyLoan(id) {
+  try {
+    await api("/borrowings/my/" + id + "/renew", { method: "POST" });
+    showToast("Book renewed. New due date is in My Loans.");
+    await refreshMyLibrary();
+  } catch (error) { setText($("my-library-message"), "Renew failed: " + error.message); }
 }
 
 async function cancelBorrowRequest(id) {
