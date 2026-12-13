@@ -5,7 +5,7 @@ const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const js = readFileSync(new URL("../js/circulation.js", import.meta.url), "utf8");
 
 test("circulation tables show evaluation data columns", () => {
-  for (const h of ["Student ID", "Department", "Batch / Session", "Contact", "Copies available", "Requested (Dhaka)",
+  for (const h of ["Student ID", "Department", "Batch / Type", "Contact", "Book / Copies", "Requested / Decided (Dhaka)",
     "Loan / overdue", "Days left / overdue", "Renewals"])
     assert.ok(html.includes(h), h);
   assert.ok(!html.includes("Student ID / Dept"), "ID and department are separate columns");
@@ -45,4 +45,13 @@ test("student details derived from IIUC email prefix fallback", () => {
   const css = readFileSync(new URL("../css/mobile-fix.css", import.meta.url), "utf8");
   assert.match(css, /\.desk-card \{ width: 100%; max-width: 100%; margin-inline: 0/);
   assert.match(css, /#desk-requests-body td:last-child \.btn \{ display: block; width: 100%/);
+});
+
+test("borrow requests 9 columns, colgroup, no header overlap", () => {
+  assert.match(html, /requests-table/);
+  assert.equal((html.match(/<col style=/g) || []).length >= 9, true);
+  assert.ok(!html.includes("<th scope=\"col\">Copies available</th>"));
+  const css = readFileSync(new URL("../css/mobile-fix.css", import.meta.url), "utf8");
+  assert.match(css, /\.requests-table th \{ white-space: normal/);
+  assert.match(css, /#desk-requests-body td:last-child \.btn \{ white-space: normal/);
 });
