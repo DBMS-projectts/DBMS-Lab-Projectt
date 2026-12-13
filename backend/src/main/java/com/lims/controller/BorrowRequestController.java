@@ -210,6 +210,10 @@ public class BorrowRequestController {
             WHERE br.request_id = ? FOR UPDATE
             """, id);
         if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Request not found: " + id);
+        if ("APPROVED".equals(String.valueOf(rows.get(0).get("request_status")))) {
+            /* Idempotent: double-click / retry after success is success. */
+            return Map.of("message", "Request already approved", "status", "APPROVED");
+        }
         if (!"PENDING".equals(String.valueOf(rows.get(0).get("request_status")))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Request is no longer pending");
         }

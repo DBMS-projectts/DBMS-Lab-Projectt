@@ -118,7 +118,8 @@ async function refreshCirculation() {
         fmtDateTime(request.requestedAt) + (request.decidedAt ? " · Decided " + fmtDateTime(request.decidedAt) +
           (request.decidedByName ? " by " + request.decidedByName : "") +
           (request.accessionNumber ? " · " + request.accessionNumber : "") : ""),
-        request.status]);
+        request.status === "PENDING" && (request.activeBorrowingId || issuedForRequest.has(request.id))
+          ? "ISSUED — click Approve" : request.status]);
       const cell = document.createElement("td");
       if (request.status === "PENDING") cell.append(
         actionButton("Approve", event => approveRequest(request, event.currentTarget)),
@@ -279,8 +280,12 @@ let approveTarget = null;
 const issuedForRequest = new Map();
 function approveRequest(request, button) {
   const studentId = studentField(request, "studentId") || "";
-  const isbn = request.availableAccession || request.isbn || "";
-  if (issuedForRequest.has(request.id) || request.activeBorrowingId) {
+  const alreadyIssued = issuedForRequest.has(request.id) || request.activeBorrowingId;
+  /* After issue, availableAccession points at a DIFFERENT copy (or none):
+     sending it made approve fail ISBN mismatch forever. Verify with the
+     book ISBN, which the backend matches against the issued loan. */
+  const isbn = alreadyIssued ? (request.isbn || "") : (request.availableAccession || request.isbn || "");
+  if (alreadyIssued) {
     return withBusyButton(button, async () => {
       try {
         await api("/borrow-requests/" + request.id + "/approve", {
@@ -340,7 +345,7 @@ async function deskIssue(event) {
       body: JSON.stringify({ memberLookup: String(data.get("memberLookup")).trim(),
         bookLookup: String(data.get("bookLookup")).trim() })
     });
-    showToast("Issued. Due date: " + (result.due_date ?? result.dueDate) + " (loan #" + (result.borrowing_id ?? result.id) + ").");
+    showToast((result.alreadyIssued ? "Already issued. Due date: " : "Issued. Due date: ") + (result.due_date ?? result.dueDate) + " (loan #" + (result.borrowing_id ?? result.id) + ").");
     if (approveTarget) {
       issuedForRequest.set(approveTarget.request.id, result.borrowing_id ?? result.id);
       showToast("Book issued. Now click Approve on the borrow request.");
