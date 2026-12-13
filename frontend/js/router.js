@@ -4,6 +4,7 @@
    screen only when its module allows it AND the route selects it. */
 import { on } from "./events.js";
 import { state, isStaff } from "./state.js";
+import { hasToken } from "./api.js";
 import { $, el, orDash, setText } from "./ui.js";
 
 const MEMBER_ROUTES = ["catalogue", "eresources", "loans", "reservations", "fines", "report", "profile"];
@@ -45,11 +46,17 @@ function routeViews(route) {
 }
 
 function allowedRoutes() {
+  /* Refresh with a saved session: auth (/auth/me) is still loading, so
+     state.me is null for a moment. Keep the hash route (e.g.
+     #/circulation) instead of flashing the guest homepage, then
+     bouncing back once auth resolves. Backend still enforces roles. */
+  if (!state.me && hasToken()) return [...STAFF_ROUTES, ...MEMBER_ROUTES];
   if (!state.me) return ["catalogue", "eresources"];
   return isStaff() ? STAFF_ROUTES : MEMBER_ROUTES;
 }
 
 function defaultRoute() {
+  if (!state.me && hasToken() && currentRoute()) return currentRoute();
   if (!state.me) return "catalogue";
   return isStaff() ? "circulation" : "loans";
 }

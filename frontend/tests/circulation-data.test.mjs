@@ -55,3 +55,10 @@ test("borrow requests 9 columns, colgroup, no header overlap", () => {
   assert.match(css, /\.requests-table th \{ white-space: normal/);
   assert.match(css, /#desk-requests-body td:last-child \.btn \{ white-space: normal/);
 });
+test("borrow cells wrap inside column; refresh keeps hash route", () => {
+  const css = readFileSync(new URL("../css/mobile-fix.css", import.meta.url), "utf8");
+  assert.match(css, /\.requests-table th, \.requests-table td \{[^}]*overflow-wrap: anywhere !important/);
+  assert.match(css, /\.requests-table th, \.requests-table td \{[^}]*min-width: 0 !important/);
+  const router = readFileSync(new URL("../js/router.js", import.meta.url), "utf8");
+  assert.match(router, /hasToken\(\)\) return \[\.\.\.STAFF_ROUTES, \.\.\.MEMBER_ROUTES\]/);
+});
