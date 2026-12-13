@@ -5,7 +5,11 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.data.mapping.PropertyReferenceException;
+import jakarta.validation.ConstraintViolationException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ResponseStatusException;
@@ -53,6 +57,29 @@ public class ApiExceptionHandler {
     public ProblemDetail handleInvalidSort(PropertyReferenceException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
             "Invalid sort property: '" + ex.getPropertyName() + "'");
+    }
+
+    /**
+     * Malformed client input - a non-numeric id/page/categoryId, a bad
+     * boolean, an unreadable JSON body or a missing required parameter -
+     * is a 400 with a readable detail, never an empty 401/500. (A request
+     * to a protected endpoint without credentials still gets its 401 from
+     * the security filter before MVC sees it.)
+     */
+    @ExceptionHandler({MethodArgumentTypeMismatchException.class,
+        HttpMessageNotReadableException.class,
+        MissingServletRequestParameterException.class,
+        ConstraintViolationException.class})
+    public ProblemDetail handleMalformedInput(Exception ex) {
+        String detail = "The request contains invalid input.";
+        if (ex instanceof MethodArgumentTypeMismatchException mismatch) {
+            detail = "Invalid value for '" + mismatch.getName() + "'.";
+        } else if (ex instanceof MissingServletRequestParameterException missing) {
+            detail = "Missing required parameter '" + missing.getParameterName() + "'.";
+        } else if (ex instanceof HttpMessageNotReadableException) {
+            detail = "The request body could not be read as valid JSON.";
+        }
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

@@ -436,9 +436,17 @@ function bookCard(book) {
     if (hasTextSelection()) return;
     openBookDetail(book);
   });
+  /* The title is a real button so keyboard users can open Details
+     (the whole-card click is mouse-only). */
+  const titleButton = el("button", "book-title-button", book.title || "Untitled book");
+  titleButton.type = "button";
+  titleButton.setAttribute("aria-label", "Details for " + (book.title || "Untitled book"));
+  titleButton.addEventListener("click", () => openBookDetail(book));
+  const heading = el("h3");
+  heading.append(titleButton);
   card.append(
     el("span", "tag", book.categoryName || "Library book"),
-    el("h3", null, book.title || "Untitled book"),
+    heading,
     el("p", "book-author", "Author: " + (Array.isArray(book.authors) && book.authors.length
       ? book.authors.map(author => author.name).join(", ") : "Not specified")),
     el("p", "book-isbn", "ISBN: " + (book.isbn || "Not available")),

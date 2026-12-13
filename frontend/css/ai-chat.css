@@ -8,7 +8,7 @@
   bottom: max(20px, env(safe-area-inset-bottom));
   z-index: 1200; white-space: nowrap;
   padding: 13px 20px; border: 0; border-radius: 999px;
-  background: linear-gradient(145deg, var(--accent), var(--accent-strong));
+  background: linear-gradient(145deg, var(--accent), var(--accent-hover));
   color: var(--accent-ink); font-weight: 700; cursor: pointer;
   box-shadow: var(--shadow-lg);
   transition: transform .15s ease, box-shadow .15s ease;
@@ -28,7 +28,7 @@
 .ai-panel[hidden] { display: none; }
 .ai-head {
   padding: 14px 16px; color: var(--accent-ink); font-weight: 700;
-  background: linear-gradient(145deg, var(--accent), var(--accent-strong));
+  background: linear-gradient(145deg, var(--accent), var(--accent-hover));
 }
 .ai-log { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 8px; background: var(--bg); }
 .ai-msg { max-width: 85%; padding: 9px 12px; border-radius: 14px; white-space: pre-wrap; line-height: 1.45; font-size: 14px; box-shadow: var(--shadow-sm); }
@@ -51,7 +51,7 @@
   padding: 10px 16px; border: 0; border-radius: var(--radius);
   background: var(--accent); color: var(--accent-ink); font-weight: 700; cursor: pointer;
 }
-.ai-form button:hover:not(:disabled) { background: var(--accent-strong); }
+.ai-form button:hover:not(:disabled) { background: var(--accent-hover); }
 .ai-form button:disabled { opacity: .6; cursor: wait; }
 .ai-panel :focus-visible, .ai-fab:focus-visible { outline: 2px solid var(--focus); }
 
@@ -60,13 +60,13 @@
   box-shadow: var(--shadow-sm);
   transition: background .15s ease, transform .15s ease, box-shadow .15s ease;
 }
-.btn:hover:not(:disabled) { background: var(--accent-strong); transform: translateY(-1px); box-shadow: var(--shadow-md); }
+.btn:hover:not(:disabled) { background: var(--accent-hover); transform: translateY(-1px); box-shadow: var(--shadow-md); }
 .btn:active:not(:disabled) { transform: translateY(0); }
 .btn-secondary { background: var(--surface); box-shadow: var(--shadow-sm); }
 .btn-secondary:hover:not(:disabled) { background: var(--surface-hover); }
 .btn-danger { background: rgba(180, 35, 58, .06); box-shadow: none; }
 .btn-danger:hover:not(:disabled) { background: rgba(180, 35, 58, .12); }
-.btn-danger-solid { background: var(--danger); color: #fff; }
+.btn-danger-solid { background: var(--danger); color: var(--danger-ink); }
 .btn-danger-solid:hover:not(:disabled) { background: #961d30; }
 .btn-ghost { background: var(--surface); }
 

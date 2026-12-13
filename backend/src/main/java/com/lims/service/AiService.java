@@ -323,7 +323,8 @@ public class AiService {
         List<Map<String, Object>> rows = jdbc.queryForList("""
             SELECT b.title, c.category_name, COALESCE(mb.borrow_count, 0) AS times_borrowed,
                    (SELECT COUNT(*) FROM book_copies x
-                     WHERE x.book_id = b.book_id AND x.copy_status = 'AVAILABLE') AS available_copies
+                     WHERE x.book_id = b.book_id AND x.copy_status = 'AVAILABLE'
+                       AND x.condition_status <> 'DAMAGED') AS available_copies
             FROM books b
             JOIN categories c ON c.category_id = b.category_id
             LEFT JOIN vw_most_borrowed_books mb ON mb.book_id = b.book_id

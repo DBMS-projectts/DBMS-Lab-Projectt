@@ -100,7 +100,9 @@
 
 /* ---- toasts ------------------------------------------------------------ */
 .toast-region {
-  position: fixed; right: 18px; bottom: 18px; z-index: 200;
+  /* Above the Ask Library AI button (bottom-right, z-index 1200) so a
+     toast never hides under it or covers it. */
+  position: fixed; right: 18px; bottom: 88px; z-index: 1250;
   display: flex; flex-direction: column; gap: 8px; max-width: min(360px, calc(100vw - 36px));
 }
 .toast {
@@ -200,6 +202,12 @@
 .book-grid .book:nth-child(3n+2) { border-top-color: var(--teal); }
 .book-grid .book:nth-child(3n)   { border-top-color: var(--gold); }
 .book h3 { font-size: 16px; margin: 0 0 12px; line-height: 1.4; }
+.book-title-button {
+  font: inherit; color: inherit; background: none; border: 0; padding: 0;
+  margin: 0; text-align: left; cursor: pointer;
+}
+.book-title-button:hover { color: var(--accent-text); text-decoration: underline; }
+.book-title-button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .book p { color: var(--text-soft); font-size: var(--fs-xs); margin: 5px 0; }
 .book .cover { width: 100%; height: 150px; object-fit: cover; border-radius: 9px; margin-bottom: 12px; background: #0b1a2e; }
 .book .btn-danger { margin-top: 12px; }

@@ -32,7 +32,9 @@ public interface BookCopyRepository extends JpaRepository<BookCopy, Long> {
 
     long countByBookId(Long bookId);
 
-    /** Batch copy counts for a list of books: rows of (bookId, copyStatus, count). */
-    @Query("SELECT c.book.id, c.copyStatus, COUNT(c) FROM BookCopy c WHERE c.book.id IN :bookIds GROUP BY c.book.id, c.copyStatus")
+    /** Batch copy counts: rows of (bookId, copyStatus, conditionStatus, count).
+        Condition is included because a DAMAGED-condition copy is never
+        lendable, even if its status still says AVAILABLE. */
+    @Query("SELECT c.book.id, c.copyStatus, c.conditionStatus, COUNT(c) FROM BookCopy c WHERE c.book.id IN :bookIds GROUP BY c.book.id, c.copyStatus, c.conditionStatus")
     List<Object[]> countGroupedByBookIds(@Param("bookIds") Collection<Long> bookIds);
 }

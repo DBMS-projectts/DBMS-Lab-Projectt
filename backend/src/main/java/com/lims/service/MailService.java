@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
@@ -69,7 +70,7 @@ public class MailService {
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Autowired
-    public MailService(ObjectProvider<JavaMailSender> mailSender,
+    public MailService(ObjectProvider<JavaMailSender> mailSender, Environment environment,
                        @Value("${spring.mail.host:}") String smtpHost,
                        @Value("${lims.mail.from:no-reply@lims.local}") String from,
                        @Value("${lims.mail.resend-api-key:}") String resendApiKey,
@@ -77,6 +78,26 @@ public class MailService {
         this(mailSender, smtpHost, from, resendApiKey, brevoApiKey,
             HttpClient.newBuilder().connectTimeout(HTTP_TIMEOUT).build(),
             RESEND_ENDPOINT, BREVO_ENDPOINT);
+        // Fail fast in production instead of silently dropping into dev
+        // console mode (codes in the server log, no email ever sent) when
+        // the mail env vars were not set on the host.
+        boolean prod = environment != null
+            && java.util.Arrays.asList(environment.getActiveProfiles()).contains("prod");
+        boolean hasTransport = isSet(resendApiKey) || isSet(brevoApiKey) || isSet(smtpHost);
+        if (prod && !hasTransport) {
+            throw new IllegalStateException(
+                "Production mail is not configured: set RESEND_API_KEY or "
+                    + "BREVO_API_KEY (and MAIL_FROM), or MAIL_HOST for SMTP");
+        }
+        if (prod && (from == null || from.isBlank() || from.endsWith("@lims.local"))) {
+            throw new IllegalStateException(
+                "Production MAIL_FROM is not configured: set MAIL_FROM to a "
+                    + "verified sender address");
+        }
+    }
+
+    private static boolean isSet(String value) {
+        return value != null && !value.isBlank();
     }
 
     // Package-private so tests can point the HTTP transports at local stubs.

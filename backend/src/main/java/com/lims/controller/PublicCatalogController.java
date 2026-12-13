@@ -76,7 +76,8 @@ public class PublicCatalogController {
             : "LOWER(c.category_name) NOT LIKE 'e-%'";
         return jdbc.queryForMap(
             "SELECT COUNT(DISTINCT b.book_id) AS total_books,"
-            + " COALESCE(SUM(bc.copy_status = 'AVAILABLE'), 0) AS available_copies"
+            + " COALESCE(SUM(bc.copy_status = 'AVAILABLE'"
+            + " AND bc.condition_status <> 'DAMAGED'), 0) AS available_copies"
             + " FROM books b JOIN categories c ON c.category_id = b.category_id"
             + " LEFT JOIN book_copies bc ON bc.book_id = b.book_id"
             + " WHERE " + condition);

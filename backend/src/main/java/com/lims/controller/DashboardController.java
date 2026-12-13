@@ -31,6 +31,7 @@ public class DashboardController {
               (SELECT COUNT(*) FROM book_copies) AS totalCopies,
               (SELECT COUNT(*) FROM book_copies bc
                 WHERE bc.copy_status = 'AVAILABLE'
+                  AND bc.condition_status <> 'DAMAGED'
                   AND NOT EXISTS (SELECT 1 FROM borrowings br
                                   WHERE br.copy_id = bc.copy_id
                                     AND br.return_date IS NULL)) AS availableCopies,

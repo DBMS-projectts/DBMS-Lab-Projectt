@@ -45,10 +45,35 @@ export function actionButton(label, onClick) {
 /* Disable a form's submit buttons while an async action runs, so a double
    click cannot submit twice. */
 export async function withBusy(form, action) {
+  if (!form || form.dataset.busy === "true") return undefined;
+  form.dataset.busy = "true";
+  form.setAttribute("aria-busy", "true");
   const buttons = [...form.querySelectorAll('button[type="submit"]')];
+  const wasDisabled = buttons.map(button => button.disabled);
   buttons.forEach(button => { button.disabled = true; });
   try { return await action(); }
-  finally { buttons.forEach(button => { button.disabled = false; }); }
+  finally {
+    buttons.forEach((button, i) => { button.disabled = wasDisabled[i]; });
+    delete form.dataset.busy;
+    form.removeAttribute("aria-busy");
+  }
+}
+
+/* Same guard for a standalone action button (desk approve/return/pay,
+   resend-code links): disables the button and its row/form siblings for
+   the duration, so a double click cannot submit the action twice. */
+export async function withBusyButton(button, action) {
+  if (!button || button.disabled) return undefined;
+  const group = button.closest("td, form, .confirm-actions") || button.parentElement;
+  const buttons = group ? [...group.querySelectorAll("button")] : [button];
+  const wasDisabled = buttons.map(b => b.disabled);
+  buttons.forEach(b => { b.disabled = true; });
+  button.setAttribute("aria-busy", "true");
+  try { return await action(); }
+  finally {
+    buttons.forEach((b, i) => { b.disabled = wasDisabled[i]; });
+    button.removeAttribute("aria-busy");
+  }
 }
 
 /* Build a <tr> of text cells. */
@@ -108,7 +133,13 @@ export function confirmAction(message) {
     $("confirm-no").addEventListener("click", () => settle(false));
     dialog.addEventListener("cancel", () => settle(false));
   }
-  return new Promise(resolve => { confirmResolver = resolve; openDialog(dialog); });
+  return new Promise(resolve => {
+    confirmResolver = resolve;
+    openDialog(dialog);
+    /* Safe default: focus Cancel, so Enter/Space right after the dialog
+       opens can never trigger the destructive Yes. */
+    $("confirm-no")?.focus();
+  });
 }
 
 export function downloadBlob(blob, filename) {

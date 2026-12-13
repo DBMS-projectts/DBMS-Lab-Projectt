@@ -71,7 +71,10 @@ public class BookCopyController {
         BookCopy copy = new BookCopy();
         copy.setBook(book);
         copy.setAccessionNumber(accession);
-        copy.setCopyStatus("AVAILABLE");
+        // A copy created in DAMAGED condition must not start life as
+        // AVAILABLE: availability counts would promise a copy the issue
+        // procedure then refuses (the DAMAGED+AVAILABLE deadlock).
+        copy.setCopyStatus("DAMAGED".equals(condition) ? "DAMAGED" : "AVAILABLE");
         copy.setConditionStatus(condition);
         return toResponse(copies.save(copy));
     }
@@ -100,7 +103,13 @@ public class BookCopyController {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                 "Copy is currently on loan; its status is managed by the return flow");
         }
+        if ("AVAILABLE".equals(status) && "DAMAGED".equals(copy.getConditionStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Copy condition is DAMAGED; repair it by setting the condition "
+                    + "to GOOD or FAIR before making it available");
+        }
         copy.setCopyStatus(status);
+        if ("DAMAGED".equals(status)) copy.setConditionStatus("DAMAGED");
         return toResponse(copies.save(copy));
     }
 
@@ -113,6 +122,16 @@ public class BookCopyController {
         }
         BookCopy copy = findCopy(id);
         copy.setConditionStatus(condition);
+        // Keep status and condition in step for the lendable pair, so a
+        // copy can never sit at AVAILABLE+DAMAGED (counted as available
+        // but refused at issue) or stay DAMAGED after repair. Copies on
+        // loan keep BORROWED; the return trigger re-derives the status
+        // from the condition when the book comes back.
+        if ("DAMAGED".equals(condition) && "AVAILABLE".equals(copy.getCopyStatus())) {
+            copy.setCopyStatus("DAMAGED");
+        } else if (!"DAMAGED".equals(condition) && "DAMAGED".equals(copy.getCopyStatus())) {
+            copy.setCopyStatus("AVAILABLE");
+        }
         return toResponse(copies.save(copy));
     }
 
