@@ -233,7 +233,7 @@ body > .back-to-top:active {
   color: var(--text); font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
 .user-menu-item:hover, .user-menu-logout:hover { background: var(--surface-hover); }
 .user-menu-divider { height: 1px; margin: 6px 4px; background: var(--line-panel); }
-.user-menu-logout { color: var(--danger-ink, #b42318); margin-top: 0; }
+.user-menu-logout { color: var(--danger); margin-top: 0; }
 #notify-box { position: relative; }
 .notify-button { position: relative; width: 40px; height: 40px; border-radius: 50%;
   display: grid; place-items: center; border: 1px solid var(--line-panel);
@@ -255,3 +255,25 @@ body > .back-to-top:active {
 .notify-item small { display: block; color: var(--text-dim); margin-top: 2px; }
 .notify-item.unread { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .notify-empty { color: var(--text-dim); font-size: 13.5px; padding: 8px 10px; margin: 0; }
+
+/* Profile dropdown contrast fix (all themes): --danger-ink is text ON a
+   danger background (white in light themes) and made Logout invisible.
+   --danger is the theme-correct danger text colour (dark red on light
+   themes, light pink on dark themes). Menu rows are flat list items,
+   so they also opt out of the universal 3D button lip/shadow. */
+#user-menu .user-menu-identity strong { color: var(--text); }
+#user-menu .user-menu-email { color: var(--text-dim); }
+#user-menu .user-menu-item { color: var(--text); }
+#user-menu #logout-button.user-menu-logout {
+  color: var(--danger);
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+}
+#user-menu #logout-button.user-menu-logout:hover,
+#user-menu #logout-button.user-menu-logout:focus-visible {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, var(--surface));
+  box-shadow: none;
+  transform: none;
+}

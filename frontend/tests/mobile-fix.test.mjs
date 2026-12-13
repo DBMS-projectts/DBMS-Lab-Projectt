@@ -52,3 +52,8 @@ test("divider/card/back-to-top accents are uniform theme tokens, no rainbow", ()
   const tail = css.slice(css.indexOf("Uniform theme accents"));
   assert.doesNotMatch(tail, /--spine-|--teal\)|--gold\)|#064e3b|#0a8a64/);
 });
+test("logout visible in every theme (danger text, not danger-ink)", () => {
+  assert.match(css, /#logout-button\.user-menu-logout \{\s*color: var\(--danger\);/);
+  assert.match(css, /#logout-button\.user-menu-logout:hover/);
+  assert.doesNotMatch(css, /\.user-menu-logout \{ color: var\(--danger-ink/);
+});
