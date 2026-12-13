@@ -21,3 +21,19 @@ test("header stays visible in sepia/light themes", () => {
   assert.match(css, /\.topbar \{ background: var\(--header-bg\)/);
   assert.match(css, /\.topbar \.app-nav a \{ color: rgba\(255,255,255,\.92\)/);
 });
+
+test("hero/stats lighter fresh colour per theme, text stays bright", () => {
+  assert.match(css, /--hero-rgb: 6 95 70/);
+  assert.match(css, /rgb\(var\(--hero-rgb\) \/ \.84\)/);
+  assert.match(css, /--stats-a: #0b8457; --stats-b: #0e9f6e/);
+  for (const t of ["dark", "midnight", "sepia", "purple", "ocean"])
+    assert.match(css, new RegExp(`data-theme="${t}"[\\s\\S]*?--stats-a:`));
+  assert.match(css, /\.hero \.sub \{ color: rgba\(255,255,255,\.94\)/);
+  assert.match(css, /\.home-stat small \{ color: rgba\(255,255,255,\.94\)/);
+});
+
+test("desktop container stays centred, catalogue not stretched", () => {
+  assert.match(css, /\.container \{ max-width: var\(--content-width, 1200px\); margin-inline: auto/);
+  assert.doesNotMatch(css, /\.container,[^{]*\{ max-width: 100%/);
+  assert.match(css, /@media \(min-width: 641px\)[\s\S]*?minmax\(248px, 1fr\)/);
+});
