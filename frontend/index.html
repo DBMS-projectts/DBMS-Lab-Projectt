@@ -30,7 +30,7 @@
   <link rel="stylesheet" href="css/auth.css">
   <link rel="stylesheet" href="css/more-motion.css">
   <link rel="stylesheet" href="css/hero-slideshow.css">
-  <link rel="stylesheet" href="css/mobile-fix.css?v=20261213-172">
+  <link rel="stylesheet" href="css/mobile-fix.css?v=20261213-172f">
   <script src="js/theme.js"></script>
 </head>
 <body>
@@ -508,7 +508,7 @@
           </article>
           <article class="desk-card">
             <div class="desk-card-head"><div><h3>Borrow requests</h3><p class="view-sub">Students requesting available books. Approve to issue a copy, or reject.</p><p class="view-sub" id="desk-requests-summary"></p></div><span id="desk-requests-count" class="desk-count" aria-label="Pending borrow request count"></span></div>
-            <div class="table-scroll"><table class="data-table desk-table"><caption class="sr-only">Borrow requests</caption><thead><tr><th scope="col">Student</th><th scope="col">Student ID</th><th scope="col">Department</th><th scope="col">Type</th><th scope="col">Book</th><th scope="col">Copies available</th><th scope="col">Requested (Dhaka)</th><th scope="col">Decided</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody id="desk-requests-body"></tbody></table></div>
+            <div class="table-scroll"><table class="data-table desk-table"><caption class="sr-only">Borrow requests</caption><thead><tr><th scope="col">Student</th><th scope="col">Student ID</th><th scope="col">Department</th><th scope="col">Batch / Session</th><th scope="col">Type</th><th scope="col">Contact</th><th scope="col">Book</th><th scope="col">Copies available</th><th scope="col">Requested (Dhaka)</th><th scope="col">Decided</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody id="desk-requests-body"></tbody></table></div>
             <p id="desk-requests-empty" class="empty-line desk-empty" hidden><span class="empty-text">No borrow requests.</span></p>
           </article>
           <article class="desk-card">
@@ -517,17 +517,17 @@
               <label>Search<input id="tracking-search" type="search" placeholder="Student, student ID, book or accession…"></label>
               <label>Status<select id="tracking-filter"><option value="">All</option><option value="ACTIVE">Borrowed</option><option value="OVERDUE">Overdue</option><option value="RETURNED">Returned</option></select></label>
             </div>
-            <div class="table-scroll"><table class="data-table desk-table"><caption class="sr-only">Borrowed books tracking</caption><thead><tr><th scope="col">Student</th><th scope="col">Student ID / Dept</th><th scope="col">Book</th><th scope="col">Accession</th><th scope="col">Issued</th><th scope="col">Due</th><th scope="col">Returned</th><th scope="col">Loan / overdue</th><th scope="col">Renewals</th><th scope="col">Status</th><th scope="col">Fine</th><th scope="col">Actions</th></tr></thead><tbody id="desk-tracking-body"></tbody></table></div>
+            <div class="table-scroll"><table class="data-table desk-table"><caption class="sr-only">Borrowed books tracking</caption><thead><tr><th scope="col">Student</th><th scope="col">Student ID</th><th scope="col">Department</th><th scope="col">Book</th><th scope="col">Accession</th><th scope="col">Issued</th><th scope="col">Due</th><th scope="col">Returned</th><th scope="col">Loan / overdue</th><th scope="col">Renewals</th><th scope="col">Status</th><th scope="col">Fine</th><th scope="col">Actions</th></tr></thead><tbody id="desk-tracking-body"></tbody></table></div>
             <p id="desk-tracking-empty" class="empty-line desk-empty" hidden><span class="empty-text">No borrowed books match.</span></p>
           </article>
           <article class="desk-card">
             <div class="desk-card-head"><div><h3>Active loans</h3><p class="view-sub">Books currently out. Return or renew from here.</p><p class="view-sub" id="desk-loans-summary"></p></div><span id="desk-loans-count" class="desk-count" aria-label="Active loan count"></span></div>
-            <div class="table-scroll"><table class="data-table desk-table"><caption class="sr-only">Active loans</caption><thead><tr><th scope="col">Member</th><th scope="col">Student ID / Dept</th><th scope="col">Type</th><th scope="col">Book</th><th scope="col">Accession</th><th scope="col">Issued</th><th scope="col">Due</th><th scope="col">Days left / overdue</th><th scope="col">Renewals</th><th scope="col">Accruing fine</th><th scope="col">Actions</th></tr></thead><tbody id="desk-loans-body"></tbody></table></div>
+            <div class="table-scroll"><table class="data-table desk-table"><caption class="sr-only">Active loans</caption><thead><tr><th scope="col">Member</th><th scope="col">Student ID</th><th scope="col">Department</th><th scope="col">Type</th><th scope="col">Book</th><th scope="col">Accession</th><th scope="col">Issued</th><th scope="col">Due</th><th scope="col">Days left / overdue</th><th scope="col">Renewals</th><th scope="col">Accruing fine</th><th scope="col">Actions</th></tr></thead><tbody id="desk-loans-body"></tbody></table></div>
             <p id="desk-loans-empty" class="empty-line desk-empty" hidden><span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span class="empty-text">No active loans. Issued books will appear here.</span></p>
           </article>
           <article class="desk-card">
             <div class="desk-card-head"><div><h3>Returned books</h3><p class="view-sub">Recently returned books. A returned book cannot be renewed; close any late fine here by recording payment or waiving it.</p><p class="view-sub" id="desk-returned-summary"></p></div><span id="desk-returned-count" class="desk-count" aria-label="Returned book count"></span></div>
-            <div class="table-scroll"><table class="data-table desk-table"><caption class="sr-only">Returned books</caption><thead><tr><th scope="col">Member</th><th scope="col">Student ID / Dept</th><th scope="col">Book</th><th scope="col">Accession</th><th scope="col">Issued</th><th scope="col">Due</th><th scope="col">Returned</th><th scope="col">Loan / overdue</th><th scope="col">Renewals</th><th scope="col">Fine</th><th scope="col">Fine status</th><th scope="col">Actions</th></tr></thead><tbody id="desk-returned-body"></tbody></table></div>
+            <div class="table-scroll"><table class="data-table desk-table"><caption class="sr-only">Returned books</caption><thead><tr><th scope="col">Member</th><th scope="col">Student ID</th><th scope="col">Department</th><th scope="col">Book</th><th scope="col">Accession</th><th scope="col">Issued</th><th scope="col">Due</th><th scope="col">Returned</th><th scope="col">Loan / overdue</th><th scope="col">Renewals</th><th scope="col">Fine</th><th scope="col">Fine status</th><th scope="col">Actions</th></tr></thead><tbody id="desk-returned-body"></tbody></table></div>
             <p id="desk-returned-empty" class="empty-line desk-empty" hidden><span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span class="empty-text">No returned books yet.</span></p>
           </article>
         </div>

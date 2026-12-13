@@ -159,7 +159,7 @@ function renderNotifications(me) {
   const unread = notifyItems.filter(i => !seen.has(i.id));
   const badge = $("notify-badge");
   badge.hidden = unread.length === 0;
-  setText(badge, unread.length > 99 ? "99+" : String(unread.length));
+  setText(badge, unread.length > 9 ? "9+" : String(unread.length));
   $("notify-empty").hidden = notifyItems.length > 0;
   const list = $("notify-list");
   list.replaceChildren();

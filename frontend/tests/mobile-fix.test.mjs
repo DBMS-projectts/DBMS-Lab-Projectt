@@ -76,3 +76,24 @@ test("sepia header specificity beats themes.css :not() glass rule", () => {
   assert.match(css, /\.desk-table \{ min-width: 1180px; \}/);
   assert.match(html, /mobile-fix\.css\?v=20261213-172/);
 });
+
+test("notification bell final: circle, badge unclipped, no stars, cache bust", () => {
+  assert.match(css, /#notify-button\.notify-button \{[^}]*width: 44px; height: 44px/s);
+  assert.match(css, /#notify-button\.notify-button \{[^}]*overflow: visible !important/s);
+  assert.match(css, /#notify-button \.btn-stars[^{]*\{ display: none !important; \}/);
+  assert.match(css, /#notify-button \.notify-badge \{[^}]*top: -5px; right: -5px; z-index: 2/s);
+  assert.match(html, /mobile-fix\.css\?v=20261213-172d/);
+});
+
+test("bell theme accent + facebook red badge, 9+ cap, cache bust", () => {
+  assert.match(css, /#notify-button\.notify-button \{[^}]*background: linear-gradient\(145deg, var\(--accent-strong\), var\(--accent\)/s);
+  assert.match(css, /#notify-button \.notify-badge \{[^}]*top: -4px; right: -6px; z-index: 3;[^}]*background: #e41e3f; color: #fff;/s);
+  assert.match(html, /mobile-fix\.css\?v=20261213-172d/);
+});
+
+test("circulation tables compact readable fit, mobile scroll", () => {
+  assert.match(css, /\.desk-table \{ min-width: 0; width: 100%; font-size: 12\.5px; \}/);
+  assert.match(css, /\.desk-table th, \.desk-table td \{ white-space: normal; padding: 8px 9px;/);
+  assert.match(css, /@media \(max-width: 900px\) \{\s*\.desk-table \{ min-width: 760px; \}/);
+  assert.match(html, /mobile-fix\.css\?v=20261213-172d/);
+});

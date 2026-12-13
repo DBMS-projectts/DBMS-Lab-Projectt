@@ -57,8 +57,17 @@ function fmtDate(value) {
   const d = new Date(String(value).slice(0, 10) + "T00:00:00+06:00");
   return Number.isNaN(d.getTime()) ? String(value) : DATE_ONLY.format(d);
 }
-function idDept(row) {
-  const parts = [row.studentId, row.departmentCode || row.departmentName, row.batch].filter(Boolean);
+function deptCell(row) {
+  const parts = [row.departmentCode || row.departmentName, row.batch].filter(Boolean);
+  return parts.length ? parts.join(" · ") : "—";
+}
+function batchSession(row) {
+  const parts = [row.batch, row.academicSession,
+    row.admissionYear ? "Admitted " + row.admissionYear : null].filter(Boolean);
+  return parts.length ? parts.join(" · ") : "—";
+}
+function contactCell(row) {
+  const parts = [row.studentEmail || row.memberEmail, row.memberPhone].filter(Boolean);
   return parts.length ? parts.join(" · ") : "—";
 }
 function loanText(row) {
@@ -86,7 +95,9 @@ async function refreshCirculation() {
       const row = textRow([request.memberName || ("Member #" + request.memberId),
         orDash(request.studentId),
         request.departmentCode || request.departmentName || "—",
+        batchSession(request),
         request.memberType || "—",
+        contactCell(request),
         request.bookTitle || ("Book #" + request.bookId),
         (request.availableCopies ?? "—") + " of " + (request.totalCopies ?? "—"),
         fmtDateTime(request.requestedAt),
@@ -116,7 +127,7 @@ async function refreshCirculation() {
       loans.reduce((sum, l) => sum + (Number(l.accruingFine) || 0), 0).toFixed(2) + " BDT");
     fillRows("desk-loans-body", loans, loan => {
       const row = textRow([
-        loan.memberName || ("Member #" + loan.memberId), idDept(loan),
+        loan.memberName || ("Member #" + loan.memberId), orDash(loan.studentId), deptCell(loan),
         loan.memberType || "—",
         loan.bookTitle || ("Book #" + loan.bookId),
         orDash(loan.accessionNumber) + (loan.copyStatus ? " (" + loan.copyStatus + ")" : ""),
@@ -150,7 +161,7 @@ async function refreshCirculation() {
       returned.reduce((sum, l) => sum + (Number(l.fineBalance) || 0), 0).toFixed(2) + " BDT");
     fillRows("desk-returned-body", returned, loan => {
       const row = textRow([
-        loan.memberName || ("Member #" + loan.memberId), idDept(loan),
+        loan.memberName || ("Member #" + loan.memberId), orDash(loan.studentId), deptCell(loan),
         loan.bookTitle || ("Book #" + loan.bookId),
         orDash(loan.accessionNumber) + (loan.copyStatus ? " (" + loan.copyStatus + ")" : ""),
         fmtDate(loan.issueDate), fmtDate(loan.dueDate), fmtDate(loan.returnDate),
@@ -158,7 +169,7 @@ async function refreshCirculation() {
         loan.fineId ? loan.fineAmount + " BDT (balance " + loan.fineBalance + " BDT)" : "No fine",
         loan.fineStatus || "—"
       ]);
-      const statusCell = row.children[10];
+      const statusCell = row.children[11];
       const badge = el("span", "loan-badge " + (loan.fineStatus === "PAID" || loan.fineStatus === "WAIVED" ? "ok" : loan.fineId ? "bad" : "warn"), loan.fineStatus || "—");
       statusCell.replaceChildren(badge);
       const cell = document.createElement("td");
@@ -234,7 +245,7 @@ function renderTracking() {
     trackingRows.filter(l => l.trackingStatus === "OVERDUE").length + " overdue · " +
     trackingRows.filter(l => l.trackingStatus === "RETURNED").length + " returned");
   fillRows("desk-tracking-body", rows, loan => {
-    const row = textRow([loan.memberName || ("Member #" + loan.memberId), idDept(loan),
+    const row = textRow([loan.memberName || ("Member #" + loan.memberId), orDash(loan.studentId), deptCell(loan),
       loan.bookTitle || ("Book #" + loan.bookId),
       orDash(loan.accessionNumber) + (loan.copyStatus ? " (" + loan.copyStatus + ")" : ""),
       fmtDate(loan.issueDate), fmtDate(loan.dueDate), fmtDate(loan.returnDate),
