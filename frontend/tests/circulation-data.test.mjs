@@ -82,3 +82,9 @@ test("approve fills top issue form, no dialog, approve after issue", () => {
   assert.match(js, /issuedForRequest\.set/);
   assert.match(js, /Now click Approve/);
 });
+
+test("approve after issue verifies book ISBN, not next available accession", () => {
+  assert.match(js, /alreadyIssued \? \(request\.isbn/);
+  assert.match(js, /ISSUED — click Approve/);
+  assert.match(js, /alreadyIssued \? "Already issued/);
+});

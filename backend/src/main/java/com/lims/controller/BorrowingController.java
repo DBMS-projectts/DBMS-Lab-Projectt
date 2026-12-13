@@ -219,6 +219,22 @@ public class BorrowingController {
             memberLookup = memberLookup.replaceAll("[\\s-]", "").toUpperCase();
         Long memberId = resolveMember(memberLookup);
         Long copyId = resolveCopy(request.bookLookup().trim());
+        /* Idempotent issue: if this member already has this book on loan
+           (e.g. Issue clicked twice, or approve loop retry), return the
+           existing loan as success instead of failing in sp_issue_book. */
+        List<Map<String, Object>> existing = jdbc.queryForList("""
+            SELECT bo.borrowing_id, bo.due_date FROM borrowings bo
+            JOIN book_copies bc ON bc.copy_id = bo.copy_id
+            WHERE bo.member_id = ? AND bo.return_date IS NULL
+              AND bc.book_id = (SELECT book_id FROM book_copies WHERE copy_id = ?)
+            ORDER BY bo.borrowing_id LIMIT 1
+            """, memberId, copyId);
+        if (!existing.isEmpty()) {
+            Map<String, Object> result = new LinkedHashMap<>(existing.get(0));
+            result.put("alreadyIssued", true);
+            result.put("message", "Already issued to this member");
+            return result;
+        }
         return jdbc.queryForMap("CALL sp_issue_book(?, ?, ?)", memberId, copyId, staffId);
     }
 
