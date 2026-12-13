@@ -93,6 +93,22 @@ public class BorrowingController {
             currentMemberId(authentication));
     }
 
+    /** Member self-renewal (student/teacher/general, max 2 via sp_renew_book).
+        Own loan only: another member's loan is a 404, never renewed. */
+    @PostMapping("/my/{id}/renew")
+    public Map<String, Object> renewMyBook(@PathVariable @Positive Long id,
+                                           Authentication authentication) {
+        Long memberId = currentMemberId(authentication);
+        List<Long> own = jdbc.query(
+            "SELECT borrowing_id FROM borrowings WHERE borrowing_id = ? AND member_id = ?",
+            (rs, rowNum) -> rs.getLong("borrowing_id"), id, memberId);
+        if (own.isEmpty()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.NOT_FOUND, "Borrowing record not found");
+        }
+        return jdbc.queryForMap("CALL sp_renew_book(?)", id);
+    }
+
     private Long currentMemberId(Authentication authentication) {
         List<Long> ids = jdbc.query(
             "SELECT member_id FROM members m JOIN users u ON u.user_id = m.user_id WHERE u.email = ?",
