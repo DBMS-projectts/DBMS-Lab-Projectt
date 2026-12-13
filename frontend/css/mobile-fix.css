@@ -346,3 +346,55 @@ html[data-theme] .topbar .notify-button svg { width: 20px; height: 20px; }
 .notify-item.unread { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); padding-left: 22px; }
 .notify-item.unread::before { content: ""; position: absolute; left: 9px; top: 16px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent-strong); }
 .notify-item small, .notify-empty { color: var(--text-dim); }
+
+
+/* Sepia header REAL fix (2026-12-13): themes.css
+   html[data-theme]:not([data-theme="emerald"]) .topbar has HIGHER
+   specificity (two attributes via :not) than html[data-theme] .topbar,
+   so the cream --glass-bg kept winning and white text stayed invisible.
+   Match/beat that specificity and give nav pills a translucent dark
+   background (polish.css light secondary-button background also made
+   white nav text invisible on cream pills). All themes. */
+html[data-theme]:not([data-theme="emerald"]) .topbar,
+html[data-theme="emerald"] .topbar {
+  background: var(--header-bg) !important;
+  color: #fff;
+}
+html[data-theme] .topbar .brand strong,
+html[data-theme] .topbar .brand small { color: #fff !important; }
+html[data-theme] .topbar .app-nav > a,
+html[data-theme] .topbar .app-nav > .nav-dropdown > a {
+  color: #fff !important;
+  background: rgba(0,0,0,.18) !important;
+  border: 1px solid rgba(255,255,255,.35);
+}
+html[data-theme] .topbar .app-nav > a:hover,
+html[data-theme] .topbar .app-nav > a:focus-visible,
+html[data-theme] .topbar .app-nav > .nav-dropdown > a:hover {
+  color: #fff !important; background: rgba(0,0,0,.30) !important;
+}
+html[data-theme] .topbar .app-nav > a.active {
+  color: #fff !important; background: rgba(0,0,0,.38) !important;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.55);
+}
+html[data-theme] .topbar .theme-picker-button,
+html[data-theme] .topbar .user-chip,
+html[data-theme] .topbar .notify-button {
+  color: #fff !important;
+  background: rgba(0,0,0,.18) !important;
+  border: 1px solid rgba(255,255,255,.40);
+}
+html[data-theme] .topbar .theme-picker-button:hover,
+html[data-theme] .topbar .user-chip:hover,
+html[data-theme] .topbar .notify-button:hover {
+  color: #fff !important; background: rgba(0,0,0,.30) !important;
+}
+html[data-theme] .topbar .theme-chevron,
+html[data-theme] .topbar .user-chip .session-name { color: #fff !important; }
+
+/* Circulation tables: do not squeeze/wrap evaluation columns.
+   Horizontal scroll inside the card instead. */
+.desk-card .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.desk-table { min-width: 1180px; }
+.desk-table th, .desk-table td { white-space: nowrap; }
+.desk-table td:nth-child(4) { white-space: normal; min-width: 180px; }

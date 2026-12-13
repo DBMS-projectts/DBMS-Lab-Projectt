@@ -26,7 +26,7 @@ class BorrowingIssueLookupTest {
     void studentIdFragmentAndIsbnResolveToIssue() {
         when(authentication.getName()).thenReturn("admin@iiuc.ac.bd");
         when(jdbc.queryForObject(anyString(), eq(Long.class), anyString())).thenReturn(1L);
-        when(jdbc.queryForList(contains("sr.student_id LIKE"), eq("251010")))
+        when(jdbc.queryForList(contains("sr.student_id LIKE"), eq("251010"), eq("251010")))
             .thenReturn(List.of(Map.of("memberId", 7L, "name", "Nabir", "studentId", "C251010")));
         when(jdbc.queryForList(contains("accession_number"), eq("9780805309003"))).thenReturn(List.of());
         when(jdbc.queryForList(contains("FROM books"), eq("9780805309003")))
@@ -41,10 +41,25 @@ class BorrowingIssueLookupTest {
     }
 
     @Test
+    void fullStudentIdWithPrefixResolvesExactly() {
+        when(authentication.getName()).thenReturn("admin@iiuc.ac.bd");
+        when(jdbc.queryForObject(anyString(), eq(Long.class), anyString())).thenReturn(1L);
+        when(jdbc.queryForList(contains("UPPER(sr.student_id)"), eq("C251010"), eq("C251010")))
+            .thenReturn(List.of(Map.of("memberId", 7L, "name", "Nabir", "studentId", "C251010")));
+        when(jdbc.queryForList(contains("accession_number"), eq("IIUC-200006")))
+            .thenReturn(List.of(Map.of("copyId", 9L, "status", "AVAILABLE")));
+        when(jdbc.queryForMap(eq("CALL sp_issue_book(?, ?, ?)"), eq(7L), eq(9L), eq(1L)))
+            .thenReturn(Map.of("borrowing_id", 6L));
+        var result = new BorrowingController(jdbc).issueByLookup(
+            new BorrowingController.IssueLookupRequest("C251010", "IIUC-200006"), authentication);
+        assertEquals(6L, result.get("borrowing_id"));
+    }
+
+    @Test
     void ambiguousFragmentRejected() {
         when(authentication.getName()).thenReturn("admin@iiuc.ac.bd");
         when(jdbc.queryForObject(anyString(), eq(Long.class), anyString())).thenReturn(1L);
-        when(jdbc.queryForList(contains("sr.student_id LIKE"), eq("251010"))).thenReturn(List.of(
+        when(jdbc.queryForList(contains("sr.student_id LIKE"), eq("251010"), eq("251010"))).thenReturn(List.of(
             Map.of("memberId", 7L, "name", "A", "studentId", "C251010"),
             Map.of("memberId", 8L, "name", "B", "studentId", "B251010")));
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,

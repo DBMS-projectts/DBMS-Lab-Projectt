@@ -69,3 +69,10 @@ test("notification bell glass, badge, ring, dropdown polished", () => {
   assert.match(css, /@keyframes bell-ring/);
   assert.match(css, /\.notify-panel \{[^}]*background: var\(--surface\); color: var\(--text\)/s);
 });
+
+test("sepia header specificity beats themes.css :not() glass rule", () => {
+  assert.match(css, /html\[data-theme\]:not\(\[data-theme="emerald"\]\) \.topbar,\s*html\[data-theme="emerald"\] \.topbar \{[^}]*background: var\(--header-bg\) !important/s);
+  assert.match(css, /\.topbar \.app-nav > a,[\s\S]*?background: rgba\(0,0,0,\.18\) !important/);
+  assert.match(css, /\.desk-table \{ min-width: 1180px; \}/);
+  assert.match(html, /mobile-fix\.css\?v=20261213-172/);
+});

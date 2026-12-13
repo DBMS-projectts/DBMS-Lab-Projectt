@@ -40,7 +40,22 @@ public class BorrowingController {
     private static final String ACTIVE_LOANS_SQL = """
         SELECT br.borrowing_id AS id, br.member_id AS memberId,
                u.full_name AS memberName, u.email AS memberEmail,
-               sr.student_id AS studentId, d.department_code AS departmentCode,
+               COALESCE(sr.student_id,
+                   CASE WHEN UPPER(SUBSTRING_INDEX(u.email, '@', 1)) REGEXP '^[A-Z]{1,3}[0-9]{6}$'
+                        THEN UPPER(SUBSTRING_INDEX(u.email, '@', 1)) END) AS studentId,
+               COALESCE(d.department_code,
+                   CASE WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'ET%' THEN 'EEE'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'EB%' THEN 'EB'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'CE%' THEN 'CE'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'C%' THEN 'CSE'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'E%' THEN 'EEE'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'T%' THEN 'ETE'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'B%' THEN 'BBA'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'L%' THEN 'LLB'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'P%' THEN 'PHARM'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'N%' THEN 'ELL'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'Q%' THEN 'QSIS'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'D%' THEN 'DIS' END) AS departmentCode,
                d.department_name AS departmentName, sr.batch AS batch,
                mt.type_name AS memberType, m.membership_status AS membershipStatus,
                bc.book_id AS bookId,
@@ -104,7 +119,22 @@ public class BorrowingController {
         return jdbc.queryForList("""
             SELECT br.borrowing_id AS id, br.member_id AS memberId,
                    u.full_name AS memberName, u.email AS memberEmail,
-                   sr.student_id AS studentId, d.department_code AS departmentCode,
+                   COALESCE(sr.student_id,
+                   CASE WHEN UPPER(SUBSTRING_INDEX(u.email, '@', 1)) REGEXP '^[A-Z]{1,3}[0-9]{6}$'
+                        THEN UPPER(SUBSTRING_INDEX(u.email, '@', 1)) END) AS studentId,
+               COALESCE(d.department_code,
+                   CASE WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'ET%' THEN 'EEE'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'EB%' THEN 'EB'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'CE%' THEN 'CE'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'C%' THEN 'CSE'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'E%' THEN 'EEE'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'T%' THEN 'ETE'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'B%' THEN 'BBA'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'L%' THEN 'LLB'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'P%' THEN 'PHARM'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'N%' THEN 'ELL'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'Q%' THEN 'QSIS'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'D%' THEN 'DIS' END) AS departmentCode,
                    d.department_name AS departmentName, sr.batch AS batch,
                    mt.type_name AS memberType, m.membership_status AS membershipStatus,
                    bc.book_id AS bookId,
@@ -168,23 +198,28 @@ public class BorrowingController {
             "SELECT user_id FROM users WHERE email = ?", Long.class, authentication.getName());
         if (staffId == null) throw new org.springframework.web.server.ResponseStatusException(
             org.springframework.http.HttpStatus.UNAUTHORIZED, "Authenticated staff account not found");
-        Long memberId = resolveMember(request.memberLookup().trim());
+        String memberLookup = request.memberLookup().trim();
+        if (memberLookup.matches("(?i)[A-Z]{1,3}[\\s-]?[0-9]{4,}"))
+            memberLookup = memberLookup.replaceAll("[\\s-]", "").toUpperCase();
+        Long memberId = resolveMember(memberLookup);
         Long copyId = resolveCopy(request.bookLookup().trim());
         return jdbc.queryForMap("CALL sp_issue_book(?, ?, ?)", memberId, copyId, staffId);
     }
 
     private Long resolveMember(String lookup) {
         String base = "SELECT DISTINCT m.member_id AS memberId, u.full_name AS name, "
-            + "sr.student_id AS studentId FROM members m JOIN users u ON u.user_id = m.user_id "
+            + "COALESCE(sr.student_id, CASE WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) "
+            + "REGEXP '^[A-Z]{1,3}[0-9]{6}$' THEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) END) "
+            + "AS studentId FROM members m JOIN users u ON u.user_id = m.user_id "
             + "LEFT JOIN student_records sr ON sr.member_id = m.member_id "
             + "OR LOWER(sr.email) = LOWER(u.email) WHERE ";
         List<Map<String, Object>> rows;
         if (lookup.contains("@")) {
             rows = jdbc.queryForList(base + "LOWER(u.email) = LOWER(?)", lookup);
         } else if (lookup.matches("(?i)[A-Z]{1,3}[0-9]{4,}")) {
-            rows = jdbc.queryForList(base + "UPPER(sr.student_id) = UPPER(?)", lookup);
+            rows = jdbc.queryForList(base + "(UPPER(sr.student_id) = UPPER(?) OR UPPER(SUBSTRING_INDEX(u.email,'@',1)) = UPPER(?))", lookup, lookup);
         } else if (lookup.matches("[0-9]+")) {
-            rows = jdbc.queryForList(base + "sr.student_id LIKE CONCAT('%', ?)", lookup);
+            rows = jdbc.queryForList(base + "(sr.student_id LIKE CONCAT('%', ?) OR SUBSTRING_INDEX(u.email,'@',1) LIKE CONCAT('%', ?))", lookup, lookup);
             if (rows.isEmpty()) rows = jdbc.queryForList(base + "m.member_id = ?", Long.parseLong(lookup));
         } else {
             rows = jdbc.queryForList(base + "LOWER(u.full_name) = LOWER(?)", lookup);
