@@ -76,3 +76,11 @@ test("sepia header specificity beats themes.css :not() glass rule", () => {
   assert.match(css, /\.desk-table \{ min-width: 1180px; \}/);
   assert.match(html, /mobile-fix\.css\?v=20261213-172/);
 });
+
+test("notification bell final: circle, badge unclipped, no stars, cache bust", () => {
+  assert.match(css, /#notify-button\.notify-button \{[^}]*width: 44px; height: 44px/s);
+  assert.match(css, /#notify-button\.notify-button \{[^}]*overflow: visible !important/s);
+  assert.match(css, /#notify-button \.btn-stars[^{]*\{ display: none !important; \}/);
+  assert.match(css, /#notify-button \.notify-badge \{[^}]*top: -5px; right: -5px; z-index: 2/s);
+  assert.match(html, /mobile-fix\.css\?v=20261213-172b/);
+});

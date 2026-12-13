@@ -398,3 +398,51 @@ html[data-theme] .topbar .user-chip .session-name { color: #fff !important; }
 .desk-table { min-width: 1180px; }
 .desk-table th, .desk-table td { white-space: nowrap; }
 .desk-table td:nth-child(4) { white-space: normal; min-width: 180px; }
+
+/* Notification bell FINAL fix (2026-12-13 23:27): universal all-button
+   3D/star rules (motion.css/polish.css) set overflow:hidden + bottom lip
+   on every button, clipping the badge and making the bell look messy.
+   Opt the bell out completely: clean 44px circle aligned with the
+   theme/profile pills, solid dark glass + white icon on every theme
+   header, badge fully visible, no stars. */
+.topbar .topbar-side { align-items: center; gap: 10px; }
+.topbar #notify-box:not([hidden]) { display: flex; align-items: center; flex: none; }
+html[data-theme] .topbar #notify-button.notify-button {
+  width: 44px; height: 44px; min-width: 44px; min-height: 44px;
+  padding: 0; margin: 0; flex: none; border-radius: 50%;
+  display: grid; place-items: center;
+  overflow: visible !important;
+  color: #fff !important;
+  background: rgba(0,0,0,.28) !important;
+  border: 1.5px solid rgba(255,255,255,.55) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 4px 12px rgba(0,0,0,.22) !important;
+  transform: none;
+  cursor: pointer;
+}
+html[data-theme] .topbar #notify-button.notify-button:hover,
+html[data-theme] .topbar #notify-button.notify-button:focus-visible {
+  background: rgba(0,0,0,.42) !important;
+  border-color: rgba(255,255,255,.85) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 0 0 3px rgba(255,255,255,.25), 0 6px 16px rgba(0,0,0,.25) !important;
+  transform: translateY(-1px);
+}
+html[data-theme] .topbar #notify-button.notify-button:active { transform: translateY(0); }
+.topbar #notify-button .btn-stars, .topbar #notify-button .btn-click-glow { display: none !important; }
+.topbar #notify-button svg {
+  width: 21px; height: 21px; display: block; color: #fff;
+  stroke-width: 2.2; filter: drop-shadow(0 1px 2px rgba(0,0,0,.35));
+}
+.topbar #notify-button .notify-badge {
+  position: absolute; top: -5px; right: -5px; z-index: 2;
+  min-width: 20px; height: 20px; padding: 0 6px;
+  display: grid; place-items: center;
+  background: #dc2626; color: #fff;
+  border: 2px solid #fff; border-radius: 999px;
+  font-size: 11px; font-weight: 800; line-height: 1;
+  box-shadow: 0 4px 10px rgba(220,38,38,.45);
+}
+.topbar #notify-button .notify-badge[hidden] { display: none !important; }
+.topbar .notify-panel { z-index: 1400; top: calc(100% + 12px); }
+@media (max-width: 640px) {
+  html[data-theme] .topbar #notify-button.notify-button { width: 42px; height: 42px; min-width: 42px; min-height: 42px; }
+}
