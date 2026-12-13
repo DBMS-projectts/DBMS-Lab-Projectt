@@ -111,15 +111,13 @@ async function refreshCirculation() {
       const row = textRow([request.memberName || ("Member #" + request.memberId),
         orDash(studentField(request, "studentId")),
         studentField(request, "departmentCode") || request.departmentName || "—",
-        batchSession(request),
-        request.memberType || "—",
+        batchSession(request) + " · " + (request.memberType || "—"),
         contactCell(request),
-        request.bookTitle || ("Book #" + request.bookId),
-        (request.availableCopies ?? "—") + " of " + (request.totalCopies ?? "—"),
-        fmtDateTime(request.requestedAt),
-        request.decidedAt ? fmtDateTime(request.decidedAt) +
+        (request.bookTitle || ("Book #" + request.bookId)) + " · " +
+          (request.availableCopies ?? "—") + " of " + (request.totalCopies ?? "—") + " copies",
+        fmtDateTime(request.requestedAt) + (request.decidedAt ? " · Decided " + fmtDateTime(request.decidedAt) +
           (request.decidedByName ? " by " + request.decidedByName : "") +
-          (request.accessionNumber ? " · " + request.accessionNumber : "") : "—",
+          (request.accessionNumber ? " · " + request.accessionNumber : "") : ""),
         request.status]);
       const cell = document.createElement("td");
       if (request.status === "PENDING") cell.append(
