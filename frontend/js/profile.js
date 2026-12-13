@@ -53,7 +53,14 @@ function fillForm() {
   form.elements.fullName.value = me.fullName || "";
   form.elements.phone.value = me.phone || "";
   form.elements.semester.value = me.semester || "";
-  setText($("profile-type"), me.memberType || "—");
+  const typeBadge = $("profile-type");
+  const memberType = (me.memberType || "").trim();
+  const role = (me.role || "").trim();
+  // Role and member type are both e.g. STUDENT for students/teachers;
+  // show that badge once, keep the ACTIVE status badge beside it.
+  const duplicateType = !memberType || memberType.toUpperCase() === role.toUpperCase();
+  if (typeBadge) typeBadge.hidden = duplicateType;
+  setText(typeBadge, duplicateType ? "" : memberType);
   setText($("profile-status"), me.membershipStatus || "—");
   renderAvatars();
 }
