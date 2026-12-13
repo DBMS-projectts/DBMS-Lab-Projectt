@@ -5,9 +5,11 @@ const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const js = readFileSync(new URL("../js/circulation.js", import.meta.url), "utf8");
 
 test("circulation tables show evaluation data columns", () => {
-  for (const h of ["Student ID / Dept", "Copies available", "Requested (Dhaka)",
+  for (const h of ["Student ID", "Department", "Copies available", "Requested (Dhaka)",
     "Loan / overdue", "Days left / overdue", "Renewals"])
     assert.ok(html.includes(h), h);
+  assert.ok(!html.includes("Student ID / Dept"), "ID and department are separate columns");
+  assert.match(js, /orDash\(loan\.studentId\), deptCell\(loan\)/);
   for (const id of ["desk-requests-summary", "desk-tracking-summary",
     "desk-loans-summary", "desk-returned-summary"])
     assert.ok(html.includes(id), id);
