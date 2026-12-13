@@ -77,7 +77,9 @@ public class BorrowRequestController {
                br.decided_at AS decidedAt, br.borrowing_id AS borrowingId,
                du.full_name AS decidedByName,
                loan.accession_number AS accessionNumber,
-               loan.due_date AS dueDate, loan.return_date AS returnDate
+               loan.due_date AS dueDate, loan.return_date AS returnDate,
+               (SELECT MIN(bo2.borrowing_id) FROM borrowings bo2 JOIN book_copies bc2 ON bc2.copy_id=bo2.copy_id WHERE bo2.member_id=br.member_id AND bc2.book_id=br.book_id AND bo2.return_date IS NULL) AS activeBorrowingId,
+               (SELECT MIN(bc3.accession_number) FROM book_copies bc3 WHERE bc3.book_id=br.book_id AND bc3.copy_status='AVAILABLE' AND bc3.condition_status<>'DAMAGED') AS availableAccession
         FROM borrow_requests br
         JOIN members m ON m.member_id = br.member_id
         JOIN member_types mt ON mt.member_type_id = m.member_type_id
@@ -218,20 +220,24 @@ public class BorrowRequestController {
         }
         Long memberId = ((Number) rows.get(0).get("member_id")).longValue();
         Long bookId = ((Number) rows.get(0).get("book_id")).longValue();
-        List<Map<String, Object>> copies = jdbc.queryForList("""
-            SELECT copy_id, accession_number FROM book_copies
-            WHERE book_id = ? AND copy_status = 'AVAILABLE' AND condition_status <> 'DAMAGED'
-            ORDER BY copy_id FOR UPDATE
-            """, bookId);
-        if (copies.isEmpty()) {
+        /* Nabir workflow: book must ALREADY be issued from the top Issue
+           form (student ID + ISBN/accession there). Approve only links
+           that active loan; it never issues a second copy itself. */
+        List<Map<String, Object>> loans = jdbc.queryForList("""
+            SELECT bo.borrowing_id, bc.accession_number FROM borrowings bo
+            JOIN book_copies bc ON bc.copy_id = bo.copy_id
+            WHERE bo.member_id = ? AND bc.book_id = ? AND bo.return_date IS NULL
+            ORDER BY bo.borrowing_id FOR UPDATE
+            """, memberId, bookId);
+        if (loans.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                "No copy is available any more; keep the request pending or reject it");
+                "Issue the book first from the Issue form above (student ID + ISBN), then click Approve.");
         }
         String entered = normalizeId(body.isbn());
         boolean isbnMatches = entered.equals(normalizeId(String.valueOf(rows.get(0).get("isbn"))));
-        Map<String, Object> chosen = copies.stream()
+        Map<String, Object> chosen = loans.stream()
             .filter(c -> entered.equals(normalizeId(String.valueOf(c.get("accession_number")))))
-            .findFirst().orElse(isbnMatches ? copies.get(0) : null);
+            .findFirst().orElse(isbnMatches ? loans.get(0) : null);
         if (chosen == null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                 "ISBN mismatch: this request is for '" + rows.get(0).get("title") + "' (ISBN "
@@ -239,16 +245,13 @@ public class BorrowRequestController {
         }
         Long staffId = jdbc.queryForObject(
             "SELECT user_id FROM users WHERE email = ?", Long.class, authentication.getName());
-        Map<String, Object> issued = jdbc.queryForMap(
-            "CALL sp_issue_book(?, ?, ?)", memberId,
-            ((Number) chosen.get("copy_id")).longValue(), staffId);
-        Object borrowingId = issued.getOrDefault("borrowing_id", issued.get("borrowingId"));
+        Object borrowingId = chosen.get("borrowing_id");
         jdbc.update("""
             UPDATE borrow_requests SET request_status = 'APPROVED', decided_at = CURRENT_TIMESTAMP,
                    decided_by = ?, borrowing_id = ?
             WHERE request_id = ?
             """, staffId, borrowingId, id);
-        return Map.of("message", "Request approved and book issued", "borrowingId",
+        return Map.of("message", "Request approved; linked to issued loan", "borrowingId",
             borrowingId == null ? "" : borrowingId);
     }
 

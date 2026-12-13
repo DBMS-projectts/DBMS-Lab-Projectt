@@ -271,43 +271,33 @@ function renderTracking() {
   });
 }
 
-/* Approve workflow: only Approve + Reject. Approve opens a dialog to
-   confirm ISBN + student ID; backend issues first, approval only on
-   success. Mismatch/no copy keeps request PENDING. */
+/* Approve workflow (Nabir): only Approve + Reject, no dialog.
+   1st Approve click fills the TOP Issue form with student ID + ISBN,
+   scrolls/focuses it; admin clicks Issue book there. After a successful
+   issue (or if an active loan already exists) Approve approves. */
 let approveTarget = null;
+const issuedForRequest = new Map();
 function approveRequest(request, button) {
-  approveTarget = { request, button };
-  const dialog = $("approve-dialog");
-  $("approve-summary").textContent =
-    (request.bookTitle || "Book") + " · " + (request.memberName || "Member") +
-    " · " + (studentField(request, "studentId") || "—");
-  $("approve-isbn").value = request.isbn || "";
-  $("approve-student-id").value = studentField(request, "studentId") || "";
-  $("approve-message").textContent = "";
-  if (dialog.showModal) dialog.showModal(); else dialog.setAttribute("open", "");
-  $("approve-isbn").focus();
-}
-async function submitApprove(event) {
-  event.preventDefault();
-  if (!approveTarget) return;
-  const { request, button } = approveTarget;
-  const isbn = $("approve-isbn").value.trim();
-  const studentId = $("approve-student-id").value.trim();
-  if (!isbn || !studentId) {
-    $("approve-message").textContent = "Enter both ISBN and student ID.";
-    return;
+  const studentId = studentField(request, "studentId") || "";
+  const isbn = request.availableAccession || request.isbn || "";
+  if (issuedForRequest.has(request.id) || request.activeBorrowingId) {
+    return withBusyButton(button, async () => {
+      try {
+        await api("/borrow-requests/" + request.id + "/approve", {
+          method: "POST", body: JSON.stringify({ isbn, studentId }) });
+        issuedForRequest.delete(request.id); approveTarget = null;
+        showToast("Request approved.");
+        await refreshCirculation();
+      } catch (error) { showToast("Approval blocked: " + error.message, "error"); }
+    });
   }
-  await withBusyButton(button, async () => {
-    try {
-      await api("/borrow-requests/" + request.id + "/approve", {
-        method: "POST", body: JSON.stringify({ isbn, studentId }) });
-      $("approve-dialog").close();
-      showToast("Book issued and request approved.");
-      await refreshCirculation();
-    } catch (error) {
-      $("approve-message").textContent = "Approval blocked: " + error.message;
-    }
-  });
+  approveTarget = { request, studentId, isbn };
+  const form = $("issue-form");
+  form.elements.memberLookup.value = studentId;
+  form.elements.bookLookup.value = isbn;
+  form.scrollIntoView({ behavior: "smooth", block: "center" });
+  showToast("Issue form filled: click Issue book, then click Approve again.");
+  setTimeout(() => form.querySelector("button[type=submit], button")?.focus(), 350);
 }
 async function decideRequest(id, decision, button) {
   return withBusyButton(button, async () => {
@@ -351,6 +341,10 @@ async function deskIssue(event) {
         bookLookup: String(data.get("bookLookup")).trim() })
     });
     showToast("Issued. Due date: " + (result.due_date ?? result.dueDate) + " (loan #" + (result.borrowing_id ?? result.id) + ").");
+    if (approveTarget) {
+      issuedForRequest.set(approveTarget.request.id, result.borrowing_id ?? result.id);
+      showToast("Book issued. Now click Approve on the borrow request.");
+    }
     event.currentTarget.reset();
     await refreshCirculation();
   } catch (error) { setText($("circulation-message"), "Issue failed: " + error.message);
@@ -509,8 +503,6 @@ export function initCirculation() {
      not an empty table. The first lookup/view swaps them. */
   $("desk-fines-body").closest(".table-scroll").hidden = true;
   $("report-body").closest(".table-scroll").hidden = true;
-  $("approve-form")?.addEventListener("submit", submitApprove);
-  $("approve-cancel")?.addEventListener("click", () => $("approve-dialog").close());
   $("issue-form").addEventListener("submit", event => { event.preventDefault(); withBusy(event.currentTarget, () => deskIssue(event)); });
   $("tracking-search")?.addEventListener("input", renderTracking);
   $("tracking-filter")?.addEventListener("change", renderTracking);
