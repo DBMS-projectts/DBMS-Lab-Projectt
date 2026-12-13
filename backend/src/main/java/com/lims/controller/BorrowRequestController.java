@@ -1,6 +1,7 @@
 package com.lims.controller;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import org.springframework.http.HttpStatus;
@@ -29,6 +30,7 @@ public class BorrowRequestController {
     public BorrowRequestController(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
     public record BorrowRequestBody(@NotNull @Positive Long bookId) {}
+    public record ApproveBody(@NotBlank String isbn, @NotBlank String studentId) {}
 
     /* Student record lookup falls back to the account email when the desk
        has not linked member_id yet, so Student ID/department do not show
@@ -180,30 +182,66 @@ public class BorrowRequestController {
         return jdbc.queryForList(SELECT + " ORDER BY br.requested_at DESC LIMIT 200");
     }
 
+    /* Approve = verify ISBN + student ID at desk, issue first, only then
+       mark APPROVED (same transaction). Copy is selected by the request's
+       book_id, never by ISBN lookup alone: catalogue ISBNs like KOHA-0007
+       are shared/placeholder values, so ISBN lookup could miss the copy
+       the queue counts as available. Entered ISBN may also be the copy
+       accession number. Mismatch/no copy blocks approval, request stays
+       PENDING. */
     @Transactional
     @PostMapping("/{id}/approve")
-    public Map<String, Object> approve(@PathVariable @Positive Long id, Authentication authentication) {
-        List<Map<String, Object>> rows = jdbc.queryForList(
-            "SELECT member_id, book_id, request_status FROM borrow_requests WHERE request_id = ? FOR UPDATE", id);
+    public Map<String, Object> approve(@PathVariable @Positive Long id,
+                                       @Valid @RequestBody ApproveBody body,
+                                       Authentication authentication) {
+        List<Map<String, Object>> rows = jdbc.queryForList("""
+            SELECT br.member_id, br.book_id, br.request_status, b.isbn, b.title,
+                   COALESCE(sr.student_id, UPPER(SUBSTRING_INDEX(u.email,'@',1))) AS student_id
+            FROM borrow_requests br
+            JOIN books b ON b.book_id = br.book_id
+            JOIN members m ON m.member_id = br.member_id
+            JOIN users u ON u.user_id = m.user_id
+            LEFT JOIN student_records sr ON sr.student_record_id = (
+                SELECT MIN(sr2.student_record_id) FROM student_records sr2
+                WHERE sr2.member_id = br.member_id OR LOWER(sr2.email) = LOWER(u.email)
+                   OR UPPER(sr2.student_id) = UPPER(SUBSTRING_INDEX(u.email,'@',1)))
+            WHERE br.request_id = ? FOR UPDATE
+            """, id);
         if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Request not found: " + id);
         if (!"PENDING".equals(String.valueOf(rows.get(0).get("request_status")))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Request is no longer pending");
         }
+        String expectedStudent = normalizeId(String.valueOf(rows.get(0).get("student_id")));
+        if (!expectedStudent.equals(normalizeId(body.studentId()))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Student ID mismatch: this request belongs to " + expectedStudent + ". Approval blocked.");
+        }
         Long memberId = ((Number) rows.get(0).get("member_id")).longValue();
         Long bookId = ((Number) rows.get(0).get("book_id")).longValue();
-        List<Long> copies = jdbc.query("""
-            SELECT copy_id FROM book_copies
+        List<Map<String, Object>> copies = jdbc.queryForList("""
+            SELECT copy_id, accession_number FROM book_copies
             WHERE book_id = ? AND copy_status = 'AVAILABLE' AND condition_status <> 'DAMAGED'
-            ORDER BY copy_id LIMIT 1
-            """, (rs, rowNum) -> rs.getLong("copy_id"), bookId);
+            ORDER BY copy_id FOR UPDATE
+            """, bookId);
         if (copies.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                 "No copy is available any more; keep the request pending or reject it");
         }
+        String entered = normalizeId(body.isbn());
+        boolean isbnMatches = entered.equals(normalizeId(String.valueOf(rows.get(0).get("isbn"))));
+        Map<String, Object> chosen = copies.stream()
+            .filter(c -> entered.equals(normalizeId(String.valueOf(c.get("accession_number")))))
+            .findFirst().orElse(isbnMatches ? copies.get(0) : null);
+        if (chosen == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "ISBN mismatch: this request is for '" + rows.get(0).get("title") + "' (ISBN "
+                + rows.get(0).get("isbn") + "). Approval blocked.");
+        }
         Long staffId = jdbc.queryForObject(
             "SELECT user_id FROM users WHERE email = ?", Long.class, authentication.getName());
         Map<String, Object> issued = jdbc.queryForMap(
-            "CALL sp_issue_book(?, ?, ?)", memberId, copies.get(0), staffId);
+            "CALL sp_issue_book(?, ?, ?)", memberId,
+            ((Number) chosen.get("copy_id")).longValue(), staffId);
         Object borrowingId = issued.getOrDefault("borrowing_id", issued.get("borrowingId"));
         jdbc.update("""
             UPDATE borrow_requests SET request_status = 'APPROVED', decided_at = CURRENT_TIMESTAMP,
@@ -212,6 +250,10 @@ public class BorrowRequestController {
             """, staffId, borrowingId, id);
         return Map.of("message", "Request approved and book issued", "borrowingId",
             borrowingId == null ? "" : borrowingId);
+    }
+
+    private static String normalizeId(String value) {
+        return value == null ? "" : value.replaceAll("[\\s-]", "").toUpperCase();
     }
 
     @PostMapping("/{id}/reject")
