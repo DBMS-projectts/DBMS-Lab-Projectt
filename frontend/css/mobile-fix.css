@@ -72,3 +72,65 @@ img, video, svg { max-width: 100%; }
   .book > .btn { font-size: 11px; }
   .brand-logo { width: 36px; height: 36px; }
 }
+
+/* --- Theme colour refresh (Rakib 2026-12-13): hero + stats were too
+   dark green. Lighter fresh tone per theme, photo shows through,
+   white/bright text keeps AA contrast (checked per theme). Mobile
+   alignment fixes above are unchanged. --- */
+:root {
+  --hero-rgb: 6 95 70; --hero-great: #a7f3d0;
+  --stats-a: #0b8457; --stats-b: #0e9f6e; --stats-num: #ffe9a8;
+  --header-bg: linear-gradient(90deg, #0a7a55, #0e8a66 55%, #0f766e);
+}
+html[data-theme="dark"] {
+  --hero-rgb: 10 42 32; --hero-great: #a7f3d0;
+  --stats-a: #0d4a36; --stats-b: #116149; --stats-num: #ffe9a8;
+  --header-bg: linear-gradient(90deg, #0a2e22, #0e4231 55%, #11543f);
+}
+html[data-theme="midnight"] {
+  --hero-rgb: 12 32 72; --hero-great: #bfdbfe;
+  --stats-a: #173a7a; --stats-b: #1d4ed8; --stats-num: #ffe9a8;
+  --header-bg: linear-gradient(90deg, #0b1e45, #12306e 55%, #173a7a);
+}
+html[data-theme="sepia"] {
+  --hero-rgb: 92 58 28; --hero-great: #fde68a;
+  --stats-a: #7c4a16; --stats-b: #96600f; --stats-num: #fff3d6;
+  --header-bg: linear-gradient(90deg, #5a3a16, #7c4a16 55%, #96600f);
+}
+html[data-theme="purple"] {
+  --hero-rgb: 43 24 92; --hero-great: #ddd6fe;
+  --stats-a: #4c1d95; --stats-b: #6d28d9; --stats-num: #ffe9a8;
+  --header-bg: linear-gradient(90deg, #2a1454, #3d1a78 55%, #4c1d95);
+}
+html[data-theme="ocean"] {
+  --hero-rgb: 6 74 88; --hero-great: #a5f3fc;
+  --stats-a: #0e7490; --stats-b: #0891b2; --stats-num: #ffe9a8;
+  --header-bg: linear-gradient(90deg, #06424e, #0e7490 55%, #0e7c86);
+}
+/* Lighter overlay: fresh colour, library photo visible on the right. */
+.hero::before {
+  background:
+    linear-gradient(90deg, rgb(var(--hero-rgb) / .84) 0%, rgb(var(--hero-rgb) / .76) 45%, rgb(var(--hero-rgb) / .58) 62%, rgb(var(--hero-rgb) / .22) 82%, rgb(var(--hero-rgb) / .05) 100%),
+    linear-gradient(0deg, rgb(var(--hero-rgb) / .30), transparent 45%);
+}
+@media (max-width: 600px) {
+  .hero::before { background: linear-gradient(180deg, rgb(var(--hero-rgb) / .86), rgb(var(--hero-rgb) / .80) 65%, rgb(var(--hero-rgb) / .66)); }
+}
+.hero h1 { color: #fff; }
+.hero h1 span, .hero h1 .grad, .hero h1 em {
+  background: linear-gradient(100deg, var(--hero-great), #f5c86b);
+  -webkit-background-clip: text; background-clip: text;
+}
+.hero .hero-eyebrow, .hero .eyebrow { color: var(--hero-great); }
+.hero .sub { color: rgba(255,255,255,.94); }
+.hero-stats { color: rgba(255,255,255,.92); }
+/* Stats: fresh theme gradient instead of near-black green. */
+.home-stats {
+  background:
+    radial-gradient(circle at 12% -40%, rgba(245,200,107,.34), transparent 46%),
+    linear-gradient(120deg, var(--stats-a) 0%, var(--stats-b) 58%, var(--stats-a) 100%);
+  box-shadow: 0 18px 38px rgba(6,40,30,.22), 0 1px 0 rgba(255,255,255,.16) inset;
+}
+.home-stat strong { color: var(--stats-num); }
+.home-stat small { color: rgba(255,255,255,.94); }
+.home-stat + .home-stat { border-left-color: rgba(255,255,255,.30); }
