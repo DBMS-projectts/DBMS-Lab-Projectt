@@ -52,3 +52,20 @@ test("divider/card/back-to-top accents are uniform theme tokens, no rainbow", ()
   const tail = css.slice(css.indexOf("Uniform theme accents"));
   assert.doesNotMatch(tail, /--spine-|--teal\)|--gold\)|#064e3b|#0a8a64/);
 });
+test("logout visible in every theme (danger text, not danger-ink)", () => {
+  assert.match(css, /#logout-button\.user-menu-logout \{\s*color: var\(--danger\);/);
+  assert.match(css, /#logout-button\.user-menu-logout:hover/);
+  assert.doesNotMatch(css, /\.user-menu-logout \{ color: var\(--danger-ink/);
+});
+test("header text visible in every theme (no glass-bg cream header)", () => {
+  assert.match(css, /html\[data-theme\] \.topbar \{ background: var\(--header-bg\); \}/);
+  assert.match(css, /html\[data-theme\] \.topbar \.app-nav > a \{ color: rgba\(255,255,255,\.92\)/);
+  assert.match(css, /html\[data-theme\] \.topbar \.app-nav > a\.active/);
+  assert.match(css, /html\[data-theme\] \.topbar \.user-chip/);
+});
+test("notification bell glass, badge, ring, dropdown polished", () => {
+  assert.match(css, /\.notify-button \{[^}]*border-radius: 50%/s);
+  assert.match(css, /backdrop-filter: blur\(8px\)/);
+  assert.match(css, /@keyframes bell-ring/);
+  assert.match(css, /\.notify-panel \{[^}]*background: var\(--surface\); color: var\(--text\)/s);
+});
