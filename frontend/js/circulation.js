@@ -121,11 +121,9 @@ async function refreshCirculation() {
         request.status]);
       const cell = document.createElement("td");
       if (request.status === "PENDING") cell.append(
-        actionButton("Approve & issue", event => decideRequest(request.id, "approve", event.currentTarget)),
+        actionButton("Approve", event => approveRequest(request, event.currentTarget)),
         document.createTextNode(" "),
-        actionButton("Reject", event => decideRequest(request.id, "reject", event.currentTarget)),
-        document.createTextNode(" "),
-        actionButton("Fill issue form", () => fillIssueForm(request)));
+        actionButton("Reject", event => decideRequest(request.id, "reject", event.currentTarget)));
       row.append(cell); return row;
     });
   } catch (error) {
@@ -273,13 +271,43 @@ function renderTracking() {
   });
 }
 
-function fillIssueForm(request) {
-  const form = $("issue-form");
-  if (!form) return;
-  form.elements.memberLookup.value = studentField(request, "studentId") || request.memberEmail || request.memberName || "";
-  form.elements.bookLookup.value = request.isbn || request.accessionNumber || "";
-  form.scrollIntoView({ behavior: "smooth", block: "center" });
-  showToast("Issue form filled from borrow request. Check and press Issue book.");
+/* Approve workflow: only Approve + Reject. Approve opens a dialog to
+   confirm ISBN + student ID; backend issues first, approval only on
+   success. Mismatch/no copy keeps request PENDING. */
+let approveTarget = null;
+function approveRequest(request, button) {
+  approveTarget = { request, button };
+  const dialog = $("approve-dialog");
+  $("approve-summary").textContent =
+    (request.bookTitle || "Book") + " · " + (request.memberName || "Member") +
+    " · " + (studentField(request, "studentId") || "—");
+  $("approve-isbn").value = request.isbn || "";
+  $("approve-student-id").value = studentField(request, "studentId") || "";
+  $("approve-message").textContent = "";
+  if (dialog.showModal) dialog.showModal(); else dialog.setAttribute("open", "");
+  $("approve-isbn").focus();
+}
+async function submitApprove(event) {
+  event.preventDefault();
+  if (!approveTarget) return;
+  const { request, button } = approveTarget;
+  const isbn = $("approve-isbn").value.trim();
+  const studentId = $("approve-student-id").value.trim();
+  if (!isbn || !studentId) {
+    $("approve-message").textContent = "Enter both ISBN and student ID.";
+    return;
+  }
+  await withBusyButton(button, async () => {
+    try {
+      await api("/borrow-requests/" + request.id + "/approve", {
+        method: "POST", body: JSON.stringify({ isbn, studentId }) });
+      $("approve-dialog").close();
+      showToast("Book issued and request approved.");
+      await refreshCirculation();
+    } catch (error) {
+      $("approve-message").textContent = "Approval blocked: " + error.message;
+    }
+  });
 }
 async function decideRequest(id, decision, button) {
   return withBusyButton(button, async () => {
@@ -481,6 +509,8 @@ export function initCirculation() {
      not an empty table. The first lookup/view swaps them. */
   $("desk-fines-body").closest(".table-scroll").hidden = true;
   $("report-body").closest(".table-scroll").hidden = true;
+  $("approve-form")?.addEventListener("submit", submitApprove);
+  $("approve-cancel")?.addEventListener("click", () => $("approve-dialog").close());
   $("issue-form").addEventListener("submit", event => { event.preventDefault(); withBusy(event.currentTarget, () => deskIssue(event)); });
   $("tracking-search")?.addEventListener("input", renderTracking);
   $("tracking-filter")?.addEventListener("change", renderTracking);

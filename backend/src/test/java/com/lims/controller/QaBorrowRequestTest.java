@@ -63,6 +63,41 @@ class QaBorrowRequestTest {
     }
 
     @Test
+    void approveIssuesRequestCopyAfterIsbnAndStudentIdVerify() {
+        BorrowRequestController controller = new BorrowRequestController(jdbc);
+        Map<String, Object> req = new java.util.HashMap<>(Map.of(
+            "member_id", 9L, "book_id", 3L, "request_status", "PENDING",
+            "isbn", "KOHA-0007", "title", "Applied Mathematics", "student_id", "C251010"));
+        when(jdbc.queryForList(contains("FOR UPDATE"), any(Object[].class)))
+            .thenReturn(List.of(req));
+        when(jdbc.queryForList(contains("accession_number FROM book_copies"), any(Object[].class)))
+            .thenReturn(List.of(Map.of("copy_id", 7L, "accession_number", "IIUC-200007")));
+        when(jdbc.queryForObject(contains("SELECT user_id"), eq(Long.class), any(Object[].class)))
+            .thenReturn(1L);
+        when(jdbc.queryForMap(contains("sp_issue_book"), any(Object[].class)))
+            .thenReturn(Map.of("borrowing_id", 42L));
+        var staff = new UsernamePasswordAuthenticationToken("admin@iiuc.ac.bd", null, List.of());
+        Map<String, Object> result = controller.approve(5L,
+            new BorrowRequestController.ApproveBody("KOHA-0007", "c251010"), staff);
+        assertEquals(42L, result.get("borrowingId"));
+        verify(jdbc).update(contains("request_status = 'APPROVED'"), any(Object[].class));
+    }
+
+    @Test
+    void approveBlockedOnStudentIdMismatch() {
+        BorrowRequestController controller = new BorrowRequestController(jdbc);
+        Map<String, Object> req = new java.util.HashMap<>(Map.of(
+            "member_id", 9L, "book_id", 3L, "request_status", "PENDING",
+            "isbn", "KOHA-0007", "title", "Applied Mathematics", "student_id", "C251010"));
+        when(jdbc.queryForList(contains("FOR UPDATE"), any(Object[].class)))
+            .thenReturn(List.of(req));
+        var staff = new UsernamePasswordAuthenticationToken("admin@iiuc.ac.bd", null, List.of());
+        assertThrows(org.springframework.web.server.ResponseStatusException.class, () ->
+            controller.approve(5L, new BorrowRequestController.ApproveBody("KOHA-0007", "E251010"), staff));
+        verify(jdbc, never()).queryForMap(contains("sp_issue_book"), any(Object[].class));
+    }
+
+    @Test
     void adminQueueReadsBorrowRequestsWithStatus() {
         BorrowRequestController controller = new BorrowRequestController(jdbc);
         Map<String, Object> row = Map.of(
