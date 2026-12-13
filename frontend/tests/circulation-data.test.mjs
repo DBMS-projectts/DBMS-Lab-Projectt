@@ -1,0 +1,36 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const js = readFileSync(new URL("../js/circulation.js", import.meta.url), "utf8");
+
+test("circulation tables show evaluation data columns", () => {
+  for (const h of ["Student ID / Dept", "Copies available", "Requested (Dhaka)",
+    "Loan / overdue", "Days left / overdue", "Renewals"])
+    assert.ok(html.includes(h), h);
+  for (const id of ["desk-requests-summary", "desk-tracking-summary",
+    "desk-loans-summary", "desk-returned-summary"])
+    assert.ok(html.includes(id), id);
+});
+test("timestamps formatted in Asia/Dhaka, not raw ISO", () => {
+  assert.match(js, /timeZone: "Asia\/Dhaka"/);
+  assert.match(js, /fmtDateTime\(request\.requestedAt\)/);
+  assert.doesNotMatch(js, /orDash\(request\.requestedAt\)/);
+});
+test("rows use real backend fields, no invented data", () => {
+  for (const f of ["departmentCode", "memberType", "availableCopies",
+    "copyStatus", "loanDays", "overdueDays", "renewalCount", "decidedByName"])
+    assert.ok(js.includes(f), f);
+});
+
+test("compact profile dropdown + notification bell", () => {
+  const auth = readFileSync(new URL("../js/auth.js", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../css/mobile-fix.css", import.meta.url), "utf8");
+  for (const id of ["notify-button", "notify-badge", "notify-panel", "user-menu-initials"])
+    assert.ok(html.includes(id), id);
+  assert.match(css, /\.user-menu \{ width: min\(280px/);
+  assert.match(css, /\.user-menu-logout \{ color: var\(--danger-ink/);
+  assert.doesNotMatch(html, /class="btn user-menu-logout"/);
+  for (const path of ["/borrow-requests", "/reports/student", "/borrowings/my", "/fines/my"])
+    assert.ok(auth.includes(path), path);
+});

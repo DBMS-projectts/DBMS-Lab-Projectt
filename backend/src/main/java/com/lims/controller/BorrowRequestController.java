@@ -30,17 +30,40 @@ public class BorrowRequestController {
 
     public record BorrowRequestBody(@NotNull @Positive Long bookId) {}
 
+    /* Student record lookup falls back to the account email when the desk
+       has not linked member_id yet, so Student ID/department do not show
+       blank for real students (MIN picks one row deterministically). */
     private static final String SELECT = """
         SELECT br.request_id AS id, br.member_id AS memberId, u.full_name AS memberName,
                u.email AS memberEmail, sr.student_id AS studentId,
+               d.department_code AS departmentCode, d.department_name AS departmentName,
+               sr.batch AS batch, mt.type_name AS memberType,
+               m.membership_status AS membershipStatus,
                br.book_id AS bookId, b.title AS bookTitle,
+               (SELECT COUNT(*) FROM book_copies bc WHERE bc.book_id = br.book_id
+                  AND bc.copy_status = 'AVAILABLE' AND bc.condition_status <> 'DAMAGED')
+                   AS availableCopies,
+               (SELECT COUNT(*) FROM book_copies bc WHERE bc.book_id = br.book_id)
+                   AS totalCopies,
                br.request_status AS status, br.requested_at AS requestedAt,
-               br.decided_at AS decidedAt, br.borrowing_id AS borrowingId
+               br.decided_at AS decidedAt, br.borrowing_id AS borrowingId,
+               du.full_name AS decidedByName,
+               loan.accession_number AS accessionNumber,
+               loan.due_date AS dueDate, loan.return_date AS returnDate
         FROM borrow_requests br
         JOIN members m ON m.member_id = br.member_id
+        JOIN member_types mt ON mt.member_type_id = m.member_type_id
         JOIN users u ON u.user_id = m.user_id
         JOIN books b ON b.book_id = br.book_id
-        LEFT JOIN student_records sr ON sr.member_id = br.member_id
+        LEFT JOIN student_records sr ON sr.student_record_id = (
+            SELECT MIN(sr2.student_record_id) FROM student_records sr2
+            WHERE sr2.member_id = br.member_id
+               OR LOWER(sr2.email) = LOWER(u.email))
+        LEFT JOIN departments d ON d.department_id = sr.department_id
+        LEFT JOIN users du ON du.user_id = br.decided_by
+        LEFT JOIN (SELECT bo.borrowing_id, bc.accession_number, bo.due_date, bo.return_date
+                   FROM borrowings bo JOIN book_copies bc ON bc.copy_id = bo.copy_id) loan
+               ON loan.borrowing_id = br.borrowing_id
         """;
 
     private Long currentMemberId(Authentication authentication) {

@@ -33,9 +33,17 @@ public class BorrowingController {
        renewal_count or book_id. */
     private static final String ACTIVE_LOANS_SQL = """
         SELECT br.borrowing_id AS id, br.member_id AS memberId,
-               u.full_name AS memberName, sr.student_id AS studentId, bc.book_id AS bookId,
+               u.full_name AS memberName, u.email AS memberEmail,
+               sr.student_id AS studentId, d.department_code AS departmentCode,
+               d.department_name AS departmentName, sr.batch AS batch,
+               mt.type_name AS memberType, m.membership_status AS membershipStatus,
+               bc.book_id AS bookId,
                b.title AS bookTitle, bc.accession_number AS accessionNumber,
-               br.issue_date AS issueDate, br.due_date AS dueDate,
+               bc.copy_status AS copyStatus, bc.condition_status AS conditionStatus,
+               iu.full_name AS issuedByName,
+               br.issue_date AS issueDate, br.due_date AS dueDate, br.return_date AS returnDate,
+               DATEDIFF(br.due_date, br.issue_date) AS loanDays,
+               DATEDIFF(br.due_date, CURRENT_DATE) AS daysRemaining,
                br.renewal_count AS renewalCount,
                GREATEST(DATEDIFF(CURRENT_DATE, br.due_date), 0) AS overdueDays,
                GREATEST(DATEDIFF(CURRENT_DATE, br.due_date), 0) * mt.fine_per_day
@@ -47,7 +55,12 @@ public class BorrowingController {
         JOIN users u ON u.user_id = m.user_id
         JOIN book_copies bc ON bc.copy_id = br.copy_id
         JOIN books b ON b.book_id = bc.book_id
-        LEFT JOIN student_records sr ON sr.member_id = br.member_id
+        JOIN users iu ON iu.user_id = br.issued_by
+        LEFT JOIN student_records sr ON sr.student_record_id = (
+            SELECT MIN(sr2.student_record_id) FROM student_records sr2
+            WHERE sr2.member_id = br.member_id
+               OR LOWER(sr2.email) = LOWER(u.email))
+        LEFT JOIN departments d ON d.department_id = sr.department_id
         WHERE br.return_date IS NULL
         """;
 
@@ -84,10 +97,18 @@ public class BorrowingController {
     public List<Map<String, Object>> getReturnedBorrowings() {
         return jdbc.queryForList("""
             SELECT br.borrowing_id AS id, br.member_id AS memberId,
-                   u.full_name AS memberName, sr.student_id AS studentId, bc.book_id AS bookId,
+                   u.full_name AS memberName, u.email AS memberEmail,
+                   sr.student_id AS studentId, d.department_code AS departmentCode,
+                   d.department_name AS departmentName, sr.batch AS batch,
+                   mt.type_name AS memberType, m.membership_status AS membershipStatus,
+                   bc.book_id AS bookId,
                    b.title AS bookTitle, bc.accession_number AS accessionNumber,
+                   bc.copy_status AS copyStatus, bc.condition_status AS conditionStatus,
+                   iu.full_name AS issuedByName,
                    br.issue_date AS issueDate, br.due_date AS dueDate,
                    br.return_date AS returnDate,
+                   DATEDIFF(br.return_date, br.issue_date) AS loanDays,
+                   GREATEST(DATEDIFF(br.return_date, br.due_date), 0) AS overdueDays,
                    br.renewal_count AS renewalCount,
                    f.fine_id AS fineId, f.fine_amount AS fineAmount,
                    f.fine_status AS fineStatus,
@@ -96,10 +117,16 @@ public class BorrowingController {
                         ELSE f.fine_amount - COALESCE(p.total_paid, 0) END AS fineBalance
             FROM borrowings br
             JOIN members m ON m.member_id = br.member_id
+            JOIN member_types mt ON mt.member_type_id = m.member_type_id
             JOIN users u ON u.user_id = m.user_id
             JOIN book_copies bc ON bc.copy_id = br.copy_id
             JOIN books b ON b.book_id = bc.book_id
-            LEFT JOIN student_records sr ON sr.member_id = br.member_id
+            JOIN users iu ON iu.user_id = br.issued_by
+            LEFT JOIN student_records sr ON sr.student_record_id = (
+                SELECT MIN(sr2.student_record_id) FROM student_records sr2
+                WHERE sr2.member_id = br.member_id
+                   OR LOWER(sr2.email) = LOWER(u.email))
+            LEFT JOIN departments d ON d.department_id = sr.department_id
             LEFT JOIN fines f ON f.borrowing_id = br.borrowing_id
             LEFT JOIN (SELECT fine_id, SUM(amount_paid) AS total_paid
                        FROM payments GROUP BY fine_id) p ON p.fine_id = f.fine_id

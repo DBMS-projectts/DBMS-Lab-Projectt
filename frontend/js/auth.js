@@ -102,14 +102,91 @@ function showLoggedIn(me) {
   setText($("current-user-menu"), me.fullName);
   setText($("current-email"), me.email);
   setText($("current-role"), me.role);
+  setText($("user-menu-initials"), String(me.fullName || "?").trim().split(/\s+/)
+    .slice(0, 2).map(w => w[0]).join("").toUpperCase());
+  $("notify-box").hidden = false;
+  loadNotifications(me);
   setText($("auth-message"), "");
   emit("auth:changed");
+}
+
+
+/* Header notifications from real existing data only. Read state is local
+   (no backend table): ids of seen items in localStorage per account. */
+const NOTIFY_SEEN_KEY = "limsNotifySeen";
+let notifyItems = [];
+function seenIds(email) {
+  try { return new Set(JSON.parse(window.localStorage.getItem(NOTIFY_SEEN_KEY + ":" + email) || "[]")); }
+  catch (_) { return new Set(); }
+}
+function saveSeen(email, ids) {
+  try { window.localStorage.setItem(NOTIFY_SEEN_KEY + ":" + email, JSON.stringify([...ids].slice(-200))); }
+  catch (_) { /* storage unavailable */ }
+}
+async function loadNotifications(me) {
+  const staff = ["ADMIN", "LIBRARIAN"].includes(String(me.role || "").toUpperCase());
+  const items = [];
+  const safe = async (path) => { try { return await api(path); } catch (_) { return []; } };
+  if (staff) {
+    const [requests, reports] = await Promise.all([safe("/borrow-requests"), safe("/reports/student")]);
+    (requests || []).filter(r => r.status === "PENDING").forEach(r => items.push({
+      id: "req-" + r.id, href: "#/circulation",
+      title: "Borrow request pending", sub: (r.memberName || "Member") + " · " + (r.bookTitle || "") }));
+    (reports || []).filter(r => (r.status || r.reportStatus) === "NEW").forEach(r => items.push({
+      id: "rep-" + (r.id ?? r.reportId), href: "#/reports",
+      title: "New student report", sub: r.subject || r.title || "" }));
+  } else {
+    const [requests, loans, fines] = await Promise.all([
+      safe("/borrow-requests/my"), safe("/borrowings/my"), safe("/fines/my")]);
+    (requests || []).filter(r => ["APPROVED", "REJECTED"].includes(r.status)).forEach(r => items.push({
+      id: "myreq-" + r.id + "-" + r.status, href: "#/loans",
+      title: "Borrow request " + r.status.toLowerCase(), sub: r.bookTitle || "" }));
+    (loans || []).forEach(l => {
+      if (Number(l.overdueDays) > 0) items.push({ id: "overdue-" + l.id + "-" + l.dueDate,
+        href: "#/loans", title: "Book overdue", sub: (l.bookTitle || "") + " · due " + (l.dueDate || "") });
+      else if (Number(l.daysRemaining) <= 3) items.push({ id: "due-" + l.id + "-" + l.dueDate,
+        href: "#/loans", title: "Book due soon", sub: (l.bookTitle || "") + " · due " + (l.dueDate || "") });
+    });
+    (fines || []).filter(f => ["UNPAID", "PARTIALLY_PAID"].includes(f.fineStatus || f.status))
+      .forEach(f => items.push({ id: "fine-" + (f.fineId ?? f.id), href: "#/fines",
+        title: "Fine unpaid", sub: (f.fineAmount ?? f.amount ?? "") + " BDT" }));
+  }
+  notifyItems = items;
+  renderNotifications(me);
+}
+function renderNotifications(me) {
+  const seen = seenIds(me.email);
+  const unread = notifyItems.filter(i => !seen.has(i.id));
+  const badge = $("notify-badge");
+  badge.hidden = unread.length === 0;
+  setText(badge, unread.length > 99 ? "99+" : String(unread.length));
+  $("notify-empty").hidden = notifyItems.length > 0;
+  const list = $("notify-list");
+  list.replaceChildren();
+  notifyItems.forEach(item => {
+    const a = document.createElement("a");
+    a.className = "notify-item" + (seen.has(item.id) ? "" : " unread");
+    a.href = item.href;
+    const strong = document.createElement("strong"); strong.textContent = item.title;
+    const small = document.createElement("small"); small.textContent = item.sub;
+    a.append(strong, small);
+    a.addEventListener("click", () => {
+      const ids = seenIds(me.email); ids.add(item.id); saveSeen(me.email, ids);
+      $("notify-panel").hidden = true; renderNotifications(me);
+    });
+    list.append(a);
+  });
+  $("notify-read-all").onclick = () => {
+    saveSeen(me.email, new Set(notifyItems.map(i => i.id)));
+    renderNotifications(me);
+  };
 }
 
 function showLoggedOut(message = "") {
   state.me = null;
   $("sign-in-button").hidden = false;
   $("user-box").hidden = true;
+  $("notify-box").hidden = true;
   $("login-form").reset();
   setText($("auth-message"), message);
   showAuthForm("login");
@@ -411,7 +488,20 @@ export async function initAuth() {
     menu.hidden = !open;
     chip.setAttribute("aria-expanded", String(open));
   });
+  const notifyBtn = $("notify-button");
+  const notifyPanel = $("notify-panel");
+  notifyBtn?.addEventListener("click", (event) => {
+    event.stopPropagation();
+    const open = notifyPanel.hidden;
+    notifyPanel.hidden = !open;
+    notifyBtn.setAttribute("aria-expanded", String(open));
+    if (open && state.me) loadNotifications(state.me);
+  });
   document.addEventListener("click", (event) => {
+    if (notifyPanel && !notifyPanel.hidden && !$("notify-box").contains(event.target)) {
+      notifyPanel.hidden = true;
+      notifyBtn?.setAttribute("aria-expanded", "false");
+    }
     if (menu && !menu.hidden && !$("user-box").contains(event.target)) {
       menu.hidden = true;
       chip?.setAttribute("aria-expanded", "false");
