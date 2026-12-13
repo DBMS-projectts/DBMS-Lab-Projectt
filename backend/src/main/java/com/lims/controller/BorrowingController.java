@@ -2,6 +2,7 @@ package com.lims.controller;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
@@ -25,6 +26,11 @@ public class BorrowingController {
     public record IssueRequest(
         @NotNull @Positive Long memberId,
         @NotNull @Positive Long copyId
+    ) {}
+
+    public record IssueLookupRequest(
+        @NotBlank String memberLookup,
+        @NotBlank String bookLookup
     ) {}
 
     /* Active-loan rows in the camelCase shape the frontend renders
@@ -147,6 +153,77 @@ public class BorrowingController {
         }
         return jdbc.queryForMap("CALL sp_issue_book(?, ?, ?)",
             request.memberId(), request.copyId(), authenticatedStaffId);
+    }
+
+
+    /* Desk issue by human identifiers (Rakib 2026-12-13): staff type a
+       student ID (full C251010 or fragment 251010), internal member ID,
+       email or name, plus an accession number OR ISBN. Ambiguous
+       fragments/names are rejected with the candidates named, never
+       guessed. ISBN picks the first AVAILABLE copy. */
+    @PostMapping("/issue-by-lookup")
+    public Map<String, Object> issueByLookup(@Valid @RequestBody IssueLookupRequest request,
+                                             Authentication authentication) {
+        Long staffId = jdbc.queryForObject(
+            "SELECT user_id FROM users WHERE email = ?", Long.class, authentication.getName());
+        if (staffId == null) throw new org.springframework.web.server.ResponseStatusException(
+            org.springframework.http.HttpStatus.UNAUTHORIZED, "Authenticated staff account not found");
+        Long memberId = resolveMember(request.memberLookup().trim());
+        Long copyId = resolveCopy(request.bookLookup().trim());
+        return jdbc.queryForMap("CALL sp_issue_book(?, ?, ?)", memberId, copyId, staffId);
+    }
+
+    private Long resolveMember(String lookup) {
+        String base = "SELECT DISTINCT m.member_id AS memberId, u.full_name AS name, "
+            + "sr.student_id AS studentId FROM members m JOIN users u ON u.user_id = m.user_id "
+            + "LEFT JOIN student_records sr ON sr.member_id = m.member_id "
+            + "OR LOWER(sr.email) = LOWER(u.email) WHERE ";
+        List<Map<String, Object>> rows;
+        if (lookup.contains("@")) {
+            rows = jdbc.queryForList(base + "LOWER(u.email) = LOWER(?)", lookup);
+        } else if (lookup.matches("(?i)[A-Z]{1,3}[0-9]{4,}")) {
+            rows = jdbc.queryForList(base + "UPPER(sr.student_id) = UPPER(?)", lookup);
+        } else if (lookup.matches("[0-9]+")) {
+            rows = jdbc.queryForList(base + "sr.student_id LIKE CONCAT('%', ?)", lookup);
+            if (rows.isEmpty()) rows = jdbc.queryForList(base + "m.member_id = ?", Long.parseLong(lookup));
+        } else {
+            rows = jdbc.queryForList(base + "LOWER(u.full_name) = LOWER(?)", lookup);
+            if (rows.isEmpty()) rows = jdbc.queryForList(base + "LOWER(u.full_name) LIKE LOWER(CONCAT('%', ?, '%'))", lookup);
+        }
+        if (rows.isEmpty()) throw new org.springframework.web.server.ResponseStatusException(
+            org.springframework.http.HttpStatus.NOT_FOUND,
+            "No member found for '" + lookup + "'. Check the student ID, member ID, email or name; "
+            + "the student must have a linked library membership.");
+        if (rows.size() > 1) throw new org.springframework.web.server.ResponseStatusException(
+            org.springframework.http.HttpStatus.CONFLICT,
+            "'" + lookup + "' matches " + rows.size() + " members (" + rows.stream()
+                .map(r -> r.get("name") + " " + (r.get("studentId") == null ? "" : r.get("studentId")))
+                .collect(java.util.stream.Collectors.joining(", "))
+            + "). Type the full student ID or email.");
+        return ((Number) rows.get(0).get("memberId")).longValue();
+    }
+
+    private Long resolveCopy(String lookup) {
+        List<Map<String, Object>> byAccession = jdbc.queryForList(
+            "SELECT copy_id AS copyId, copy_status AS status FROM book_copies "
+            + "WHERE UPPER(accession_number) = UPPER(?)", lookup);
+        if (!byAccession.isEmpty()) return ((Number) byAccession.get(0).get("copyId")).longValue();
+        String isbn = lookup.replaceAll("[- ]", "");
+        List<Map<String, Object>> books = jdbc.queryForList(
+            "SELECT book_id AS bookId, title FROM books WHERE REPLACE(REPLACE(isbn,'-',''),' ','') = ?", isbn);
+        if (books.isEmpty()) throw new org.springframework.web.server.ResponseStatusException(
+            org.springframework.http.HttpStatus.NOT_FOUND,
+            "No copy or book found for '" + lookup + "'. Check the accession number or ISBN.");
+        List<Map<String, Object>> available = jdbc.queryForList(
+            "SELECT bc.copy_id AS copyId FROM book_copies bc JOIN books b ON b.book_id = bc.book_id "
+            + "WHERE REPLACE(REPLACE(b.isbn,'-',''),' ','') = ? "
+            + "AND bc.copy_status = 'AVAILABLE' AND bc.condition_status <> 'DAMAGED' "
+            + "ORDER BY bc.copy_id LIMIT 1", isbn);
+        if (available.isEmpty()) throw new org.springframework.web.server.ResponseStatusException(
+            org.springframework.http.HttpStatus.CONFLICT,
+            "No available copy of '" + books.get(0).get("title") + "' (ISBN " + lookup
+            + ") right now. Reserve it instead.");
+        return ((Number) available.get(0).get("copyId")).longValue();
     }
 
     @PostMapping("/{id}/renew")

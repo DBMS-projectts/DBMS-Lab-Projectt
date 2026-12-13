@@ -501,8 +501,8 @@
           <article class="desk-card desk-card-issue">
             <div class="desk-card-head"><div><h3>Issue a book</h3><p class="view-sub">Enter the member number and the copy's accession number.</p></div></div>
             <form id="issue-form" class="form-grid desk-issue-form" autocomplete="off">
-              <label>Member ID<input name="memberId" type="number" min="1" required placeholder="e.g. 12"><small class="field-hint">Internal member number from the Members page.</small></label>
-              <label>Accession number<input name="accession" required placeholder="e.g. ACC-0001"><small class="field-hint">Printed on the copy label — scan or type it.</small></label>
+              <label>Member<input name="memberLookup" required placeholder="Student ID, member ID, email or name" list="issue-member-options"><small class="field-hint">e.g. C251010, 251010, member ID, email or full name.</small></label><datalist id="issue-member-options"></datalist>
+              <label>Accession or ISBN<input name="bookLookup" required placeholder="e.g. IIUC-200006 or 9780805309003"><small class="field-hint">Accession on the copy label, or the book ISBN.</small></label>
               <button type="submit" class="btn desk-issue-btn">Issue book</button>
             </form>
           </article>
@@ -536,7 +536,7 @@
         <div class="section-head"><div><h2 id="desk-fines-title">Member fines</h2><p class="view-sub">Look up a member's fines and record payments or waivers.</p></div></div>
         <div class="desk-grid"><article class="desk-card">
           <form id="fine-lookup-form" class="form-grid desk-issue-form" autocomplete="off">
-            <label>Member ID<input name="memberId" type="number" min="1" required placeholder="e.g. 12"><small class="field-hint">Internal member number from the Members page.</small></label>
+            <label>Member<input name="memberLookup" required placeholder="Student ID, member ID, email or name" list="issue-member-options"><small class="field-hint">e.g. C251010, 251010, member ID, email or full name.</small></label><datalist id="issue-member-options"></datalist>
             <button type="submit" class="btn desk-issue-btn">Look up fines</button>
           </form>
           <p id="desk-fine-total" class="message" role="status"></p>

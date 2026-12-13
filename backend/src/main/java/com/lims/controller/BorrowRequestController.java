@@ -39,7 +39,7 @@ public class BorrowRequestController {
                d.department_code AS departmentCode, d.department_name AS departmentName,
                sr.batch AS batch, mt.type_name AS memberType,
                m.membership_status AS membershipStatus,
-               br.book_id AS bookId, b.title AS bookTitle,
+               br.book_id AS bookId, b.title AS bookTitle, b.isbn AS isbn,
                (SELECT COUNT(*) FROM book_copies bc WHERE bc.book_id = br.book_id
                   AND bc.copy_status = 'AVAILABLE' AND bc.condition_status <> 'DAMAGED')
                    AS availableCopies,

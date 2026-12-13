@@ -277,3 +277,30 @@ body > .back-to-top:active {
   box-shadow: none;
   transform: none;
 }
+
+/* Header contrast fix (all themes): themes.css
+   html[data-theme]:not([data-theme="emerald"]) .topbar used the light
+   --glass-bg, so Sepia got a cream header under white brand/nav/profile
+   text. Pin the theme header gradient + white ink with higher
+   specificity; submenu keeps surface/text colours. */
+html[data-theme] .topbar { background: var(--header-bg); }
+html[data-theme] .topbar .brand strong,
+html[data-theme] .topbar .brand small { color: #fff; }
+html[data-theme] .topbar .app-nav > a { color: rgba(255,255,255,.92); }
+html[data-theme] .topbar .app-nav > a:hover,
+html[data-theme] .topbar .app-nav > a:focus-visible {
+  color: #fff; background: rgba(255,255,255,.16);
+}
+html[data-theme] .topbar .app-nav > a.active {
+  color: #fff; background: rgba(255,255,255,.22);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.45);
+}
+html[data-theme] .topbar .theme-picker-button,
+html[data-theme] .topbar .user-chip,
+html[data-theme] .topbar .notify-button {
+  color: #fff; background: rgba(255,255,255,.14);
+  border: 1px solid rgba(255,255,255,.45);
+}
+html[data-theme] .topbar .theme-picker-button:hover,
+html[data-theme] .topbar .user-chip:hover,
+html[data-theme] .topbar .notify-button:hover { background: rgba(255,255,255,.22); color: #fff; }

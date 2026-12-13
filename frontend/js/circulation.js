@@ -98,7 +98,9 @@ async function refreshCirculation() {
       if (request.status === "PENDING") cell.append(
         actionButton("Approve & issue", event => decideRequest(request.id, "approve", event.currentTarget)),
         document.createTextNode(" "),
-        actionButton("Reject", event => decideRequest(request.id, "reject", event.currentTarget)));
+        actionButton("Reject", event => decideRequest(request.id, "reject", event.currentTarget)),
+        document.createTextNode(" "),
+        actionButton("Fill issue form", () => fillIssueForm(request)));
       row.append(cell); return row;
     });
   } catch (error) {
@@ -244,6 +246,14 @@ function renderTracking() {
   });
 }
 
+function fillIssueForm(request) {
+  const form = $("issue-form");
+  if (!form) return;
+  form.elements.memberLookup.value = request.studentId || request.memberEmail || request.memberName || "";
+  form.elements.bookLookup.value = request.isbn || request.accessionNumber || "";
+  form.scrollIntoView({ behavior: "smooth", block: "center" });
+  showToast("Issue form filled from borrow request. Check and press Issue book.");
+}
 async function decideRequest(id, decision, button) {
   return withBusyButton(button, async () => {
   try {
@@ -280,15 +290,16 @@ async function deskIssue(event) {
   event.preventDefault();
   const data = new FormData(event.currentTarget);
   try {
-    const copy = await api("/copies/by-accession/" + encodeURIComponent(String(data.get("accession")).trim()));
-    const result = await api("/borrowings/issue", {
+    const result = await api("/borrowings/issue-by-lookup", {
       method: "POST",
-      body: JSON.stringify({ memberId: Number(data.get("memberId")), copyId: copy.id })
+      body: JSON.stringify({ memberLookup: String(data.get("memberLookup")).trim(),
+        bookLookup: String(data.get("bookLookup")).trim() })
     });
     showToast("Issued. Due date: " + (result.due_date ?? result.dueDate) + " (loan #" + (result.borrowing_id ?? result.id) + ").");
     event.currentTarget.reset();
     await refreshCirculation();
-  } catch (error) { setText($("circulation-message"), "Issue failed: " + error.message); }
+  } catch (error) { setText($("circulation-message"), "Issue failed: " + error.message);
+    showToast("Issue failed: " + error.message, "error"); }
 }
 
 let lastFineMemberId = null;

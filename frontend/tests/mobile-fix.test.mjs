@@ -57,3 +57,9 @@ test("logout visible in every theme (danger text, not danger-ink)", () => {
   assert.match(css, /#logout-button\.user-menu-logout:hover/);
   assert.doesNotMatch(css, /\.user-menu-logout \{ color: var\(--danger-ink/);
 });
+test("header text visible in every theme (no glass-bg cream header)", () => {
+  assert.match(css, /html\[data-theme\] \.topbar \{ background: var\(--header-bg\); \}/);
+  assert.match(css, /html\[data-theme\] \.topbar \.app-nav > a \{ color: rgba\(255,255,255,\.92\)/);
+  assert.match(css, /html\[data-theme\] \.topbar \.app-nav > a\.active/);
+  assert.match(css, /html\[data-theme\] \.topbar \.user-chip/);
+});
