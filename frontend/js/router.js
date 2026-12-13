@@ -12,7 +12,7 @@ const STAFF_ROUTES = ["circulation", "catalogue", "eresources", "members", "fine
 
 const NAV = {
   guest: [["catalogue", "Catalogue"], ["eresources", "e-Resources"]],
-  member: [["catalogue", "Catalogue"], ["eresources", "e-Resources"], ["loans", "My loans"], ["reservations", "Reservations"], ["fines", "Fines"], ["report", "Report"], ["profile", "Profile"]],
+  member: [["catalogue", "Catalogue"], ["eresources", "e-Resources"], ["loans", "My Books"], ["reservations", "Reservations"], ["fines", "Fines"], ["report", "Report"], ["profile", "Profile"]],
   staff: [["circulation", "Circulation"], ["catalogue", "Catalogue"], ["eresources", "e-Resources"], ["members", "Members"], ["fines", "Fines"], ["reports", "Reports"], ["students", "Students"]]
 };
 
