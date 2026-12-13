@@ -73,3 +73,12 @@ test("all circulation tables 9 columns, colgroup, no overlap", () => {
   assert.match(css, /\.circ-table td:last-child \.btn \{[^}]*white-space: normal/);
   assert.match(js, /row\.children\[7\]/);
 });
+
+test("approve fills top issue form, no dialog, approve after issue", () => {
+  assert.ok(!html.includes("approve-dialog"));
+  assert.match(js, /form\.elements\.memberLookup\.value = studentId/);
+  assert.match(js, /form\.elements\.bookLookup\.value = isbn/);
+  assert.match(js, /scrollIntoView/);
+  assert.match(js, /issuedForRequest\.set/);
+  assert.match(js, /Now click Approve/);
+});
