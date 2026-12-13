@@ -6,7 +6,7 @@ const js = readFileSync(new URL("../js/circulation.js", import.meta.url), "utf8"
 
 test("circulation tables show evaluation data columns", () => {
   for (const h of ["Student ID", "Department", "Batch / Type", "Contact", "Book / Copies", "Requested / Decided (Dhaka)",
-    "Loan / overdue", "Days left / overdue", "Renewals"])
+    "Loan / Renewals", "Days left / overdue", "Renewals"])
     assert.ok(html.includes(h), h);
   assert.ok(!html.includes("Student ID / Dept"), "ID and department are separate columns");
   assert.match(js, /orDash\(studentField\(loan, "studentId"\)\), deptCell\(loan\)/);
@@ -61,4 +61,15 @@ test("borrow cells wrap inside column; refresh keeps hash route", () => {
   assert.match(css, /\.requests-table th, \.requests-table td \{[^}]*min-width: 0 !important/);
   const router = readFileSync(new URL("../js/router.js", import.meta.url), "utf8");
   assert.match(router, /hasToken\(\)\) return \[\.\.\.STAFF_ROUTES, \.\.\.MEMBER_ROUTES\]/);
+});
+test("all circulation tables 9 columns, colgroup, no overlap", () => {
+  assert.equal((html.match(/circ-table/g) || []).length, 3);
+  for (const h of ["Book / Accession", "Issued / Due / Returned", "Loan / Renewals", "Member / Type", "Issued / Due"])
+    assert.ok(html.includes(h), h);
+  for (const bad of ["<th scope=\"col\">Renewals</th><th scope=\"col\">Status</th>"])
+    assert.ok(!html.includes(bad), bad);
+  const css = readFileSync(new URL("../css/mobile-fix.css", import.meta.url), "utf8");
+  assert.match(css, /\.circ-table th, \.circ-table td \{[^}]*overflow-wrap: anywhere !important/);
+  assert.match(css, /\.circ-table td:last-child \.btn \{[^}]*white-space: normal/);
+  assert.match(js, /row\.children\[7\]/);
 });

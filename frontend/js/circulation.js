@@ -141,11 +141,11 @@ async function refreshCirculation() {
       loans.reduce((sum, l) => sum + (Number(l.accruingFine) || 0), 0).toFixed(2) + " BDT");
     fillRows("desk-loans-body", loans, loan => {
       const row = textRow([
-        loan.memberName || ("Member #" + loan.memberId), orDash(studentField(loan, "studentId")), deptCell(loan),
-        loan.memberType || "—",
-        loan.bookTitle || ("Book #" + loan.bookId),
-        orDash(loan.accessionNumber) + (loan.copyStatus ? " (" + loan.copyStatus + ")" : ""),
-        fmtDate(loan.issueDate), fmtDate(loan.dueDate),
+        (loan.memberName || ("Member #" + loan.memberId)) + " · " + (loan.memberType || "—"),
+        orDash(studentField(loan, "studentId")), deptCell(loan),
+        (loan.bookTitle || ("Book #" + loan.bookId)) + " · " +
+          orDash(loan.accessionNumber) + (loan.copyStatus ? " (" + loan.copyStatus + ")" : ""),
+        "Issued " + fmtDate(loan.issueDate) + " · Due " + fmtDate(loan.dueDate),
         Number(loan.overdueDays) > 0 ? loan.overdueDays + " days overdue"
           : (loan.daysRemaining ?? "—") + " days left",
         (loan.renewalCount ?? 0) + " / 2",
@@ -176,14 +176,15 @@ async function refreshCirculation() {
     fillRows("desk-returned-body", returned, loan => {
       const row = textRow([
         loan.memberName || ("Member #" + loan.memberId), orDash(studentField(loan, "studentId")), deptCell(loan),
-        loan.bookTitle || ("Book #" + loan.bookId),
-        orDash(loan.accessionNumber) + (loan.copyStatus ? " (" + loan.copyStatus + ")" : ""),
-        fmtDate(loan.issueDate), fmtDate(loan.dueDate), fmtDate(loan.returnDate),
-        loanText(loan), (loan.renewalCount ?? 0) + " / 2",
+        (loan.bookTitle || ("Book #" + loan.bookId)) + " · " +
+          orDash(loan.accessionNumber) + (loan.copyStatus ? " (" + loan.copyStatus + ")" : ""),
+        "Issued " + fmtDate(loan.issueDate) + " · Due " + fmtDate(loan.dueDate) +
+          " · Returned " + fmtDate(loan.returnDate),
+        loanText(loan) + " · Renewals " + (loan.renewalCount ?? 0) + " / 2",
         loan.fineId ? loan.fineAmount + " BDT (balance " + loan.fineBalance + " BDT)" : "No fine",
         loan.fineStatus || "—"
       ]);
-      const statusCell = row.children[11];
+      const statusCell = row.children[7];
       const badge = el("span", "loan-badge " + (loan.fineStatus === "PAID" || loan.fineStatus === "WAIVED" ? "ok" : loan.fineId ? "bad" : "warn"), loan.fineStatus || "—");
       statusCell.replaceChildren(badge);
       const cell = document.createElement("td");
@@ -260,10 +261,11 @@ function renderTracking() {
     trackingRows.filter(l => l.trackingStatus === "RETURNED").length + " returned");
   fillRows("desk-tracking-body", rows, loan => {
     const row = textRow([loan.memberName || ("Member #" + loan.memberId), orDash(studentField(loan, "studentId")), deptCell(loan),
-      loan.bookTitle || ("Book #" + loan.bookId),
-      orDash(loan.accessionNumber) + (loan.copyStatus ? " (" + loan.copyStatus + ")" : ""),
-      fmtDate(loan.issueDate), fmtDate(loan.dueDate), fmtDate(loan.returnDate),
-      loanText(loan), (loan.renewalCount ?? 0) + " / 2",
+      (loan.bookTitle || ("Book #" + loan.bookId)) + " · " +
+        orDash(loan.accessionNumber) + (loan.copyStatus ? " (" + loan.copyStatus + ")" : ""),
+      "Issued " + fmtDate(loan.issueDate) + " · Due " + fmtDate(loan.dueDate) +
+        (loan.returnDate ? " · Returned " + fmtDate(loan.returnDate) : ""),
+      loanText(loan) + " · Renewals " + (loan.renewalCount ?? 0) + " / 2",
       loan.trackingStatus, loan.fineText]);
     const cell = document.createElement("td");
     if (loan.trackingStatus !== "RETURNED") cell.append(actionButton("Return", event => deskReturn(loan.id, event.currentTarget)));
