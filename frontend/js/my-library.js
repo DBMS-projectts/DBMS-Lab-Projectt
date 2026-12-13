@@ -65,6 +65,13 @@ function loanRow(loan, dateField) {
   row.append(el("td", null, orDash(loan.accessionNumber)));
   row.append(el("td", null, formatDay(loan.issueDate)));
   row.append(el("td", null, formatDay(loan[dateField])));
+  if (!loan.returnDate) {
+    const left = daysUntil(loan.dueDate);
+    row.append(el("td", null, left === null ? "—"
+      : left < 0 ? "Expired " + (-left) + (left === -1 ? " day" : " days") + " ago"
+      : left === 0 ? "Expires today (deadline)"
+      : left + (left === 1 ? " day" : " days") + " left"));
+  }
   const [badgeClass, badgeText] = loanBadge(loan);
   const statusCell = document.createElement("td");
   statusCell.append(el("span", badgeClass, badgeText));
@@ -147,7 +154,7 @@ function fillLoanSummary(loans, fines) {
     (accruing > 0 ? " + " + accruing + " BDT accruing" : ""));
   const type = String(state.me?.memberType ?? "").toUpperCase();
   if (MAX_BOOKS[type]) {
-    setText($("loans-stat-active-label"), "Active loans (max " + MAX_BOOKS[type] + ")");
+    setText($("loans-stat-active-label"), Books borrowed (max " + MAX_BOOKS[type] + ")");
     setText($("loans-limit-books"), MAX_BOOKS[type] + (MAX_BOOKS[type] === 1 ? " book" : " books") + " at a time");
     setText($("loans-limit-days"), LOAN_PERIOD[type] + " per loan");
   }
@@ -222,7 +229,7 @@ async function refreshMyLibrary() {
 async function renewMyLoan(id) {
   try {
     await api("/borrowings/my/" + id + "/renew", { method: "POST" });
-    showToast("Book renewed. New due date is in My Loans.");
+    showToast("Book renewed. New deadline is in My Books.");
     await refreshMyLibrary();
   } catch (error) { setText($("my-library-message"), "Renew failed: " + error.message); }
 }
