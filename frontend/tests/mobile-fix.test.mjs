@@ -31,3 +31,9 @@ test("hero/stats lighter fresh colour per theme, text stays bright", () => {
   assert.match(css, /\.hero \.sub \{ color: rgba\(255,255,255,\.94\)/);
   assert.match(css, /\.home-stat small \{ color: rgba\(255,255,255,\.94\)/);
 });
+
+test("desktop container stays centred, catalogue not stretched", () => {
+  assert.match(css, /\.container \{ max-width: var\(--content-width, 1200px\); margin-inline: auto/);
+  assert.doesNotMatch(css, /\.container,[^{]*\{ max-width: 100%/);
+  assert.match(css, /@media \(min-width: 641px\)[\s\S]*?minmax\(248px, 1fr\)/);
+});

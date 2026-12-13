@@ -5,7 +5,13 @@
 /* No horizontal overflow anywhere (hero/quote/chips were clipped). */
 html, body { overflow-x: clip; max-width: 100%; }
 img, video, svg { max-width: 100%; }
-.container, .hero, .quote-band, .chip-bar, .home-stats { max-width: 100%; box-sizing: border-box; }
+/* Desktop stays centred/contained: never override the container width
+   (max-width:100% here stretched hero/stats/catalogue full-bleed). */
+.container { max-width: var(--content-width, 1200px); margin-inline: auto; box-sizing: border-box; }
+.hero, .quote-band, .chip-bar, .home-stats { max-width: 100%; box-sizing: border-box; }
+@media (min-width: 641px) {
+  .book-grid { grid-template-columns: repeat(auto-fill, minmax(248px, 1fr)); }
+}
 
 /* Equal-height book cards, footer pinned: availability badge and the
    Request to borrow / Reserve button sit on the same line in every
