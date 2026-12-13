@@ -159,10 +159,15 @@ async function refreshMyLibrary() {
   if (!state.me?.memberId) { section.hidden = true; return; }
   section.hidden = false;
   try {
+    let requestError = null;
     const [loans, finesPayload, reservationRows, requestRows] = await Promise.all([
       api("/borrowings/my"), api("/fines/my"), api("/reservations/my"),
-      api("/borrow-requests/my").catch(() => [])
+      api("/borrow-requests/my").catch(error => { requestError = error; return []; })
     ]);
+    if (requestError) {
+      setText($("my-library-message"),
+        "Borrow requests could not be loaded: " + requestError.message);
+    }
     const fines = normaliseFines(finesPayload);
     const reservations = (reservationRows || []).map(normaliseReservation);
     setText($("my-fine-total"), "Unpaid fines: " + fines.unpaidTotal + " BDT");
@@ -225,6 +230,11 @@ async function cancelReservation(id) {
 
 export function initMyLibrary() {
   on("my-library:reload", refreshMyLibrary);
+  window.addEventListener("hashchange", () => {
+    if (["#/loans", "#/reservations", "#/fines"].includes(window.location.hash)) {
+      refreshMyLibrary();
+    }
+  });
   $("loans-tab-active")?.addEventListener("click", () => selectLoanTab("active"));
   $("loans-tab-history")?.addEventListener("click", () => selectLoanTab("history"));
 }

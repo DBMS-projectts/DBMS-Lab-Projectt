@@ -47,7 +47,7 @@ async function refreshCirculation() {
   if (!isStaff()) { section.hidden = true; return; }
   section.hidden = false;
   try {
-    const requests = await api("/borrow-requests").catch(() => []);
+    const requests = await api("/borrow-requests");
     const pending = requests.filter(r => r.status === "PENDING");
     setDeskCount("desk-requests-count", pending.length);
     setTableEmpty("desk-requests-body", "desk-requests-empty", requests.length === 0);
@@ -386,7 +386,14 @@ export function initCirculation() {
   $("tracking-filter")?.addEventListener("change", renderTracking);
   $("fine-lookup-form").addEventListener("submit", event => { event.preventDefault(); withBusy(event.currentTarget, () => fineLookup(event)); });
   window.addEventListener("hashchange", () => {
-    if ((window.location.hash === "#/reports" || window.location.hash === "#/studentreports") && isStaff()) loadReportTypes();
+    if (!isStaff()) return;
+    if (window.location.hash === "#/reports" || window.location.hash === "#/studentreports") loadReportTypes();
+    /* The desk queue must be fresh when staff open it: a student may
+       have sent a borrow request after the admin signed in, and the
+       queue previously only loaded on login - so new requests never
+       appeared until a full reload/relogin. */
+    if (["#/circulation", "#/fines", "#/reports", "#/studentreports"]
+        .includes(window.location.hash)) refreshCirculation();
   });
   $("report-view").addEventListener("click", viewReport);
   $("report-download").addEventListener("click", downloadReport);

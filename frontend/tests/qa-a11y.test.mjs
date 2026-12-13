@@ -73,3 +73,37 @@ test("qa: toast sits above Ask AI and dark themes use contrast-safe hover tokens
   assert.ok(!aiChat.includes("background: var(--accent-strong)"),
     "bright accent-strong is never a hover background behind white text");
 });
+
+test("qa: hero 'great read.' solid per-theme colour, AA over worst-case slide, no blur", () => {
+  const polish = readFileSync(new URL("../css/polish.css", import.meta.url), "utf8");
+  const slideshow = readFileSync(new URL("../css/hero-slideshow.css", import.meta.url), "utf8");
+  const lum = ([r, g, b]) => {
+    const f = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  };
+  const contrast = (a, b) => {
+    const [la, lb] = [lum(a), lum(b)];
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+  };
+  const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
+  /* All 6 themes: parse --hero-rgb scrim + --hero-great colour, then
+     composite the scrim at its .86 minimum over a pure-white slide
+     (light building worst case) and require WCAG AA for large text
+     with margin (>= 4.5:1). */
+  const blocks = [...polish.matchAll(/(?::root|html\[data-theme="(\w+)"\]) \{ --hero-rgb: ([\d ]+);[^}]*--hero-great: (#[0-9a-f]{6});/g)];
+  assert.equal(blocks.length, 6, "every theme defines hero scrim + great colour");
+  for (const [, theme, rgb, great] of blocks) {
+    const scrim = rgb.trim().split(/\s+/).map(Number);
+    const bg = scrim.map(c => 0.86 * c + 0.14 * 255);
+    assert.ok(contrast(hex(great), bg) >= 4.5,
+      (theme || "emerald") + " great-read contrast " + contrast(hex(great), bg).toFixed(2));
+    assert.ok(contrast([255, 255, 255], bg) >= 4.5, (theme || "emerald") + " white line contrast");
+  }
+  const finalBlock = slideshow.slice(slideshow.lastIndexOf('.hero h1 span{'));
+  assert.match(finalBlock, /font-style:normal/);
+  assert.match(finalBlock, /var\(--hero-great/);
+  assert.match(finalBlock, /filter:none/);
+  assert.match(finalBlock, /text-shadow:none/);
+  assert.ok(!finalBlock.includes("drop-shadow"), "no blur/glow on great read");
+  assert.match(finalBlock, /animation:hero-light-sweep 9s/, "slow light sweep only");
+});
