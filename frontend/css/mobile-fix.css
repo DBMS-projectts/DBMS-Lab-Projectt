@@ -397,7 +397,7 @@ html[data-theme] .topbar .user-chip .session-name { color: #fff !important; }
 .desk-card .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .desk-table { min-width: 1180px; }
 .desk-table th, .desk-table td { white-space: nowrap; }
-.desk-table td:nth-child(5) { white-space: normal; min-width: 180px; }
+#desk-tracking-body td:nth-child(5), #desk-loans-body td:nth-child(5), #desk-returned-body td:nth-child(5), #desk-requests-body td:nth-child(7) { white-space: normal; min-width: 180px; }
 
 /* Notification bell FINAL fix (2026-12-13 23:27): universal all-button
    3D/star rules (motion.css/polish.css) set overflow:hidden + bottom lip
@@ -476,9 +476,9 @@ html[data-theme] .topbar #notify-button.notify-button:focus-visible {
 .desk-table { min-width: 0; width: 100%; font-size: 12.5px; }
 .desk-table th, .desk-table td { white-space: normal; padding: 8px 9px; vertical-align: top; overflow-wrap: anywhere; }
 .desk-table th { font-size: 11px; letter-spacing: .04em; }
-.desk-table td:nth-child(5) { min-width: 150px; max-width: 240px; font-weight: 600; }
+#desk-tracking-body td:nth-child(5), #desk-loans-body td:nth-child(5), #desk-returned-body td:nth-child(5), #desk-requests-body td:nth-child(7) { min-width: 150px; max-width: 240px; font-weight: 600; }
 .desk-table .btn { padding: 6px 10px; font-size: 12px; white-space: nowrap; }
 @media (max-width: 900px) {
   .desk-table { min-width: 760px; }
-  .desk-table td:nth-child(5) { min-width: 170px; }
+  #desk-tracking-body td:nth-child(5), #desk-loans-body td:nth-child(5), #desk-returned-body td:nth-child(5), #desk-requests-body td:nth-child(7) { min-width: 170px; }
 }

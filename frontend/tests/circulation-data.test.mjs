@@ -5,7 +5,7 @@ const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const js = readFileSync(new URL("../js/circulation.js", import.meta.url), "utf8");
 
 test("circulation tables show evaluation data columns", () => {
-  for (const h of ["Student ID", "Department", "Copies available", "Requested (Dhaka)",
+  for (const h of ["Student ID", "Department", "Batch / Session", "Contact", "Copies available", "Requested (Dhaka)",
     "Loan / overdue", "Days left / overdue", "Renewals"])
     assert.ok(html.includes(h), h);
   assert.ok(!html.includes("Student ID / Dept"), "ID and department are separate columns");
@@ -20,7 +20,8 @@ test("timestamps formatted in Asia/Dhaka, not raw ISO", () => {
   assert.doesNotMatch(js, /orDash\(request\.requestedAt\)/);
 });
 test("rows use real backend fields, no invented data", () => {
-  for (const f of ["departmentCode", "memberType", "availableCopies",
+  for (const f of ["departmentCode", "memberType", "academicSession", "admissionYear",
+    "studentEmail", "memberPhone", "availableCopies",
     "copyStatus", "loanDays", "overdueDays", "renewalCount", "decidedByName"])
     assert.ok(js.includes(f), f);
 });

@@ -35,9 +35,28 @@ public class BorrowRequestController {
        blank for real students (MIN picks one row deterministically). */
     private static final String SELECT = """
         SELECT br.request_id AS id, br.member_id AS memberId, u.full_name AS memberName,
-               u.email AS memberEmail, sr.student_id AS studentId,
-               d.department_code AS departmentCode, d.department_name AS departmentName,
-               sr.batch AS batch, mt.type_name AS memberType,
+               u.email AS memberEmail, sr.email AS studentEmail,
+               COALESCE(u.phone, sr.phone) AS memberPhone,
+               COALESCE(sr.student_id,
+                   CASE WHEN UPPER(SUBSTRING_INDEX(u.email, '@', 1)) REGEXP '^[A-Z]{1,3}[0-9]{6}$'
+                        THEN UPPER(SUBSTRING_INDEX(u.email, '@', 1)) END) AS studentId,
+               COALESCE(d.department_code,
+                   CASE WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'ET%' THEN 'EEE'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'EB%' THEN 'EB'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'CE%' THEN 'CE'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'C%' THEN 'CSE'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'E%' THEN 'EEE'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'T%' THEN 'ETE'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'B%' THEN 'BBA'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'L%' THEN 'LLB'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'P%' THEN 'PHARM'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'N%' THEN 'ELL'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'Q%' THEN 'QSIS'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'D%' THEN 'DIS' END)
+                   AS departmentCode,
+               d.department_name AS departmentName,
+               sr.batch AS batch, sr.academic_session AS academicSession,
+               sr.admission_year AS admissionYear, mt.type_name AS memberType,
                m.membership_status AS membershipStatus,
                br.book_id AS bookId, b.title AS bookTitle, b.isbn AS isbn,
                (SELECT COUNT(*) FROM book_copies bc WHERE bc.book_id = br.book_id
@@ -58,7 +77,8 @@ public class BorrowRequestController {
         LEFT JOIN student_records sr ON sr.student_record_id = (
             SELECT MIN(sr2.student_record_id) FROM student_records sr2
             WHERE sr2.member_id = br.member_id
-               OR LOWER(sr2.email) = LOWER(u.email))
+               OR LOWER(sr2.email) = LOWER(u.email)
+               OR UPPER(sr2.student_id) = UPPER(SUBSTRING_INDEX(u.email, '@', 1)))
         LEFT JOIN departments d ON d.department_id = sr.department_id
         LEFT JOIN users du ON du.user_id = br.decided_by
         LEFT JOIN (SELECT bo.borrowing_id, bc.accession_number, bo.due_date, bo.return_date

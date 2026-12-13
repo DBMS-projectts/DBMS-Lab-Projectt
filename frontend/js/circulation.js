@@ -61,6 +61,15 @@ function deptCell(row) {
   const parts = [row.departmentCode || row.departmentName, row.batch].filter(Boolean);
   return parts.length ? parts.join(" · ") : "—";
 }
+function batchSession(row) {
+  const parts = [row.batch, row.academicSession,
+    row.admissionYear ? "Admitted " + row.admissionYear : null].filter(Boolean);
+  return parts.length ? parts.join(" · ") : "—";
+}
+function contactCell(row) {
+  const parts = [row.studentEmail || row.memberEmail, row.memberPhone].filter(Boolean);
+  return parts.length ? parts.join(" · ") : "—";
+}
 function loanText(row) {
   const loan = row.loanDays == null ? "—" : row.loanDays + " days";
   return Number(row.overdueDays) > 0 ? loan + " (" + row.overdueDays + " overdue)" : loan;
@@ -86,7 +95,9 @@ async function refreshCirculation() {
       const row = textRow([request.memberName || ("Member #" + request.memberId),
         orDash(request.studentId),
         request.departmentCode || request.departmentName || "—",
+        batchSession(request),
         request.memberType || "—",
+        contactCell(request),
         request.bookTitle || ("Book #" + request.bookId),
         (request.availableCopies ?? "—") + " of " + (request.totalCopies ?? "—"),
         fmtDateTime(request.requestedAt),
