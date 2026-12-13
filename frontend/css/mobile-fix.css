@@ -523,3 +523,28 @@ html[data-theme] .topbar #notify-button.notify-button:focus-visible {
 .requests-table th:nth-child(7), .requests-table th:nth-child(8) { overflow-wrap: break-word !important; }
 #desk-requests-body td:last-child { overflow: visible; }
 #desk-requests-body td:last-child .btn { overflow-wrap: break-word !important; }
+
+/* ALL circulation tables overlap fix (2026-12-14): tracking, active
+   loans and returned now use the same 9-column colgroup/wrap/overflow
+   system as borrow requests. No header or cell paints over its
+   neighbour; long book/accession/date text wraps in its own column. */
+.circ-table { table-layout: fixed; width: 100%; min-width: 0; }
+.circ-table th, .circ-table td {
+  min-width: 0 !important; max-width: 0;
+  overflow: hidden; text-overflow: clip;
+  overflow-wrap: anywhere !important; word-break: break-word;
+  white-space: normal !important; line-height: 1.3;
+}
+.circ-table th { overflow-wrap: break-word !important; }
+#desk-tracking-body td:nth-child(2), #desk-tracking-body td:nth-child(3), #desk-tracking-body td:nth-child(7),
+#desk-loans-body td:nth-child(2), #desk-loans-body td:nth-child(3), #desk-loans-body td:nth-child(7),
+#desk-returned-body td:nth-child(2), #desk-returned-body td:nth-child(3), #desk-returned-body td:nth-child(8) {
+  white-space: nowrap !important; overflow-wrap: normal !important;
+}
+.circ-table td:last-child { overflow: visible; }
+.circ-table td:last-child .btn {
+  display: block; width: 100%; margin: 0 0 6px; text-align: center;
+  white-space: normal; overflow-wrap: break-word !important; line-height: 1.25; padding: 7px 8px;
+}
+.circ-table td:last-child input { width: 100%; box-sizing: border-box; margin-bottom: 6px; }
+@media (max-width: 900px) { .circ-table { table-layout: auto; min-width: 900px; } }
