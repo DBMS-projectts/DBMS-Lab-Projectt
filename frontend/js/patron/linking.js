@@ -236,13 +236,24 @@ async function submitMember(event) {
 }
 
 export async function loadMemberTypes() {
-  const select = $("member-form").elements.memberTypeName;
-  select.replaceChildren();
+  let names = FALLBACK_MEMBER_TYPES;
   try {
     const rows = await api("/member-types");
-    rows.forEach(row => { const name = row.name || row.typeName; select.add(new Option(name, name)); });
-  } catch (_) {
-    FALLBACK_MEMBER_TYPES.forEach(name => select.add(new Option(name, name)));
+    const fetched = rows.map(row => row.name || row.typeName).filter(Boolean);
+    if (fetched.length) names = fetched;
+  } catch (_) { /* fallback list above */ }
+  const select = $("member-form").elements.memberTypeName;
+  select.replaceChildren();
+  names.forEach(name => select.add(new Option(name, name)));
+  /* Standalone create (Members page): login member types only, TEACHER
+     preselected - staff accounts are not created from this form. */
+  const standalone = $("standalone-member-form")?.elements.memberTypeName;
+  if (standalone) {
+    standalone.replaceChildren();
+    ["TEACHER", "GENERAL", "STUDENT"]
+      .filter(name => names.includes(name))
+      .forEach(name => standalone.add(new Option(name, name)));
+    standalone.value = "TEACHER";
   }
 }
 

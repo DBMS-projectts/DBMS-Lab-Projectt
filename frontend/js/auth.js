@@ -78,6 +78,11 @@ function selectPanel(key) {
     tab.setAttribute("aria-selected", String(active));
     tab.tabIndex = active ? 0 : -1;
   });
+  const emailInput = $("login-form")?.elements.email;
+  if (emailInput) {
+    emailInput.placeholder = key === "teacher" ? "name@iiuc.ac.bd"
+      : key === "admin" ? "name@iiuc.ac.bd" : "c251040@ugrad.iiuc.ac.bd";
+  }
   if (!$("register-form").hidden || !$("forgot-form").hidden) showAuthForm("login");
   else $("auth-links").hidden = key === "admin";
 }

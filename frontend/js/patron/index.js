@@ -8,12 +8,14 @@ import { loadAnalytics } from "./analytics.js";
 import { ensureDepartmentOptions, initDepartments, loadDepartments } from "./departments.js";
 import { initImport, loadImportHistory } from "./import.js";
 import { initLinking, loadMemberTypes } from "./linking.js";
+import { applyPatronRoute, initMembers, loadMembers } from "./members.js";
 import { currentStudentPage, initStudents, loadStudents } from "./students.js";
 
 export function initPatron() {
   initDepartments();
   initStudents();
   initLinking();
+  initMembers();
   initImport();
   on("patron:changed", what => {
     if (what.students === "first") loadStudents(0);
@@ -39,7 +41,9 @@ export async function refreshPatron() {
   const section = $("patron");
   section.hidden = !isStaff();
   if (!isStaff()) return;
+  applyPatronRoute();
   await Promise.allSettled([
-    loadAnalytics(), loadDepartments(), loadStudents(0), loadImportHistory(), loadMemberTypes()
+    loadAnalytics(), loadDepartments(), loadStudents(0), loadImportHistory(),
+    loadMemberTypes(), loadMembers()
   ]);
 }

@@ -53,6 +53,10 @@ function fillForm() {
   form.elements.fullName.value = me.fullName || "";
   form.elements.phone.value = me.phone || "";
   form.elements.semester.value = me.semester || "";
+  const semesterField = form.querySelector(".profile-semester-field");
+  if (semesterField) {
+    semesterField.hidden = (me.role || "").toUpperCase() === "TEACHER";
+  }
   if (form.elements.address) form.elements.address.value = me.address || "";
   const addressLine = $("profile-address-line");
   if (addressLine) {
