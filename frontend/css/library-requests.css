@@ -114,3 +114,93 @@
   .req-facts dd { margin-bottom: .45rem; }
   .req-decision-actions .btn { flex: 1 1 100%; }
 }
+
+/* --- Motion + buttons: same system as the rest of LIMS ---------------
+   Reuses rise-in / desk-row-in keyframes and the global 3D button rules
+   from motion.css + polish.css (gradient/glow/light-sweep/press come
+   from .btn itself). No star effects. Theme tokens only. */
+
+/* Page entrance: sections rise in with a stagger, like the hero. */
+#view-library-requests:not(.view-off) > *,
+#view-request-management:not(.view-off) > * {
+  animation: rise-in .5s var(--ease-out, cubic-bezier(.22,1,.36,1)) both;
+}
+#view-library-requests > *:nth-child(2),
+#view-request-management > *:nth-child(2) { animation-delay: .05s; }
+#view-library-requests > *:nth-child(3),
+#view-request-management > *:nth-child(3) { animation-delay: .1s; }
+#view-library-requests > *:nth-child(4),
+#view-request-management > *:nth-child(4) { animation-delay: .15s; }
+#view-library-requests > *:nth-child(n+5),
+#view-request-management > *:nth-child(n+5) { animation-delay: .2s; }
+
+/* Form cards: same card surface + hover lift as desk/info cards. */
+#view-library-requests form.form-grid,
+#view-request-management .req-decision {
+  padding: 1.1rem 1.2rem;
+  border: 1px solid var(--line-card);
+  border-radius: 16px;
+  background: linear-gradient(180deg, var(--surface-card-from), var(--surface-card-to));
+  box-shadow: var(--shadow-sm, 0 2px 8px rgba(10,60,45,.08));
+  transition: transform .2s var(--ease-out, ease), box-shadow .2s ease,
+    border-color .2s ease;
+}
+#view-library-requests form.form-grid:hover,
+#view-request-management .req-decision:hover {
+  transform: translateY(-2px);
+  border-color: var(--line-action);
+  box-shadow: var(--shadow-md, 0 10px 24px rgba(10,60,45,.14));
+}
+/* Tab switch: newly shown form fades/rises in. */
+#view-library-requests form.form-grid:not([hidden]) {
+  animation: rise-in .35s var(--ease-out, ease) both;
+}
+#view-library-requests .loan-tab { transition: transform .16s var(--ease-out, ease),
+  box-shadow .16s ease, color .16s ease, border-color .16s ease; }
+
+/* Table rows stagger in like circulation desk rows. */
+#my-library-requests-body tr, #req-admin-body tr {
+  animation: desk-row-in .25s var(--ease-out, ease) both;
+  animation-delay: var(--row-delay, 0s);
+}
+
+/* Status badge pop, detail + timeline reveal. */
+@keyframes req-badge-in {
+  0% { transform: scale(.85); opacity: 0; }
+  60% { transform: scale(1.06); opacity: 1; }
+  100% { transform: scale(1); }
+}
+.req-status { animation: req-badge-in .35s var(--ease-out, ease) both; }
+.req-detail:not([hidden]), .req-decision:not([hidden]) {
+  animation: rise-in .35s var(--ease-out, ease) both;
+}
+.req-timeline-item { animation: rise-in .3s var(--ease-out, ease) both; }
+.req-timeline-item:nth-child(2) { animation-delay: .05s; }
+.req-timeline-item:nth-child(3) { animation-delay: .1s; }
+.req-timeline-item:nth-child(4) { animation-delay: .15s; }
+.req-timeline-item:nth-child(n+5) { animation-delay: .2s; }
+#req-admin-stats { animation: rise-in .4s .08s var(--ease-out, ease) both; }
+
+/* Buttons: primary submit/approve get the shared emerald gradient face;
+   3D lip, glow ring, light sweep and press come from motion/polish. */
+#view-library-requests form .btn[type="submit"],
+#req-approve-button {
+  background: var(--grad-primary, linear-gradient(120deg, #0a5c46, #087f5b 45%, #0e7490));
+  color: var(--accent-ink, #fff);
+  padding: 12px 26px;
+  letter-spacing: .01em;
+}
+#view-library-requests .req-actions .btn,
+#view-request-management .req-actions .btn { margin: 0; }
+#req-reject-button { padding: 12px 22px; font-weight: 800; }
+
+@media (prefers-reduced-motion: reduce) {
+  #view-library-requests > *, #view-request-management > *,
+  #view-library-requests form.form-grid, .req-status, .req-detail,
+  .req-decision, .req-timeline-item, #req-admin-stats,
+  #my-library-requests-body tr, #req-admin-body tr {
+    animation: none !important;
+  }
+  #view-library-requests form.form-grid:hover,
+  #view-request-management .req-decision:hover { transform: none; }
+}
