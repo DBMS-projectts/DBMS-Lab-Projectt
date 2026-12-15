@@ -1,5 +1,5 @@
 /* Library vibe layer — warm wood, paper, shelf and reading-lamp atmosphere.
-   Additive only: loaded last, preserves 3D/glow/star/motion/themes. */
+   Additive only: loaded last, preserves 3D/glow/motion/themes. */
 :root{
   /* Emerald shelf edge: emerald/teal/gold only — brown lives in Sepia */
   --wood-1:#0e9a6c; --wood-2:#0b8457; --wood-3:#0f766e;

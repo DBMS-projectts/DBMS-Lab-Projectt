@@ -115,16 +115,6 @@
               rgba(217, 164, 65, .22) 42%, rgba(14, 107, 74, .10) 62%, transparent 72%);
   filter: blur(18px); pointer-events: none;
 }
-.hero-sparkle {
-  position: absolute; z-index: 2; width: 14px; height: 14px; pointer-events: none;
-  background:
-    linear-gradient(#f3c969, #f3c969) center / 2px 100% no-repeat,
-    linear-gradient(#f3c969, #f3c969) center / 100% 2px no-repeat;
-  filter: drop-shadow(0 0 6px rgba(243, 201, 105, .95));
-}
-.hero-sparkle-a { top: 9%; left: 7%; }
-.hero-sparkle-b { top: 22%; right: 5%; width: 11px; height: 11px; }
-.hero-sparkle-c { bottom: 18%; left: 13%; width: 10px; height: 10px; }
 .hero h1 {
   font-family: var(--font-display); font-weight: 700;
   font-size: clamp(38px, 5vw, 54px); line-height: 1.08; letter-spacing: -.5px; margin: 14px 0;

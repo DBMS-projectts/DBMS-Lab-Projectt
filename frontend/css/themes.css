@@ -273,10 +273,8 @@ html[data-theme="ocean"]    { --theme-swatch: linear-gradient(135deg, #05262c, #
   .theme-picker-button, .theme-chevron, .theme-option, .theme-check { transition: none; }
 }
 
-/* motion.css gives every control overflow:hidden + a 3D lip for the
-   star effect; the picker wrapper must stay unclipped or the menu
-   would be cut off, and menu rows stay clean (no injected stars). */
+/* motion.css gives every control overflow:hidden + a 3D lip; the
+   picker wrapper must stay unclipped or the menu would be cut off. */
 .theme-picker, .theme-picker:hover, .theme-picker:active {
   overflow: visible; isolation: auto; transform: none; box-shadow: none;
 }
-.theme-option .btn-stars { display: none; }

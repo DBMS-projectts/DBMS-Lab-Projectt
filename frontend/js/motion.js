@@ -36,54 +36,15 @@
   }
 
 
-  // --- button star sparkles ---------------------------------------------
-  // Inject real twinkling stars into primary buttons (incl. ones added
-  // later by app rendering). Decorative only.
-  // Stars on ALL buttons, not just primary: nav, e-Resources, Advanced
-  // search, chips, tabs, table actions, dialog buttons, AI launcher.
-  // Primary/active get 5 stars; light secondary surfaces get 3 subtler
-  // ones (CSS shrinks/softens them) so labels stay readable.
-  var STAR_SELECTOR = '.btn, .chip, .user-chip, .app-nav a, .auth-tab,' +
+  // --- button selector for click glow ----------------------------------
+  var BUTTON_SELECTOR = '.btn, .chip, .user-chip, .app-nav a, .auth-tab,' +
     ' .loan-tab, .theme-picker, .ai-fab,' +
     ' button:not(.btn-link):not(.th-sort):not(.back-to-top)';
-  function isPrimary(btn) {
-    return btn.classList.contains('active') ||
-      (btn.classList.contains('btn') &&
-        !btn.classList.contains('btn-secondary') &&
-        !btn.classList.contains('btn-ghost'));
-  }
-  function addStars(root) {
-    var els = [];
-    if (root.nodeType === 1 && root.matches && root.matches(STAR_SELECTOR)) {
-      els.push(root);
-    }
-    root.querySelectorAll(STAR_SELECTOR).forEach(function (el) { els.push(el); });
-    els.forEach(function (btn) {
-      if (btn.querySelector(':scope > .btn-stars')) return;
-      var wrap = document.createElement('span');
-      wrap.className = 'btn-stars';
-      wrap.setAttribute('aria-hidden', 'true');
-      var count = isPrimary(btn) ? 5 : 3;
-      for (var i = 0; i < count; i++) wrap.appendChild(document.createElement('i'));
-      btn.appendChild(wrap);
-    });
-  }
-  addStars(document);
-  if ('MutationObserver' in window) {
-    var starMo = new MutationObserver(function (muts) {
-      muts.forEach(function (m) {
-        m.addedNodes.forEach(function (n) {
-          if (n.nodeType === 1) addStars(n.parentNode || document);
-        });
-      });
-    });
-    starMo.observe(document.body, { childList: true, subtree: true });
-  }
 
   // --- click glow burst on every button ----------------------------------
   if (!reduced) {
     document.addEventListener('pointerdown', function (e) {
-      var btn = e.target.closest ? e.target.closest(STAR_SELECTOR + ', .theme-picker') : null;
+      var btn = e.target.closest ? e.target.closest(BUTTON_SELECTOR + ', .theme-picker') : null;
       if (!btn || btn.disabled) return;
       var r = btn.getBoundingClientRect();
       var glow = document.createElement('span');
