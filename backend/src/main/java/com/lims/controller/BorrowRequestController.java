@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -17,6 +18,7 @@ import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /** Borrow requests for AVAILABLE books: the member asks from the catalogue,
  *  staff approve at the desk and a copy is issued through sp_issue_book.
@@ -31,6 +33,16 @@ public class BorrowRequestController {
 
     public record BorrowRequestBody(@NotNull @Positive Long bookId) {}
     public record ApproveBody(@NotBlank String isbn, @NotBlank String studentId) {}
+    public record RejectBody(@NotBlank @Size(max = 40) String reason,
+                             @NotBlank @Size(max = 1000) String message) {}
+
+    /* Predefined rejection reasons (migration 024). The admin picks one,
+       the UI generates a professional message from it (editable), and the
+       final reason + message + date are stored for history. */
+    static final Set<String> REJECTION_REASONS = Set.of(
+        "BOOK_UNAVAILABLE", "BORROWING_LIMIT_REACHED", "OVERDUE_BOOK",
+        "UNPAID_FINE", "INCOMPLETE_INFORMATION", "DUPLICATE_REQUEST",
+        "MEMBERSHIP_NOT_ACTIVE", "OTHER");
 
     /* Student record lookup falls back to the account email when the desk
        has not linked member_id yet, so Student ID/department do not show
@@ -75,6 +87,9 @@ public class BorrowRequestController {
                    AS totalCopies,
                br.request_status AS status, br.requested_at AS requestedAt,
                br.decided_at AS decidedAt, br.borrowing_id AS borrowingId,
+               br.rejection_reason AS rejectionReason,
+               br.rejection_message AS rejectionMessage,
+               br.rejected_at AS rejectedAt, ru.full_name AS rejectedByName,
                du.full_name AS decidedByName,
                loan.accession_number AS accessionNumber,
                loan.due_date AS dueDate, loan.return_date AS returnDate,
@@ -92,6 +107,7 @@ public class BorrowRequestController {
                OR UPPER(sr2.student_id) = UPPER(SUBSTRING_INDEX(u.email, '@', 1)))
         LEFT JOIN departments d ON d.department_id = sr.department_id
         LEFT JOIN users du ON du.user_id = br.decided_by
+        LEFT JOIN users ru ON ru.user_id = br.rejected_by
         LEFT JOIN (SELECT bo.borrowing_id, bc.accession_number, bo.due_date, bo.return_date
                    FROM borrowings bo JOIN book_copies bc ON bc.copy_id = bo.copy_id) loan
                ON loan.borrowing_id = br.borrowing_id
@@ -264,17 +280,28 @@ public class BorrowRequestController {
     }
 
     @PostMapping("/{id}/reject")
-    public Map<String, Object> reject(@PathVariable @Positive Long id, Authentication authentication) {
+    public Map<String, Object> reject(@PathVariable @Positive Long id,
+                                      @Valid @RequestBody RejectBody body,
+                                      Authentication authentication) {
+        String reason = body.reason().trim().toUpperCase();
+        if (!REJECTION_REASONS.contains(reason)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Choose a valid rejection reason");
+        }
+        String message = body.message().trim();
         Long staffId = jdbc.queryForObject(
             "SELECT user_id FROM users WHERE email = ?", Long.class, authentication.getName());
         int updated = jdbc.update("""
-            UPDATE borrow_requests SET request_status = 'REJECTED', decided_at = CURRENT_TIMESTAMP,
-                   decided_by = ?
+            UPDATE borrow_requests SET request_status = 'REJECTED',
+                   decided_at = CURRENT_TIMESTAMP, decided_by = ?,
+                   rejection_reason = ?, rejection_message = ?,
+                   rejected_at = CURRENT_TIMESTAMP, rejected_by = ?
             WHERE request_id = ? AND request_status = 'PENDING'
-            """, staffId, id);
+            """, staffId, reason, message, staffId, id);
         if (updated == 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Request is no longer pending");
         }
-        return Map.of("message", "Borrow request rejected");
+        return Map.of("message", "Borrow request rejected", "status", "REJECTED",
+            "rejectionReason", reason, "rejectionMessage", message);
     }
 }

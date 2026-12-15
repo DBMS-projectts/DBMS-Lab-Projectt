@@ -130,4 +130,40 @@ class QaBorrowRequestTest {
         assertTrue(sql[0].contains("FROM borrow_requests"));
         assertTrue(sql[0].contains("request_status AS status"));
     }
+
+    @Test
+    void rejectSavesReasonMessageAndDate() {
+        BorrowRequestController controller = new BorrowRequestController(jdbc);
+        when(jdbc.queryForObject(contains("SELECT user_id"), eq(Long.class), any(Object[].class)))
+            .thenReturn(1L);
+        String[] sql = new String[1];
+        Object[][] args = new Object[1][];
+        when(jdbc.update(anyString(), any(Object[].class))).thenAnswer(invocation -> {
+            sql[0] = invocation.getArgument(0);
+            args[0] = invocation.getArgument(1);
+            return 1;
+        });
+        var staff = new UsernamePasswordAuthenticationToken("admin@iiuc.ac.bd", null, List.of());
+        Map<String, Object> result = controller.reject(5L,
+            new BorrowRequestController.RejectBody("OVERDUE_BOOK",
+                "Dear Sam, please return the overdue book first."), staff);
+        assertEquals("REJECTED", result.get("status"));
+        assertEquals("OVERDUE_BOOK", result.get("rejectionReason"));
+        assertTrue(sql[0].contains("rejection_reason = ?"));
+        assertTrue(sql[0].contains("rejection_message = ?"));
+        assertTrue(sql[0].contains("rejected_at = CURRENT_TIMESTAMP"));
+        assertTrue(sql[0].contains("request_status = 'PENDING'"));
+        assertEquals("OVERDUE_BOOK", args[0][1]);
+    }
+
+    @Test
+    void rejectRejectsUnknownReason() {
+        BorrowRequestController controller = new BorrowRequestController(jdbc);
+        var staff = new UsernamePasswordAuthenticationToken("admin@iiuc.ac.bd", null, List.of());
+        var ex = assertThrows(org.springframework.web.server.ResponseStatusException.class, () ->
+            controller.reject(5L,
+                new BorrowRequestController.RejectBody("WHATEVER", "No."), staff));
+        assertEquals(org.springframework.http.HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        verify(jdbc, never()).update(anyString(), any(Object[].class));
+    }
 }

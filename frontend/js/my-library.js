@@ -6,6 +6,18 @@ import { on } from "./events.js";
 import { state } from "./state.js";
 import { $, actionButton, el, orDash, setText, showToast, textRow } from "./ui.js";
 
+const REJECTION_LABELS = {
+  BOOK_UNAVAILABLE: "Book unavailable",
+  BORROWING_LIMIT_REACHED: "Borrowing limit reached",
+  OVERDUE_BOOK: "Overdue book",
+  UNPAID_FINE: "Unpaid fine",
+  INCOMPLETE_INFORMATION: "Incomplete information",
+  DUPLICATE_REQUEST: "Duplicate request",
+  MEMBERSHIP_NOT_ACTIVE: "Membership not active",
+  OTHER: "Other"
+};
+
+
 /* Borrowing rules per member type (librarian-confirmed). Used only for the
    summary label and the borrowing-limits card; the backend enforces them. */
 const MAX_BOOKS = { STUDENT: 4, TEACHER: 1, GENERAL: 2, ADMIN_STAFF: 4 };
@@ -194,8 +206,15 @@ async function refreshMyLibrary() {
       fine.status, orDash(fine.balanceDue)
     ]));
     fillMemberTable("my-requests-body", "requests-empty", requestRows || [], request => {
+      const rejected = request.status === "REJECTED"
+        ? "REJECTED" + (request.rejectionReason
+            ? " · " + (REJECTION_LABELS[request.rejectionReason] || request.rejectionReason) : "") +
+          (request.rejectedAt || request.decidedAt
+            ? " · " + formatDay(request.rejectedAt || request.decidedAt) : "") +
+          (request.rejectionMessage ? " — " + request.rejectionMessage : "")
+        : request.status;
       const row = textRow([request.bookTitle || ("Book #" + request.bookId),
-        formatDay(request.requestedAt), request.status]);
+        formatDay(request.requestedAt), rejected]);
       const cell = document.createElement("td");
       if (request.status === "PENDING") cell.append(actionButton("Cancel", () => cancelBorrowRequest(request.id)));
       row.append(cell); return row;
