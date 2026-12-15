@@ -178,7 +178,7 @@ public class AiService {
             Object data = fetch(intent, plan, memberId);
             answer = callModel(ANSWER_SYSTEM,
                 "Reply language: " + replyLanguage(question) + " only.\nQuestion: " + question
-                    + "\nIntent: " + intent + "\nData (JSON): " + json(data), 512);
+                    + "\nIntent: " + intent + "\nData (JSON): " + json(data), 2048, "LOW");
         }
 
         if (logId > 0) {
@@ -222,7 +222,7 @@ public class AiService {
             Object data = fetch(intent, plan, null);
             answer = callModel(ANSWER_SYSTEM,
                 "Reply language: " + replyLanguage(question) + " only.\nQuestion: " + question
-                    + "\nIntent: " + intent + "\nData (JSON): " + json(data), 512);
+                    + "\nIntent: " + intent + "\nData (JSON): " + json(data), 2048, "LOW");
         } else if (intent == Intent.OTHER) {
             answer = switch (languageOf(question)) {
                 case BANGLA -> "আমি অতিথিদের বই খুঁজতে আর লাইব্রেরির নিয়ম জানতে সাহায্য করতে পারি। লোন, জরিমানা আর সুপারিশের জন্য লগইন করুন।";
@@ -579,7 +579,7 @@ public class AiService {
             calls.addLast(now);
         }
         try {
-            String text = callModel(REJECTION_SYSTEM, context, 256).trim();
+            String text = callModel(REJECTION_SYSTEM, context, 1024, "MINIMAL").trim();
             if (text.length() > 1000) text = text.substring(0, 1000).trim();
             return text.isBlank() ? Optional.empty() : Optional.of(text);
         } catch (RuntimeException ex) {
@@ -591,7 +591,7 @@ public class AiService {
     // ---- model calls ----
 
     private JsonNode classify(String question) {
-        String raw = callModel(CLASSIFY_SYSTEM, question, 256);
+        String raw = callModel(CLASSIFY_SYSTEM, question, 1024, "MINIMAL");
         int start = raw.indexOf('{');
         int end = raw.lastIndexOf('}');
         if (start >= 0 && end > start) {
@@ -604,7 +604,13 @@ public class AiService {
         return mapper.createObjectNode().put("intent", "OTHER");
     }
 
-    private String callModel(String system, String user, int maxTokens) {
+    /** Gemini 3.x counts thinking tokens inside maxOutputTokens. */
+    static Map<String, Object> generationConfig(int maxTokens, String thinkingLevel) {
+        return Map.of("maxOutputTokens", maxTokens, "temperature", 0.2,
+            "thinkingConfig", Map.of("thinkingLevel", thinkingLevel));
+    }
+
+    private String callModel(String system, String user, int maxTokens, String thinkingLevel) {
         if (apiKey == null || apiKey.isBlank()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                 "AI assistant is not configured (set the AI_API_KEY environment variable).");
@@ -612,7 +618,11 @@ public class AiService {
         Map<String, Object> body = Map.of(
             "system_instruction", Map.of("parts", List.of(Map.of("text", system))),
             "contents", List.of(Map.of("role", "user", "parts", List.of(Map.of("text", user)))),
-            "generationConfig", Map.of("maxOutputTokens", maxTokens, "temperature", 0.2));
+            // Gemini 3.x counts thinking tokens INSIDE maxOutputTokens and
+            // defaults to MEDIUM thinking: a 256 cap was spent entirely on
+            // thinking, returning empty text (finishReason MAX_TOKENS) after
+            // a long wait. Pin a low thinking level and give real headroom.
+            "generationConfig", generationConfig(maxTokens, thinkingLevel));
         // Gemini's free tier often fails transiently (503 high demand, 429 quota,
         // or a slow answer). Retry those a couple of times before giving up; other
         // HTTP errors (400/403/404) fail immediately.
@@ -634,6 +644,10 @@ public class AiService {
                     text = sb.toString();
                 }
                 if (text.isBlank()) {
+                    log.warn("AI returned empty text: finishReason={} usage={}",
+                        response == null ? "no-response"
+                            : response.path("candidates").path(0).path("finishReason").asText("?"),
+                        response == null ? "-" : response.path("usageMetadata").toString());
                     throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "AI returned an empty answer");
                 }
                 return text.trim();
