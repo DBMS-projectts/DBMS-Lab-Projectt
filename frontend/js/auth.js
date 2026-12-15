@@ -195,6 +195,7 @@ function renderNotifications(me) {
   badge.hidden = unread.length === 0;
   setText(badge, unread.length > 9 ? "9+" : String(unread.length));
   $("notify-empty").hidden = notifyItems.length > 0;
+  $("notify-read-all").hidden = unread.length === 0;
   const list = $("notify-list");
   list.replaceChildren();
   notifyItems.forEach(item => {
@@ -218,6 +219,11 @@ function renderNotifications(me) {
 
 function showLoggedOut(message = "") {
   state.me = null;
+  /* Staff-only catalogue controls go away in the same tick as sign-out,
+     not after the async refresh: a guest must never see the Add-a-book
+     form left over from an admin session. */
+  const adminPanel = $("admin-panel");
+  if (adminPanel) adminPanel.hidden = true;
   $("sign-in-button").hidden = false;
   $("user-box").hidden = true;
   $("notify-box").hidden = true;

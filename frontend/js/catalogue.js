@@ -2,7 +2,7 @@
    delete. Guests read the public catalogue; signed-in users the full one. */
 import { api, hasToken } from "./api.js";
 import { state, isStaff } from "./state.js";
-import { emit } from "./events.js";
+import { emit, on } from "./events.js";
 import { $, closeDialog, confirmAction, el, hasTextSelection, openDialog, setText, showToast } from "./ui.js";
 
 /* Server-paged catalogue: only the pages the user has scrolled to are
@@ -23,6 +23,10 @@ let activeGroup = "All";
 let advanced = null;
 let advancedOptionsLoaded = false;
 let loadSeq = 0;
+/* Bumped on every auth change: a catalogue load that started under the
+   previous session must never render its cards (with staff Delete
+   buttons) after sign-out, however slowly the API answers. */
+let authEpoch = 0;
 
 /* Two separate collections, mirroring the library menu: the Catalogue
    holds physical books only; e-Resources is its own section (route
@@ -58,6 +62,20 @@ function syncCollectionFromHash() {
     }
   }
   return changed;
+}
+
+/* Heading follows the collection immediately on navigation, before the
+   async load lands, so #/eresources never sits under a "Book catalogue"
+   heading (and vice versa) while data is in flight. */
+function syncCollectionHeading() {
+  const e = collection === "eresources";
+  setText($("catalogue-title"), e ? "e-Resources" : "Book catalogue");
+  /* Stats-bar labels follow the collection too, so e-Resources never
+     sits under "Books in catalogue / Copies available now". */
+  const booksLabel = $("home-stat-books-label");
+  if (booksLabel) setText(booksLabel, e ? "e-Resources in catalogue" : "Books in catalogue");
+  const copiesLabel = $("home-stat-copies-label");
+  if (copiesLabel) setText(copiesLabel, e ? "Available online" : "Copies available now");
 }
 
 function isEresource(book) {
@@ -212,9 +230,11 @@ async function renderHeroStats() {
   const total = Number(stats.total_books ?? stats.totalBooks ?? 0);
   const available = Number(stats.available_copies ?? stats.availableCopies ?? 0);
   let text = wanted === "eresources"
-    ? total + (total === 1 ? " e-resource" : " e-resources")
+    ? total + (total === 1 ? " e-resource" : " e-resources") + " in the catalogue"
     : total + (total === 1 ? " book" : " books") + " in the catalogue";
-  if (available) text += " \u00b7 " + available + " copies available now";
+  /* "Copies available" is a physical-collection number; never attach
+     it to the e-Resources total. */
+  if (available && wanted !== "eresources") text += " \u00b7 " + available + " copies available now";
   setText($("hero-stats"), text);
   setText($("home-stat-books"), total.toLocaleString("en-US"));
   setText($("home-stat-copies"), available.toLocaleString("en-US"));
@@ -225,9 +245,15 @@ async function renderHeroStats() {
 function renderBooks() {
   const list = $("book-list");
   list.replaceChildren();
-  setText($("result-count"), "Showing " + books.length + " of " + totalBooks + (totalBooks === 1 ? " book" : " books"));
+  const noun = collection === "eresources"
+    ? (totalBooks === 1 ? " e-resource" : " e-resources")
+    : (totalBooks === 1 ? " book" : " books");
+  setText($("result-count"), "Showing " + books.length + " of " + totalBooks + noun);
   setText($("catalogue-title"), (collection === "eresources" ? "e-Resources" : "Book catalogue") + " (" + totalBooks + ")");
   $("catalogue-empty").hidden = totalBooks !== 0;
+  const emptyText = $("catalogue-empty-text");
+  if (emptyText) setText(emptyText, collection === "eresources"
+    ? "No e-resources match your search yet." : "No books match your search yet.");
   if (!totalBooks) {
     setText($("message"), "");
     $("catalogue-more").hidden = true;
@@ -239,7 +265,7 @@ function renderBooks() {
   more.hidden = books.length >= totalBooks;
   more.disabled = loadingMore;
   setText(more, loadingMore ? "Loading\u2026"
-    : "Show more (" + Math.min(PAGE_SIZE, totalBooks - books.length) + " of "
+    : "Show " + Math.min(PAGE_SIZE, totalBooks - books.length) + " more ("
       + (totalBooks - books.length) + " remaining)");
 }
 
@@ -267,6 +293,12 @@ function coverNode(book, className) {
   cover.alt = "";
   cover.loading = "lazy";
   cover.addEventListener("error", () => cover.replaceWith(fallback()));
+  /* Some stored cover URLs answer 200 with a blank/1px image, which
+     never fires "error" and leaves a blank panel. Treat a decoded
+     image with no real size as missing and show the titled fallback. */
+  cover.addEventListener("load", () => {
+    if (cover.naturalWidth <= 1 || cover.naturalHeight <= 1) cover.replaceWith(fallback());
+  });
   return cover;
 }
 
@@ -333,6 +365,11 @@ function resourceLinks(book) {
     download.type = "button";
     download.addEventListener("click", () => openResource("download", fileUrl, download));
     row.append(download);
+  }
+  if (!row.children.length && isEresource(book)) {
+    /* No content/download URL in the data for this record: say so
+       instead of leaving a blank gap where Read/Download would be. */
+    row.append(el("span", "resource-unavailable", "Link not available yet"));
   }
   return row.children.length ? row : null;
 }
@@ -625,14 +662,16 @@ async function fetchPage(page) {
 
 export async function loadBooks(attempt = 0) {
   const seq = ++loadSeq;
+  const epoch = authEpoch;
   setText($("message"), "Loading catalogue\u2026");
   setText($("result-count"), "\u2026");
   showSkeletons();
   try {
     syncCollectionFromHash();
+    syncCollectionHeading();
     updateAdvancedVisibility();
     const [result] = await Promise.all([fetchPage(0), loadCategoryNames()]);
-    if (seq !== loadSeq) return; /* a newer load superseded this one */
+    if (seq !== loadSeq || epoch !== authEpoch) return; /* superseded, or auth changed mid-load */
     books = result.content;
     totalBooks = Number(result.totalElements ?? books.length);
     nextPage = 1;
@@ -643,7 +682,7 @@ export async function loadBooks(attempt = 0) {
     renderHeroStats();
     renderBooks();
   } catch (error) {
-    if (seq !== loadSeq) return;
+    if (seq !== loadSeq || epoch !== authEpoch) return;
     console.error("Catalogue load failed:", error);
     books = [];
     totalBooks = 0;
@@ -657,7 +696,7 @@ export async function loadBooks(attempt = 0) {
       setText($("message"), "The library server is waking up — retrying automatically…");
       showSkeletons();
       await new Promise(r => setTimeout(r, 6000));
-      if (seq === loadSeq) return loadBooks(attempt + 1);
+      if (seq === loadSeq && epoch === authEpoch) return loadBooks(attempt + 1);
       return;
     }
     setText($("result-count"), "Unavailable");
@@ -670,20 +709,21 @@ export async function loadBooks(attempt = 0) {
 async function loadMoreBooks() {
   if (loadingMore || books.length >= totalBooks) return;
   const seq = loadSeq;
+  const epoch = authEpoch;
   loadingMore = true;
   renderBooks();
   try {
     const result = await fetchPage(nextPage);
-    if (seq !== loadSeq) return;
+    if (seq !== loadSeq || epoch !== authEpoch) return;
     const seen = new Set(books.map(book => book.id));
     books = books.concat(result.content.filter(book => !seen.has(book.id)));
     totalBooks = Number(result.totalElements ?? totalBooks);
     nextPage += 1;
   } catch (error) {
-    if (seq === loadSeq) setText($("message"), "Could not load more: " + error.message);
+    if (seq === loadSeq && epoch === authEpoch) setText($("message"), "Could not load more: " + error.message);
   } finally {
     loadingMore = false;
-    if (seq === loadSeq) renderBooks();
+    if (seq === loadSeq && epoch === authEpoch) renderBooks();
   }
 }
 
@@ -693,7 +733,16 @@ async function loadMoreBooks() {
    Errors toast where the user is looking, not only in #message far up
    the page. Returns true only on success. */
 function borrowGuard() {
-  if (!hasToken()) { showToast("Sign in first to borrow or reserve a book."); return false; }
+  if (!hasToken()) {
+    /* Guests are view-only: open the sign-in dialog where they are
+       looking. A toast alone renders under the modal book dialog and
+       is never seen, so close the dialog first (same pattern as the
+       e-resource sign-in prompt). */
+    showToast("Sign in first to borrow or reserve a book.");
+    closeDialog($("book-dialog"));
+    $("sign-in-button")?.click();
+    return false;
+  }
   if (!state.me?.memberId) {
     showToast("Your account has no linked library membership yet — ask the desk to link your member record.");
     return false;
@@ -759,10 +808,29 @@ export function resetCatalogueSearch() {
 
 export function initCatalogue() {
   $("book-dialog-close")?.addEventListener("click", () => closeDialog($("book-dialog")));
+  /* Native <dialog> Escape (cancel) is not reliable in every embed, so
+     close explicitly; the dialog is height-capped with its own scroll
+     and a sticky head, so Close is always on screen. */
+  $("book-dialog")?.addEventListener("keydown", event => {
+    if (event.key === "Escape") { event.preventDefault(); closeDialog($("book-dialog")); }
+  });
+  /* Auth changed: invalidate in-flight loads and, when the new session
+     is not staff, strip staff controls from the DOM synchronously —
+     before any async reload — so a guest never sees the Add-a-book
+     form or Delete buttons left over from an admin session. */
+  on("auth:changed", () => {
+    authEpoch++;
+    if (!isStaff()) {
+      const panel = $("admin-panel");
+      if (panel) panel.hidden = true;
+      document.querySelectorAll("#book-list .btn-danger").forEach(node => node.remove());
+    }
+  });
   window.addEventListener("hashchange", () => {
     if (window.location.hash !== ""
         && !/^#\/(catalogue|eresources)(\/|$)/.test(window.location.hash)) return;
     if (syncCollectionFromHash()) {
+      syncCollectionHeading();
       updateAdvancedVisibility();
       if (collection === "eresources" && advanced) {
         clearAdvanced();

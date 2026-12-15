@@ -20,7 +20,7 @@ const NAV = {
    live inside #my-library and the desk sections inside #circulation; the
    wrappers are switched together with their active child. */
 const ALL_VIEWS = [
-  "view-catalogue", "dashboard",
+  "view-catalogue", "view-not-found", "dashboard",
   "my-library", "view-loans", "view-reservations", "view-fines-member", "view-student-report", "view-library-requests",
   "view-profile",
   "circulation", "view-desk", "view-desk-fines", "view-reports", "view-student-reports", "view-request-management",
@@ -44,7 +44,7 @@ function routeViews(route) {
       ? ["circulation", "view-request-management"]
       : ["my-library", "view-library-requests"];
     case "members": case "students": return ["patron"];
-    default: return ["view-catalogue"];
+    default: return ["view-not-found"];
   }
 }
 
@@ -69,9 +69,15 @@ export function currentRoute() {
   return match ? match[1] : "";
 }
 
+/* Every route name the app knows, across roles. A hash outside this set
+   is a typo/dead link and gets the not-found view; a known route the
+   current role may not open still falls back to that role's home. */
+const KNOWN_ROUTES = [...new Set([...MEMBER_ROUTES, ...STAFF_ROUTES])];
+
 export function applyRoute() {
   let route = currentRoute();
-  if (!allowedRoutes().includes(route)) route = defaultRoute();
+  if (route && !KNOWN_ROUTES.includes(route)) route = "not-found";
+  else if (!allowedRoutes().includes(route)) route = defaultRoute();
   const on = new Set(routeViews(route));
   ALL_VIEWS.forEach(id => {
     const node = $(id);
@@ -131,7 +137,9 @@ export function initRouter() {
        this never bounces a user who navigated deliberately. On sign-out,
        fall back to the guest catalogue. */
     const route = currentRoute();
-    if (state.me) {
+    if (route && !KNOWN_ROUTES.includes(route)) {
+      /* Unknown hash: keep the not-found view across auth changes. */
+    } else if (state.me) {
       if (route === "" || route === "catalogue" || !allowedRoutes().includes(route)) {
         window.location.hash = "#/" + defaultRoute();
       }
