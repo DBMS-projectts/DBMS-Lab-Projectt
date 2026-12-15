@@ -119,7 +119,8 @@ through the UI into `lims_db`.
 | `DB_USERNAME` | `lims` | Database user |
 | `DB_PASSWORD` | *(none - required)* | Database password; no committed default since Phase 1 |
 | `AI_API_KEY` | *(empty)* | Gemini key for the AI assistant; without it the chat answers 503 |
-| `AI_MODEL` | `gemini-3.5-flash` | AI model name |
+| `AI_MODEL` | `gemini-3.5-flash` | Primary AI model name |
+| `AI_FALLBACK_MODEL` | `gemini-3.5-flash-lite` | Fallback model tried once when the primary returns 503/429, times out, or answers empty |
 | `MAIL_HOST` | *(empty)* | SMTP host; empty means dev console mode (codes printed to the server log) |
 | `MAIL_PORT` | `587` | SMTP port |
 | `MAIL_USERNAME` / `MAIL_PASSWORD` | *(empty)* | SMTP credentials |

@@ -3,6 +3,7 @@ package com.lims.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lims.dto.BookResponse;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -84,13 +85,23 @@ public class AiService {
     private final BookService books;
     private final ObjectMapper mapper;
     private final RestClient http;
+    private final RestClient httpFast;
     private final String apiKey;
     private final String model;
+    private final String fallbackModel;
     private final GuestRateLimiter guestRateLimiter;
+    private final ModelCaller modelCaller;
 
+    /** One provider attempt. Package-private so tests can fake Gemini. */
+    interface ModelCaller {
+        JsonNode call(String model, Map<String, Object> body, boolean fast);
+    }
+
+    @Autowired
     public AiService(JdbcTemplate jdbc, BookService books, ObjectMapper mapper,
                      @Value("${ai.api-key:}") String apiKey,
                      @Value("${ai.model:gemini-3.5-flash}") String model,
+                     @Value("${ai.fallback-model:gemini-3.5-flash-lite}") String fallbackModel,
                      GuestRateLimiter guestRateLimiter) {
         this.jdbc = jdbc;
         this.books = books;
@@ -98,13 +109,50 @@ public class AiService {
         this.mapper = mapper;
         this.apiKey = apiKey;
         this.model = model;
+        this.fallbackModel = fallbackModel;
+        // Chat answers keep 30s per attempt. Suggestion/classify calls are
+        // short and interactive, so 10s per attempt bounds primary +
+        // fallback to about 20s instead of the >60s seen in production
+        // when gemini-3.5-flash returned 503 high-demand.
+        this.http = restClient(30_000);
+        this.httpFast = restClient(10_000);
+        this.modelCaller = (callModelName, body, fast) -> (fast ? httpFast : http).post()
+            .uri("https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                callModelName)
+            .header("x-goog-api-key", this.apiKey)
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(body)
+            .retrieve()
+            .body(JsonNode.class);
+    }
+
+    /** Backwards-compatible constructor for existing tests/callers. */
+    public AiService(JdbcTemplate jdbc, BookService books, ObjectMapper mapper,
+                     String apiKey, String model, GuestRateLimiter guestRateLimiter) {
+        this(jdbc, books, mapper, apiKey, model, "gemini-3.5-flash-lite", guestRateLimiter);
+    }
+
+    /** Test constructor with a fake provider caller; no network clients. */
+    AiService(JdbcTemplate jdbc, BookService books, ObjectMapper mapper,
+              String apiKey, String model, String fallbackModel,
+              GuestRateLimiter guestRateLimiter, ModelCaller modelCaller) {
+        this.jdbc = jdbc;
+        this.books = books;
+        this.guestRateLimiter = guestRateLimiter;
+        this.mapper = mapper;
+        this.apiKey = apiKey;
+        this.model = model;
+        this.fallbackModel = fallbackModel;
+        this.http = null;
+        this.httpFast = null;
+        this.modelCaller = modelCaller;
+    }
+
+    private static RestClient restClient(int readTimeoutMillis) {
         HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(client);
-        // 30s per attempt: a healthy Gemini answer lands well inside that,
-        // and a stuck call no longer blocks the request (and the user's
-        // chat box) for a full minute before the retry.
-        factory.setReadTimeout(30_000);
-        this.http = RestClient.builder().requestFactory(factory).build();
+        factory.setReadTimeout(readTimeoutMillis);
+        return RestClient.builder().requestFactory(factory).build();
     }
 
     public Map<String, Object> chat(String email, boolean staff, String question) {
@@ -178,7 +226,7 @@ public class AiService {
             Object data = fetch(intent, plan, memberId);
             answer = callModel(ANSWER_SYSTEM,
                 "Reply language: " + replyLanguage(question) + " only.\nQuestion: " + question
-                    + "\nIntent: " + intent + "\nData (JSON): " + json(data), 2048, "LOW");
+                    + "\nIntent: " + intent + "\nData (JSON): " + json(data), 2048, "LOW", false);
         }
 
         if (logId > 0) {
@@ -222,7 +270,7 @@ public class AiService {
             Object data = fetch(intent, plan, null);
             answer = callModel(ANSWER_SYSTEM,
                 "Reply language: " + replyLanguage(question) + " only.\nQuestion: " + question
-                    + "\nIntent: " + intent + "\nData (JSON): " + json(data), 2048, "LOW");
+                    + "\nIntent: " + intent + "\nData (JSON): " + json(data), 2048, "LOW", false);
         } else if (intent == Intent.OTHER) {
             answer = switch (languageOf(question)) {
                 case BANGLA -> "আমি অতিথিদের বই খুঁজতে আর লাইব্রেরির নিয়ম জানতে সাহায্য করতে পারি। লোন, জরিমানা আর সুপারিশের জন্য লগইন করুন।";
@@ -619,7 +667,7 @@ public class AiService {
             calls.addLast(now);
         }
         try {
-            String text = callModel(systemPrompt, context, 1024, "MINIMAL").trim();
+            String text = callModel(systemPrompt, context, 1024, "MINIMAL", true).trim();
             if (text.length() > 1000) text = text.substring(0, 1000).trim();
             return text.isBlank() ? Optional.empty() : Optional.of(text);
         } catch (RuntimeException ex) {
@@ -631,7 +679,7 @@ public class AiService {
     // ---- model calls ----
 
     private JsonNode classify(String question) {
-        String raw = callModel(CLASSIFY_SYSTEM, question, 1024, "MINIMAL");
+        String raw = callModel(CLASSIFY_SYSTEM, question, 1024, "MINIMAL", true);
         int start = raw.indexOf('{');
         int end = raw.lastIndexOf('}');
         if (start >= 0 && end > start) {
@@ -650,7 +698,8 @@ public class AiService {
             "thinkingConfig", Map.of("thinkingLevel", thinkingLevel));
     }
 
-    private String callModel(String system, String user, int maxTokens, String thinkingLevel) {
+    private String callModel(String system, String user, int maxTokens,
+                             String thinkingLevel, boolean fast) {
         if (apiKey == null || apiKey.isBlank()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                 "AI assistant is not configured (set the AI_API_KEY environment variable).");
@@ -663,18 +712,23 @@ public class AiService {
             // thinking, returning empty text (finishReason MAX_TOKENS) after
             // a long wait. Pin a low thinking level and give real headroom.
             "generationConfig", generationConfig(maxTokens, thinkingLevel));
-        // Gemini's free tier often fails transiently (503 high demand, 429 quota,
-        // or a slow answer). Retry those a couple of times before giving up; other
-        // HTTP errors (400/403/404) fail immediately.
-        for (int attempt = 1; attempt <= 2; attempt++) {
+        // Primary once, then ONE fallback-model attempt on a transient
+        // failure (503 high demand, 429 quota, timeout/cancelled request,
+        // or empty text). Retrying the same overloaded model in production
+        // took >60s and still fell back to the template; switching model
+        // immediately is both faster and more likely to succeed. Other
+        // HTTP errors (400/403/404) fail immediately with no fallback.
+        List<String> models = new ArrayList<>();
+        models.add(model);
+        if (fallbackModel != null && !fallbackModel.isBlank()
+                && !fallbackModel.equals(model)) {
+            models.add(fallbackModel);
+        }
+        for (int i = 0; i < models.size(); i++) {
+            String currentModel = models.get(i);
+            boolean hasFallback = i + 1 < models.size();
             try {
-                JsonNode response = http.post()
-                    .uri("https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", model)
-                    .header("x-goog-api-key", apiKey)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(body)
-                    .retrieve()
-                    .body(JsonNode.class);
+                JsonNode response = modelCaller.call(currentModel, body, fast);
                 String text = "";
                 if (response != null) {
                     StringBuilder sb = new StringBuilder();
@@ -684,41 +738,36 @@ public class AiService {
                     text = sb.toString();
                 }
                 if (text.isBlank()) {
-                    log.warn("AI returned empty text: finishReason={} usage={}",
+                    log.warn("AI model {} returned empty text: finishReason={} usage={}",
+                        currentModel,
                         response == null ? "no-response"
                             : response.path("candidates").path(0).path("finishReason").asText("?"),
                         response == null ? "-" : response.path("usageMetadata").toString());
+                    if (hasFallback) {
+                        log.warn("Trying fallback AI model {}", models.get(i + 1));
+                        continue;
+                    }
                     throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "AI returned an empty answer");
                 }
                 return text.trim();
             } catch (RestClientException ex) {
                 if (ex instanceof HttpStatusCodeException httpEx) {
-                    log.error("AI provider returned {}: {}", httpEx.getStatusCode(),
-                        httpEx.getResponseBodyAsString(), httpEx);
+                    log.error("AI provider model {} returned {}: {}", currentModel,
+                        httpEx.getStatusCode(), httpEx.getResponseBodyAsString(), httpEx);
                 } else {
-                    log.error("AI provider call failed", ex);
+                    log.error("AI provider call failed for model {}", currentModel, ex);
                 }
                 boolean transientFailure = !(ex instanceof HttpStatusCodeException statusEx)
                     || statusEx.getStatusCode().value() == 503
                     || statusEx.getStatusCode().value() == 429;
-                if (!transientFailure || attempt == 2) {
+                if (!transientFailure || !hasFallback) {
                     throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "AI service is unavailable right now");
                 }
-                sleepBeforeRetry(attempt);
+                log.warn("Trying fallback AI model {} after transient failure on {}",
+                    models.get(i + 1), currentModel);
             }
         }
         throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "AI service is unavailable right now");
-    }
-
-    private void sleepBeforeRetry(int attempt) {
-        long delayMillis = 1_000;
-        log.warn("Retrying AI provider call (attempt {} of 2) in {}s", attempt + 1, delayMillis / 1000);
-        try {
-            Thread.sleep(delayMillis);
-        } catch (InterruptedException ie) {
-            Thread.currentThread().interrupt();
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "AI service is unavailable right now");
-        }
     }
 
     // ---- helpers ----
