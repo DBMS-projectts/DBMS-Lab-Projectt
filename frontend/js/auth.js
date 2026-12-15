@@ -128,16 +128,21 @@ async function loadNotifications(me) {
   const items = [];
   const safe = async (path) => { try { return await api(path); } catch (_) { return []; } };
   if (staff) {
-    const [requests, reports] = await Promise.all([safe("/borrow-requests"), safe("/reports/student")]);
+    const [requests, reports, libraryRequests] = await Promise.all([safe("/borrow-requests"), safe("/reports/student"), safe("/requests?status=PENDING")]);
     (requests || []).filter(r => r.status === "PENDING").forEach(r => items.push({
       id: "req-" + r.id, href: "#/circulation",
       title: "Borrow request pending", sub: (r.memberName || "Member") + " · " + (r.bookTitle || "") }));
     (reports || []).filter(r => (r.status || r.reportStatus) === "NEW").forEach(r => items.push({
       id: "rep-" + (r.id ?? r.reportId), href: "#/reports",
       title: "New student report", sub: r.subject || r.title || "" }));
+    (libraryRequests || []).forEach(r => items.push({
+      id: "libreq-" + r.id, href: "#/requests",
+      title: r.type === "BOOK" ? "New book request" : "New library issue",
+      sub: (r.requesterName || "Member") + " · " + (r.title || "") }));
   } else {
-    const [requests, loans, fines] = await Promise.all([
-      safe("/borrow-requests/my"), safe("/borrowings/my"), safe("/fines/my")]);
+    const [requests, loans, fines, libraryRequests] = await Promise.all([
+      safe("/borrow-requests/my"), safe("/borrowings/my"), safe("/fines/my"),
+      safe("/requests/my")]);
     (requests || []).filter(r => ["APPROVED", "REJECTED"].includes(r.status)).forEach(r => items.push({
       id: "myreq-" + r.id + "-" + r.status, href: "#/loans",
       title: "Borrow request " + r.status.toLowerCase(), sub: r.bookTitle || "" }));
@@ -146,6 +151,14 @@ async function loadNotifications(me) {
         href: "#/loans", title: "Book overdue", sub: (l.bookTitle || "") + " · due " + (l.dueDate || "") });
       else if (Number(l.daysRemaining) <= 3) items.push({ id: "due-" + l.id + "-" + l.dueDate,
         href: "#/loans", title: "Book due soon", sub: (l.bookTitle || "") + " · due " + (l.dueDate || "") });
+    });
+    (libraryRequests || []).forEach(r => {
+      const label = { PENDING: "Request submitted — waiting for admin review",
+        APPROVED: "Request approved",
+        REJECTED_BY_ADMIN: "Request rejected by admin",
+        AUTO_REJECTED: "Request automatically rejected" }[r.status];
+      if (label) items.push({ id: "mylibreq-" + r.id + "-" + r.status,
+        href: "#/requests", title: label, sub: r.title || "" });
     });
     (fines || []).filter(f => ["UNPAID", "PARTIALLY_PAID"].includes(f.fineStatus || f.status))
       .forEach(f => items.push({ id: "fine-" + (f.fineId ?? f.id), href: "#/fines",

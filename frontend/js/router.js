@@ -7,13 +7,13 @@ import { state, isStaff } from "./state.js";
 import { hasToken } from "./api.js";
 import { $, el, orDash, setText } from "./ui.js";
 
-const MEMBER_ROUTES = ["catalogue", "eresources", "loans", "reservations", "fines", "report", "profile"];
-const STAFF_ROUTES = ["circulation", "catalogue", "eresources", "members", "fines", "reports", "studentreports", "students", "profile"];
+const MEMBER_ROUTES = ["catalogue", "eresources", "loans", "reservations", "fines", "report", "requests", "profile"];
+const STAFF_ROUTES = ["circulation", "catalogue", "eresources", "members", "fines", "reports", "studentreports", "requests", "students", "profile"];
 
 const NAV = {
   guest: [["catalogue", "Catalogue"], ["eresources", "e-Resources"]],
-  member: [["catalogue", "Catalogue"], ["eresources", "e-Resources"], ["loans", "My Books"], ["reservations", "Reservations"], ["fines", "Fines"], ["report", "Report"], ["profile", "Profile"]],
-  staff: [["circulation", "Circulation"], ["catalogue", "Catalogue"], ["eresources", "e-Resources"], ["members", "Members"], ["fines", "Fines"], ["reports", "Reports"], ["students", "Students"]]
+  member: [["catalogue", "Catalogue"], ["eresources", "e-Resources"], ["loans", "My Books"], ["reservations", "Reservations"], ["fines", "Fines"], ["report", "Report"], ["requests", "Request & Feedback"], ["profile", "Profile"]],
+  staff: [["circulation", "Circulation"], ["catalogue", "Catalogue"], ["eresources", "e-Resources"], ["members", "Members"], ["fines", "Fines"], ["reports", "Reports"], ["requests", "Request Management"], ["students", "Students"]]
 };
 
 /* Every element the router can switch, grouped or single. The member sections
@@ -21,9 +21,9 @@ const NAV = {
    wrappers are switched together with their active child. */
 const ALL_VIEWS = [
   "view-catalogue", "dashboard",
-  "my-library", "view-loans", "view-reservations", "view-fines-member", "view-student-report",
+  "my-library", "view-loans", "view-reservations", "view-fines-member", "view-student-report", "view-library-requests",
   "view-profile",
-  "circulation", "view-desk", "view-desk-fines", "view-reports", "view-student-reports",
+  "circulation", "view-desk", "view-desk-fines", "view-reports", "view-student-reports", "view-request-management",
   "patron"
 ];
 
@@ -40,6 +40,9 @@ function routeViews(route) {
     case "circulation": return ["dashboard", "circulation", "view-desk"];
     case "reports": case "studentreports": return ["circulation", "view-student-reports", "view-reports"];
     case "report": return ["my-library", "view-student-report"];
+    case "requests": return isStaff()
+      ? ["circulation", "view-request-management"]
+      : ["my-library", "view-library-requests"];
     case "members": case "students": return ["patron"];
     default: return ["view-catalogue"];
   }

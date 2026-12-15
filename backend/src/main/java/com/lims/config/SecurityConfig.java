@@ -111,6 +111,16 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/reports/student").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/reports/student/my",
                     "/api/reports/student/*", "/api/reports/student/*/attachment").authenticated()
+                // Request & Feedback: members submit and track their own
+                // (controller enforces owner-or-staff); the management list,
+                // stats and approve/reject decisions stay staff-only.
+                .requestMatchers(HttpMethod.POST, "/api/requests").authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/requests",
+                    "/api/requests/stats").hasAnyRole(STAFF)
+                .requestMatchers(HttpMethod.GET, "/api/requests/my",
+                    "/api/requests/*", "/api/requests/*/history").authenticated()
+                .requestMatchers(HttpMethod.PATCH, "/api/requests/*/approve",
+                    "/api/requests/*/reject").hasAnyRole(STAFF)
                 .requestMatchers("/api/dashboard/**", "/api/reports/**").hasAnyRole(STAFF)
                 .anyRequest().authenticated());
         return http.build();

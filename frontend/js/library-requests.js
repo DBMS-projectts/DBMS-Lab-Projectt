@@ -1,0 +1,368 @@
+/* Request & Feedback: students/teachers request a new book or report a
+   library issue and track it in My Requests; staff review everything in
+   Request Management. Four distinct statuses, never combined:
+   PENDING / APPROVED / REJECTED_BY_ADMIN / AUTO_REJECTED.
+   Separate from Student Reports, which is unchanged. */
+import { api } from "./api.js";
+import { state, isStaff } from "./state.js";
+import { $, actionButton, confirmAction, el, setText, withBusy } from "./ui.js";
+
+export const REQUEST_STATUS_LABELS = {
+  PENDING: "Waiting for admin review",
+  APPROVED: "Approved",
+  REJECTED_BY_ADMIN: "Rejected by Admin",
+  AUTO_REJECTED: "Automatically Rejected — Community Guidelines"
+};
+
+const ISSUE_CATEGORY_LABELS = {
+  BORROWING: "Borrowing",
+  RETURN: "Return",
+  RESERVATION: "Reservation",
+  FINE_PAYMENT: "Fine / payment",
+  CATALOGUE_ERROR: "Catalogue errors",
+  MISSING_UNAVAILABLE_BOOK: "Missing / unavailable books",
+  ERESOURCE_ACCESS: "E-book / journal access",
+  ACCOUNT_PROFILE: "Account / profile",
+  WEBSITE_BUG: "Website bugs",
+  FACILITIES_SERVICE: "Facilities / service",
+  SUGGESTION: "Suggestions",
+  OTHER: "Other"
+};
+
+const REJECT_PRESETS = [
+  "Duplicate request", "Book already available",
+  "Insufficient information", "Outside library scope",
+  "Not feasible at this time", "Invalid request", "Other"
+];
+
+function formatWhen(value) {
+  if (!value) return "–";
+  const date = new Date(String(value).replace(" ", "T"));
+  return Number.isNaN(date.getTime()) ? String(value)
+    : date.toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric",
+        hour: "2-digit", minute: "2-digit" });
+}
+
+function statusBadge(status) {
+  const kind = {
+    PENDING: "pending", APPROVED: "approved",
+    REJECTED_BY_ADMIN: "rejected-admin", AUTO_REJECTED: "auto-rejected"
+  }[status] || "pending";
+  return el("span", "req-status req-status-" + kind,
+    REQUEST_STATUS_LABELS[status] || status || "–");
+}
+
+function typeLabel(request) {
+  return request.type === "BOOK" ? "New book request"
+    : "Library issue · " + (ISSUE_CATEGORY_LABELS[request.issueCategory] || "Other");
+}
+
+/* Detail + history timeline, shared by member and staff views. The API
+   already strips internal notes / moderation metadata for members. */
+async function renderDetail(container, request, staff) {
+  container.replaceChildren();
+  container.hidden = false;
+  const head = el("div", "req-detail-head");
+  head.append(el("h3", null, "#" + request.id + " · " + request.title),
+    statusBadge(request.status));
+  container.append(head);
+
+  const facts = el("dl", "req-facts");
+  const fact = (label, value) => {
+    if (value == null || value === "") return;
+    facts.append(el("dt", null, label), el("dd", null, String(value)));
+  };
+  fact("Type", typeLabel(request));
+  if (staff) {
+    fact("Requested by", (request.requesterName || "–")
+      + " (" + (request.requesterEmail || "–") + " · "
+      + (request.requesterRole || "–") + ")");
+  }
+  fact("Submitted", formatWhen(request.createdAt));
+  if (request.type === "BOOK") {
+    fact("Author", request.author);
+    fact("ISBN", request.isbn);
+    fact("Publisher", request.publisher);
+    fact("Edition", request.edition);
+    fact("Category", request.category);
+    fact("Reason for the request", request.description);
+    fact("Additional information", request.additionalInfo);
+  } else {
+    fact("Description", request.description);
+  }
+  if (request.decidedAt) fact("Decided", formatWhen(request.decidedAt));
+  if (staff && request.decidedByName) fact("Decided by", request.decidedByName);
+  if (staff && request.moderationCategory) {
+    fact("Moderation category (staff only)", request.moderationCategory);
+  }
+  container.append(facts);
+
+  if (request.rejectionReason) {
+    const reason = el("p", "req-rejection-reason");
+    reason.append(el("strong", null, "Rejection reason: "),
+      document.createTextNode(request.rejectionReason));
+    container.append(reason);
+  }
+
+  container.append(el("h4", null, "History"));
+  const timeline = el("ol", "req-timeline");
+  container.append(timeline);
+  try {
+    const events = await api("/requests/" + request.id + "/history");
+    events.forEach(event => {
+      const item = el("li", "req-timeline-item");
+      const line = el("p", "req-timeline-line");
+      line.append(statusBadge(event.newStatus),
+        el("span", "req-timeline-when",
+          " " + formatWhen(event.createdAt) + " · "
+          + (staff && event.changedByName ? event.changedByName
+            : event.actor || "Library team")));
+      item.append(line);
+      if (event.publicReason) {
+        item.append(el("p", "req-timeline-reason", event.publicReason));
+      }
+      if (staff && event.internalNote) {
+        item.append(el("p", "req-internal-note",
+          "Internal note (staff only): " + event.internalNote));
+      }
+      timeline.append(item);
+    });
+    if (!events.length) timeline.append(el("li", null, "No history yet."));
+  } catch (error) {
+    timeline.append(el("li", null, "History could not be loaded: " + error.message));
+  }
+  container.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+/* ------------------------------------------------------------------ */
+/* Student / teacher: submit + My Requests                             */
+/* ------------------------------------------------------------------ */
+
+export async function refreshMyRequests() {
+  if (!state.me || isStaff()) return;
+  const filter = $("my-requests-filter")?.value || "";
+  try {
+    const requests = await api("/requests/my"
+      + (filter ? "?status=" + encodeURIComponent(filter) : ""));
+    const body = $("my-requests-body");
+    body.replaceChildren();
+    $("my-requests-empty").hidden = requests.length > 0;
+    body.closest(".table-scroll").hidden = requests.length === 0;
+    requests.forEach(request => {
+      const row = el("tr");
+      row.append(el("td", null, "#" + request.id),
+        el("td", "req-title", request.title),
+        el("td", null, typeLabel(request)),
+        el("td", null, formatWhen(request.createdAt)));
+      const status = el("td");
+      status.append(statusBadge(request.status));
+      if (request.rejectionReason) {
+        status.append(el("span", "req-reason-inline", request.rejectionReason));
+      }
+      const actions = el("td", "req-actions");
+      actions.append(actionButton("View", () =>
+        renderDetail($("my-request-detail"), request, false)));
+      row.append(status, actions);
+      body.append(row);
+    });
+    setText($("my-requests-message"), "");
+  } catch (error) {
+    setText($("my-requests-message"),
+      "Could not load your requests: " + error.message
+      + " If this keeps happening, the library team may need to finish "
+      + "setting up Request & Feedback on the server.");
+  }
+}
+
+function wireMemberForm(formId, buildPayload, successMessage) {
+  const form = $(formId);
+  if (!form) return;
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(form).entries());
+    withBusy(form, async () => {
+      try {
+        const created = await api("/requests", {
+          method: "POST", body: JSON.stringify(buildPayload(data))
+        });
+        form.reset();
+        setText($("library-request-message"),
+          created.status === "AUTO_REJECTED"
+            ? created.rejectionReason
+            : successMessage);
+        await refreshMyRequests();
+        await renderDetail($("my-request-detail"), created, false);
+      } catch (error) {
+        setText($("library-request-message"),
+          "Request could not be submitted: " + error.message);
+      }
+    });
+  });
+}
+
+function initMemberRequests() {
+  const bookTab = $("request-tab-book");
+  const issueTab = $("request-tab-issue");
+  if (!bookTab || !issueTab) return;
+  const select = which => {
+    const book = which === "book";
+    bookTab.setAttribute("aria-selected", String(book));
+    issueTab.setAttribute("aria-selected", String(!book));
+    $("book-request-form").hidden = !book;
+    $("issue-request-form").hidden = book;
+  };
+  bookTab.addEventListener("click", () => select("book"));
+  issueTab.addEventListener("click", () => select("issue"));
+  select("book");
+
+  wireMemberForm("book-request-form", data => ({
+    type: "BOOK", title: data.title, author: data.author,
+    isbn: data.isbn, publisher: data.publisher, edition: data.edition,
+    category: data.category, description: data.description,
+    additionalInfo: data.additionalInfo
+  }), "Book request submitted. You can track it in My Requests below.");
+
+  wireMemberForm("issue-request-form", data => ({
+    type: "ISSUE", title: data.title, issueCategory: data.issueCategory,
+    description: data.description
+  }), "Issue reported. You can track it in My Requests below.");
+
+  $("my-requests-filter")?.addEventListener("change", refreshMyRequests);
+  $("my-requests-refresh")?.addEventListener("click", refreshMyRequests);
+}
+
+/* ------------------------------------------------------------------ */
+/* Staff: Request Management                                           */
+/* ------------------------------------------------------------------ */
+
+let adminSelected = null;
+
+export async function refreshRequestManagement() {
+  if (!state.me || !isStaff()) return;
+  const params = new URLSearchParams();
+  const status = $("req-admin-status")?.value || "";
+  const type = $("req-admin-type")?.value || "";
+  const role = $("req-admin-role")?.value || "";
+  const q = $("req-admin-search")?.value.trim() || "";
+  const from = $("req-admin-from")?.value || "";
+  const to = $("req-admin-to")?.value || "";
+  if (status) params.set("status", status);
+  if (type) params.set("type", type);
+  if (role) params.set("role", role);
+  if (q) params.set("q", q);
+  if (from) params.set("from", from);
+  if (to) params.set("to", to);
+  try {
+    const [requests, stats] = await Promise.all([
+      api("/requests" + (params.size ? "?" + params : "")),
+      api("/requests/stats").catch(() => null)
+    ]);
+    if (stats) {
+      setText($("req-admin-stats"),
+        (stats.PENDING || 0) + " waiting for review · "
+        + (stats.APPROVED || 0) + " approved · "
+        + (stats.REJECTED_BY_ADMIN || 0) + " rejected by admin · "
+        + (stats.AUTO_REJECTED || 0) + " automatically rejected");
+    }
+    const body = $("req-admin-body");
+    body.replaceChildren();
+    $("req-admin-empty").hidden = requests.length > 0;
+    body.closest(".table-scroll").hidden = requests.length === 0;
+    requests.forEach(request => {
+      const row = el("tr");
+      const fromCell = el("td", "report-from");
+      fromCell.append(el("strong", null, request.requesterName || "–"),
+        el("span", "report-from-email",
+          (request.requesterEmail || "") + " · " + (request.requesterRole || "")));
+      const statusCell = el("td");
+      statusCell.append(statusBadge(request.status));
+      const actions = el("td", "req-actions");
+      actions.append(actionButton("View", () => selectAdminRequest(request)));
+      row.append(el("td", null, "#" + request.id), fromCell,
+        el("td", "req-title", request.title),
+        el("td", null, typeLabel(request)),
+        el("td", null, formatWhen(request.createdAt)),
+        statusCell, actions);
+      body.append(row);
+    });
+    setText($("req-admin-message"), "");
+  } catch (error) {
+    setText($("req-admin-message"),
+      "Could not load requests: " + error.message
+      + " If this keeps happening, migration 022 may not have been run "
+      + "on the server database yet.");
+  }
+}
+
+async function selectAdminRequest(request) {
+  adminSelected = request;
+  await renderDetail($("req-admin-detail"), request, true);
+  const panel = $("req-admin-decision");
+  panel.hidden = request.status !== "PENDING";
+  if (request.status === "PENDING") {
+    setText($("req-admin-decision-title"),
+      "Decide request #" + request.id + " — " + request.title);
+    $("req-reject-preset").value = REJECT_PRESETS[0];
+    $("req-reject-explanation").value = "";
+    $("req-internal-note").value = "";
+    setText($("req-admin-decision-message"), "");
+  }
+}
+
+async function decide(action) {
+  if (!adminSelected) return;
+  const id = adminSelected.id;
+  const internalNote = $("req-internal-note").value.trim();
+  let payload;
+  if (action === "approve") {
+    payload = { internalNote };
+  } else {
+    const preset = $("req-reject-preset").value;
+    const explanation = $("req-reject-explanation").value.trim();
+    if (preset === "Other" && !explanation) {
+      setText($("req-admin-decision-message"),
+        "Please write the rejection reason — the requester will see it.");
+      $("req-reject-explanation").focus();
+      return;
+    }
+    payload = { preset, explanation, internalNote };
+  }
+  const confirmed = await confirmAction(action === "approve"
+    ? "Approve request #" + id + "? The requester will see it as Approved."
+    : "Reject request #" + id + "? The requester will see your rejection reason.");
+  if (!confirmed) return;
+  try {
+    const updated = await api("/requests/" + id + "/" + action, {
+      method: "PATCH", body: JSON.stringify(payload)
+    });
+    setText($("req-admin-decision-message"), "");
+    await refreshRequestManagement();
+    await selectAdminRequest(updated);
+  } catch (error) {
+    setText($("req-admin-decision-message"), error.message);
+    if (error.status === 409) await refreshRequestManagement();
+  }
+}
+
+function initAdminRequests() {
+  if (!$("req-admin-status")) return;
+  ["req-admin-status", "req-admin-type", "req-admin-role",
+   "req-admin-from", "req-admin-to"].forEach(id =>
+    $(id)?.addEventListener("change", refreshRequestManagement));
+  $("req-admin-search")?.addEventListener("input", () => {
+    clearTimeout(initAdminRequests._timer);
+    initAdminRequests._timer = setTimeout(refreshRequestManagement, 350);
+  });
+  $("req-admin-refresh")?.addEventListener("click", refreshRequestManagement);
+  $("req-approve-button")?.addEventListener("click", () => decide("approve"));
+  $("req-reject-button")?.addEventListener("click", () => decide("reject"));
+}
+
+export function initLibraryRequests() {
+  initMemberRequests();
+  initAdminRequests();
+}
+
+export async function refreshLibraryRequestViews() {
+  await Promise.allSettled([refreshMyRequests(), refreshRequestManagement()]);
+}
