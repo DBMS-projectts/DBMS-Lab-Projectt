@@ -1652,6 +1652,7 @@ CREATE TABLE IF NOT EXISTS student_reports (
   user_id BIGINT NOT NULL,
   member_id BIGINT NULL,
   subject VARCHAR(200) NOT NULL,
+  category VARCHAR(50) NULL,
   body TEXT NULL,
   attachment_filename VARCHAR(255) NULL,
   attachment_content_type VARCHAR(100) NULL,
@@ -1673,6 +1674,12 @@ CREATE TABLE IF NOT EXISTS student_reports (
     FOREIGN KEY (rejected_by) REFERENCES users(user_id),
   CONSTRAINT chk_student_report_status
     CHECK (status IN ('NEW', 'READ', 'RESOLVED', 'REJECTED')),
+  CONSTRAINT chk_student_report_category
+    CHECK (category IS NULL OR category IN (
+      'BORROWING', 'RETURN', 'RESERVATION', 'FINE_PAYMENT',
+      'CATALOGUE_ERROR', 'MISSING_UNAVAILABLE_BOOK', 'ERESOURCE_ACCESS',
+      'ACCOUNT_PROFILE', 'WEBSITE_BUG', 'FACILITIES_SERVICE',
+      'SUGGESTION', 'OTHER')),
   CONSTRAINT chk_student_report_content
     CHECK (body IS NOT NULL OR attachment_data IS NOT NULL),
   INDEX idx_student_reports_user (user_id, created_at),

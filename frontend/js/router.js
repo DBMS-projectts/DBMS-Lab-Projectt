@@ -12,8 +12,8 @@ const STAFF_ROUTES = ["circulation", "catalogue", "eresources", "members", "fine
 
 const NAV = {
   guest: [["catalogue", "Catalogue"], ["eresources", "e-Resources"]],
-  member: [["catalogue", "Catalogue"], ["eresources", "e-Resources"], ["loans", "My Books"], ["reservations", "Reservations"], ["fines", "Fines"], ["report", "Report"], ["requests", "Request & Feedback"], ["profile", "Profile"]],
-  staff: [["circulation", "Circulation"], ["catalogue", "Catalogue"], ["eresources", "e-Resources"], ["members", "Members"], ["fines", "Fines"], ["reports", "Reports"], ["requests", "Request Management"], ["students", "Students"]]
+  member: [["catalogue", "Catalogue"], ["eresources", "e-Resources"], ["loans", "My Books"], ["reservations", "Reservations"], ["fines", "Fines"], ["report", "Problem Report"], ["requests", "Book Requests"], ["profile", "Profile"]],
+  staff: [["circulation", "Circulation"], ["catalogue", "Catalogue"], ["eresources", "e-Resources"], ["members", "Members"], ["fines", "Fines"], ["reports", "Problem Reports"], ["requests", "Book Request Management"], ["students", "Students"]]
 };
 
 /* Every element the router can switch, grouped or single. The member sections

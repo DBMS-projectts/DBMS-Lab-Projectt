@@ -35,10 +35,10 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Student-submitted reports (complaints/requests) with an optional file
- * attachment, plus the staff inbox for them. This is separate from the
- * library summary reports in {@link ReportController}: students submit
- * here, staff read and resolve here.
+ * The single Problem Report flow: members submit a library problem or
+ * suggestion with an optional category and optional file attachment;
+ * staff read, resolve or reject them in the Problem Reports inbox.
+ * (Library summary reports live in {@link ReportController}.)
  *
  * Attachments are stored as BLOBs in the database because the production
  * host's filesystem is ephemeral. Size is capped at 5 MB and only
@@ -54,6 +54,11 @@ public class StudentReportController {
     static final java.util.List<String> REJECT_PRESETS = java.util.List.of(
         "Invalid/incomplete information", "Duplicate report",
         "Outside library scope", "Already resolved", "Other");
+    static final Set<String> CATEGORIES = Set.of(
+        "BORROWING", "RETURN", "RESERVATION", "FINE_PAYMENT",
+        "CATALOGUE_ERROR", "MISSING_UNAVAILABLE_BOOK", "ERESOURCE_ACCESS",
+        "ACCOUNT_PROFILE", "WEBSITE_BUG", "FACILITIES_SERVICE",
+        "SUGGESTION", "OTHER");
     static final String AUTO_REJECT_REASON = "Community Guidelines";
     static final String AUTO_REJECT_MESSAGE =
         "Automatically rejected: this report contains abusive or violent "
@@ -89,6 +94,7 @@ public class StudentReportController {
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<Map<String, Object>> submit(
             @RequestParam String subject,
+            @RequestParam(required = false) String category,
             @RequestParam(required = false) String body,
             @RequestParam(required = false) MultipartFile file,
             Authentication authentication) throws IOException {
@@ -96,6 +102,12 @@ public class StudentReportController {
         if (cleanSubject.length() < 3 || cleanSubject.length() > 200) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                 "Subject must be between 3 and 200 characters");
+        }
+        String cleanCategory = category == null || category.isBlank()
+            ? null : category.strip().toUpperCase();
+        if (cleanCategory != null && !CATEGORIES.contains(cleanCategory)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Choose a valid problem category");
         }
         String cleanBody = body == null ? "" : body.strip();
         if (cleanBody.length() > 10000) {
@@ -147,28 +159,30 @@ public class StudentReportController {
         jdbc.update(connection -> {
             PreparedStatement ps = connection.prepareStatement("""
                 INSERT INTO student_reports
-                    (user_id, member_id, subject, body, attachment_filename,
-                     attachment_content_type, attachment_size, attachment_data,
+                    (user_id, member_id, subject, category, body,
+                     attachment_filename, attachment_content_type,
+                     attachment_size, attachment_data,
                      status, rejection_reason, rejection_message, rejected_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, %s)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, %s)
                 """.formatted(autoRejected ? "CURRENT_TIMESTAMP" : "NULL"),
                 Statement.RETURN_GENERATED_KEYS);
             ps.setObject(1, user.get("user_id"));
             ps.setObject(2, memberId);
             ps.setString(3, cleanSubject);
-            ps.setString(4, cleanBody.isEmpty() ? null : cleanBody);
-            ps.setString(5, fFilename);
-            ps.setString(6, fContentType);
+            ps.setString(4, cleanCategory);
+            ps.setString(5, cleanBody.isEmpty() ? null : cleanBody);
+            ps.setString(6, fFilename);
+            ps.setString(7, fContentType);
             if (fData == null) {
-                ps.setObject(7, null);
-                ps.setBytes(8, null);
+                ps.setObject(8, null);
+                ps.setBytes(9, null);
             } else {
-                ps.setLong(7, fData.length);
-                ps.setBytes(8, fData);
+                ps.setLong(8, fData.length);
+                ps.setBytes(9, fData);
             }
-            ps.setString(9, autoRejected ? "REJECTED" : "NEW");
-            ps.setString(10, autoRejected ? AUTO_REJECT_REASON : null);
-            ps.setString(11, autoRejected ? AUTO_REJECT_MESSAGE : null);
+            ps.setString(10, autoRejected ? "REJECTED" : "NEW");
+            ps.setString(11, autoRejected ? AUTO_REJECT_REASON : null);
+            ps.setString(12, autoRejected ? AUTO_REJECT_MESSAGE : null);
             return ps;
         }, keys);
         Number id = keys.getKey();
@@ -322,6 +336,7 @@ public class StudentReportController {
             String context = "Selected rejection reason: " + reason
                 + "\nStudent name: " + reporterName
                 + "\nReport subject: " + report.get("subject")
+                + "\nCategory: " + report.getOrDefault("category", "General")
                 + "\nReport text: " + truncate(report.get("body"), 1500)
                 + "\nAttachment: " + (Boolean.TRUE.equals(report.get("hasAttachment"))
                     || "1".equals(String.valueOf(report.get("hasAttachment")))
@@ -379,7 +394,7 @@ public class StudentReportController {
     private static final String LIST_SQL = """
         SELECT r.report_id AS id, r.user_id AS userId, r.member_id AS memberId,
                u.full_name AS reporterName, u.email AS reporterEmail,
-               r.subject, r.body, r.status,
+               r.subject, r.category, r.body, r.status,
                r.rejection_reason AS rejectionReason,
                r.rejection_message AS rejectionMessage,
                r.rejected_at AS rejectedAt, r.rejected_by AS rejectedBy,
