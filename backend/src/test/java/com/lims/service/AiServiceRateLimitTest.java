@@ -64,6 +64,16 @@ class AiServiceRateLimitTest {
     }
 
     @Test
+    void generationConfigPinsThinkingLevelAndHeadroom() {
+        // Regression: Gemini 3.x thinking tokens count inside
+        // maxOutputTokens; MEDIUM default thinking ate a 256 cap and the
+        // rejection suggestion returned empty text in production.
+        Map<String, Object> config = AiService.generationConfig(1024, "MINIMAL");
+        assertEquals(1024, config.get("maxOutputTokens"));
+        assertEquals(Map.of("thinkingLevel", "MINIMAL"), config.get("thinkingConfig"));
+    }
+
+    @Test
     void limitReachedRejectsBeforeAnyAttemptIsRecorded() {
         stubUser();
         when(jdbc.queryForObject(contains("FROM ai_chat_log"), eq(Integer.class), eq(9L)))
