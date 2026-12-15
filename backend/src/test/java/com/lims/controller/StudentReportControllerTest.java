@@ -54,7 +54,7 @@ class StudentReportControllerTest {
     @Test
     void submitRejectsEmptyReport() {
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-            () -> controller().submit("Broken shelf", "  ", null, authentication));
+            () -> controller().submit("Broken shelf", null, "  ", null, authentication));
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
     }
 
@@ -63,7 +63,7 @@ class StudentReportControllerTest {
         MockMultipartFile file = new MockMultipartFile(
             "file", "evil.exe", "application/octet-stream", new byte[]{1, 2, 3});
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-            () -> controller().submit("Report", "", file, authentication));
+            () -> controller().submit("Report", null, "", file, authentication));
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
     }
 
@@ -73,7 +73,7 @@ class StudentReportControllerTest {
             "file", "big.pdf", "application/pdf",
             new byte[(int) StudentReportController.MAX_ATTACHMENT_BYTES + 1]);
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-            () -> controller().submit("Report", "", file, authentication));
+            () -> controller().submit("Report", null, "", file, authentication));
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
     }
 
@@ -96,10 +96,17 @@ class StudentReportControllerTest {
             .thenReturn(List.of(Map.of("id", 9L, "userId", 4L, "subject", "Broken shelf",
                 "status", "NEW")));
 
-        var response = controller().submit("Broken shelf", "Shelf 3 is damaged", null, authentication);
+        var response = controller().submit("Broken shelf", "FACILITIES_SERVICE", "Shelf 3 is damaged", null, authentication);
 
         assertEquals(HttpStatus.CREATED, response.getStatusCode());
         assertEquals("NEW", response.getBody().get("status"));
+    }
+
+    @Test
+    void submitRejectsUnknownCategory() {
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+            () -> controller().submit("Broken shelf", "NOPE", "text", null, authentication));
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
     }
 
     @Test

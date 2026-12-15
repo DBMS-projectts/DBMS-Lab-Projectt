@@ -1,8 +1,9 @@
-/* Request & Feedback: students/teachers request a new book or report a
-   library issue and track it in My Requests; staff review everything in
-   Request Management. Four distinct statuses, never combined:
-   PENDING / APPROVED / REJECTED_BY_ADMIN / AUTO_REJECTED.
-   Separate from Student Reports, which is unchanged. */
+/* Book Requests: students/teachers request a new book and track it
+   in My Requests; staff review everything in Book Request Management. Four
+   distinct statuses, never combined: PENDING / APPROVED /
+   REJECTED_BY_ADMIN / AUTO_REJECTED. Library problems and suggestions
+   go to the single Problem Report flow; older ISSUE requests stay
+   visible here and in Book Request Management for history. */
 import { api } from "./api.js";
 import { state, isStaff } from "./state.js";
 import { $, actionButton, confirmAction, el, setText, showAutoRejectPopup, withBusy } from "./ui.js";
@@ -54,7 +55,7 @@ function statusBadge(status) {
 
 function typeLabel(request) {
   return request.type === "BOOK" ? "New book request"
-    : "Library issue · " + (ISSUE_CATEGORY_LABELS[request.issueCategory] || "Other");
+    : "Library issue (old) · " + (ISSUE_CATEGORY_LABELS[request.issueCategory] || "Other");
 }
 
 /* Detail + history timeline, shared by member and staff views. The API
@@ -200,7 +201,7 @@ export async function refreshMyRequests() {
     setText($("my-requests-message"),
       "Could not load your requests: " + error.message
       + " If this keeps happening, the library team may need to finish "
-      + "setting up Request & Feedback on the server.");
+      + "setting up Book Requests on the server.");
   }
 }
 
@@ -239,20 +240,6 @@ function wireMemberForm(formId, buildPayload, successMessage) {
 }
 
 function initMemberRequests() {
-  const bookTab = $("request-tab-book");
-  const issueTab = $("request-tab-issue");
-  if (!bookTab || !issueTab) return;
-  const select = which => {
-    const book = which === "book";
-    bookTab.setAttribute("aria-selected", String(book));
-    issueTab.setAttribute("aria-selected", String(!book));
-    $("book-request-form").hidden = !book;
-    $("issue-request-form").hidden = book;
-  };
-  bookTab.addEventListener("click", () => { setText($("library-request-message"), ""); select("book"); });
-  issueTab.addEventListener("click", () => { setText($("library-request-message"), ""); select("issue"); });
-  select("book");
-
   wireMemberForm("book-request-form", data => ({
     type: "BOOK", title: data.title, author: data.author,
     isbn: data.isbn, publisher: data.publisher, edition: data.edition,
@@ -260,17 +247,12 @@ function initMemberRequests() {
     additionalInfo: data.additionalInfo
   }), "Book request submitted. You can track it in My Requests below.");
 
-  wireMemberForm("issue-request-form", data => ({
-    type: "ISSUE", title: data.title, issueCategory: data.issueCategory,
-    description: data.description
-  }), "Issue reported. You can track it in My Requests below.");
-
   $("my-requests-filter")?.addEventListener("change", refreshMyRequests);
   $("my-requests-refresh")?.addEventListener("click", refreshMyRequests);
 }
 
 /* ------------------------------------------------------------------ */
-/* Staff: Request Management                                           */
+/* Staff: Book Request Management                                           */
 /* ------------------------------------------------------------------ */
 
 let adminSelected = null;
@@ -532,7 +514,6 @@ export function resetLibraryRequestViews() {
   rejectDirty = false;
   adminLoadQueued = false;
   $("book-request-form")?.reset();
-  $("issue-request-form")?.reset();
   ["library-request-message", "my-requests-message", "req-admin-message",
    "req-admin-decision-message", "req-admin-stats"].forEach(id => {
     /* The decision message node is rebuilt by the admin detail render
@@ -553,5 +534,4 @@ export function resetLibraryRequestViews() {
    "req-admin-search", "req-admin-from", "req-admin-to"].forEach(id => {
     if ($(id)) $(id).value = "";
   });
-  $("request-tab-book")?.click();
 }

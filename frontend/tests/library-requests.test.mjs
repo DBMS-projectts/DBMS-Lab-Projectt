@@ -5,17 +5,25 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const read = p => readFileSync(new URL(p, import.meta.url), "utf8");
 
-test("member Request & Feedback + My Requests, admin Request Management", () => {
+test("member Book Requests + My Requests, admin Book Request Management", () => {
   const html = read("../index.html");
-  for (const s of ["Request &amp; Feedback", "Request a New Book",
-      "Report a Library Issue", "My Requests", "Request Management",
+  for (const s of ["Book Requests", "Request a New Book",
+      "My Requests", "Book Request Management",
       "Waiting for admin review", "Rejected by Admin",
       "Automatically Rejected"]) {
     assert.ok(html.includes(s) || read("../js/library-requests.js").includes(s), s);
   }
   const router = read("../js/router.js");
-  assert.match(router, /"Request & Feedback"/);
-  assert.match(router, /"Request Management"/);
+  assert.match(router, /"Book Requests"/);
+  assert.match(router, /"Book Request Management"/);
+  // Duplicate issue flow removed: problems go to Problem Report, old
+  // ISSUE requests stay visible in history.
+  assert.ok(!html.includes("Report a Library Issue"));
+  assert.ok(!html.includes('id="issue-request-form"'));
+  assert.ok(html.includes("Problem Report"));
+  assert.ok(html.includes('name="category"'));
+  assert.match(router, /"Problem Report"/);
+  assert.match(read("../js/library-requests.js"), /Library issue \(old\)/);
 });
 
 test("four statuses stay distinct in UI code", () => {

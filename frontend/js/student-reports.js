@@ -1,9 +1,24 @@
-/* One Reports flow: members submit text and/or a DOC/PDF/TXT attachment
-   from their panel; staff receive them in the admin Reports inbox and
-   mark them read or solved. Library summaries sit below the inbox. */
+/* One Problem Report flow: members submit a problem or suggestion with
+   an optional category and/or DOC/PDF/TXT attachment; staff receive them
+   in the admin Problem Reports inbox and mark them read, solved or
+   rejected with a reason. Library summaries sit below the inbox. */
 import { api, apiBlob, apiUpload } from "./api.js";
 import { state, isStaff } from "./state.js";
 import { $, actionButton, closeDialog, el, openDialog, setText, showAutoRejectPopup, textRow, withBusy } from "./ui.js";
+
+export const PROBLEM_CATEGORY_LABELS = {
+  BORROWING: "Borrowing", RETURN: "Return", RESERVATION: "Reservation",
+  FINE_PAYMENT: "Fine / payment", CATALOGUE_ERROR: "Catalogue errors",
+  MISSING_UNAVAILABLE_BOOK: "Missing / unavailable books",
+  ERESOURCE_ACCESS: "E-book / journal access",
+  ACCOUNT_PROFILE: "Account / profile", WEBSITE_BUG: "Website bugs",
+  FACILITIES_SERVICE: "Facilities / service",
+  SUGGESTION: "Suggestions / feedback", OTHER: "Other"
+};
+
+function categoryLabel(report) {
+  return PROBLEM_CATEGORY_LABELS[report.category] || "General";
+}
 
 function formatWhen(value) {
   if (!value) return "–";
@@ -91,7 +106,7 @@ export async function refreshMyReports() {
     $("my-reports-empty").hidden = reports.length > 0;
     body.closest(".table-scroll").hidden = reports.length === 0;
     reports.forEach(report => {
-      const row = textRow([report.subject, formatWhen(report.createdAt)]);
+      const row = textRow([report.subject, categoryLabel(report), formatWhen(report.createdAt)]);
       const status = el("td");
       status.append(statusBadge(report.status));
       if (report.status === "REJECTED") status.append(rejectionCell(report));
@@ -100,7 +115,7 @@ export async function refreshMyReports() {
     });
   } catch (error) {
     setText($("student-report-message"),
-      "Could not load your reports: " + error.message
+      "Could not load your problem reports: " + error.message
       + " If this keeps happening, the library team may need to finish "
       + "setting up reports on the server.");
   }
@@ -137,6 +152,7 @@ export async function refreshStudentReports() {
       if (report.status === "REJECTED") status.append(rejectionCell(report));
       row.append(from,
         el("td", "report-subject", report.subject),
+        el("td", "report-category", categoryLabel(report)),
         reportBodyCell(report),
         attachmentCell(report),
         el("td", "report-submitted", formatWhen(report.createdAt)),
@@ -159,7 +175,7 @@ export async function refreshStudentReports() {
     });
     setText($("student-reports-message"), "");
   } catch (error) {
-    setText($("student-reports-message"), "Could not load reports: " + error.message);
+    setText($("student-reports-message"), "Could not load problem reports: " + error.message);
   }
 }
 
@@ -311,7 +327,7 @@ export function initStudentReports() {
     if ((!data.get("body") || !String(data.get("body")).trim())
         && (!file || !file.size)) {
       setText($("student-report-message"),
-        "Write your report or attach a file (PDF, DOC, DOCX or TXT).");
+        "Write a description or attach a file (PDF, DOC, DOCX or TXT).");
       return;
     }
     if (file && file.size > 5 * 1024 * 1024) {
@@ -327,16 +343,16 @@ export function initStudentReports() {
           && created?.rejectionReason === "Community Guidelines";
         setText($("student-report-message"), autoRejected
           ? (created.rejectionMessage || "Report automatically rejected.")
-          : "Report submitted. The library team will review it.");
+          : "Problem report submitted. The library team will review it.");
         await refreshMyReports();
         if (autoRejected) {
           showAutoRejectPopup(created.rejectionMessage,
-            "Report #" + created.id + " was saved as Rejected. "
-              + "You can see it in your reports below.");
+            "Problem report #" + created.id + " was saved as Rejected. "
+              + "You can see it in My problem reports below.");
         }
       } catch (error) {
         setText($("student-report-message"),
-          "Report could not be submitted: " + error.message
+          "Problem report could not be submitted: " + error.message
           + (error.status >= 500
             ? " The server could not save it — please tell the library team."
             : ""));

@@ -490,37 +490,10 @@
       </section>
 
       <section id="view-student-report" class="catalogue view" aria-labelledby="student-report-title">
-        <div class="section-head"><div><h2 id="student-report-title">Report</h2><p class="view-sub">Send a report to the library. Write it here, or attach a DOC, PDF or TXT file from your device.</p></div></div>
+        <div class="section-head"><div><h2 id="student-report-title">Problem Report</h2><p class="view-sub">Report a library problem or send a suggestion. Category and file attachment are optional.</p></div></div>
         <form id="student-report-form" class="form-grid" autocomplete="off">
-          <label>Subject<input name="subject" maxlength="200" required placeholder="e.g. Damaged book on shelf 3"></label>
-          <label>Your report<textarea name="body" rows="6" maxlength="10000" placeholder="Write your report here…"></textarea></label>
-          <label>Attach a file (optional, PDF/DOC/DOCX/TXT, max 5 MB)<input name="file" type="file" accept=".pdf,.doc,.docx,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"></label>
-          <button type="submit" class="btn">Submit report</button>
-        </form>
-        <p id="student-report-message" class="message" role="status"></p>
-        <h3>My reports</h3>
-        <div class="table-scroll" hidden><table class="data-table reports-table my-reports-table"><caption class="sr-only">Reports you submitted</caption><thead><tr><th scope="col">Subject</th><th scope="col">Submitted</th><th scope="col">Attachment</th><th scope="col">Status</th></tr></thead><tbody id="my-reports-body"></tbody></table></div>
-        <p id="my-reports-empty" class="empty-line" hidden>You have not submitted any reports yet.</p>
-      </section>
-      <section id="view-library-requests" class="catalogue view" aria-labelledby="library-requests-title">
-        <div class="section-head"><div><h2 id="library-requests-title">Request &amp; Feedback</h2><p class="view-sub">Request a new book for the library, or report a library issue. Track every request below: waiting for admin review, approved, rejected by admin (with the reason), or automatically rejected.</p></div></div>
-        <div class="loan-tabs" role="tablist" aria-label="Request type">
-          <button type="button" class="loan-tab" role="tab" id="request-tab-book" aria-selected="true" aria-controls="book-request-form">Request a New Book</button>
-          <button type="button" class="loan-tab" role="tab" id="request-tab-issue" aria-selected="false" aria-controls="issue-request-form">Report a Library Issue</button>
-        </div>
-        <form id="book-request-form" class="form-grid" autocomplete="off">
-          <label>Book title<input name="title" maxlength="200" required placeholder="e.g. Clean Code"></label>
-          <label>Author<input name="author" maxlength="150" required placeholder="e.g. Robert C. Martin"></label>
-          <label>ISBN (optional)<input name="isbn" maxlength="20" placeholder="e.g. 9780132350884"></label>
-          <label>Publisher (optional)<input name="publisher" maxlength="150"></label>
-          <label>Edition (optional)<input name="edition" maxlength="50" placeholder="e.g. 2nd edition"></label>
-          <label>Category (optional)<input name="category" maxlength="100" placeholder="e.g. Computer Science"></label>
-          <label>Why do you need this book?<textarea name="description" rows="4" maxlength="5000" required placeholder="e.g. Needed for CSE course project and thesis reference"></textarea></label>
-          <label>Additional information (optional)<textarea name="additionalInfo" rows="3" maxlength="2000"></textarea></label>
-          <button type="submit" class="btn">Submit book request</button>
-        </form>
-        <form id="issue-request-form" class="form-grid" autocomplete="off" hidden>
-          <label>Issue category<select name="issueCategory" required>
+          <label>Category (optional)<select name="category">
+            <option value="">General</option>
             <option value="BORROWING">Borrowing</option>
             <option value="RETURN">Return</option>
             <option value="RESERVATION">Reservation</option>
@@ -531,12 +504,32 @@
             <option value="ACCOUNT_PROFILE">Account / profile</option>
             <option value="WEBSITE_BUG">Website bugs</option>
             <option value="FACILITIES_SERVICE">Facilities / service</option>
-            <option value="SUGGESTION">Suggestions</option>
+            <option value="SUGGESTION">Suggestions / feedback</option>
             <option value="OTHER">Other</option>
           </select></label>
-          <label>Title<input name="title" maxlength="200" required placeholder="e.g. Catalogue search shows wrong availability"></label>
-          <label>Description<textarea name="description" rows="5" maxlength="5000" required placeholder="Describe the problem clearly so the library team can help"></textarea></label>
-          <button type="submit" class="btn">Submit issue report</button>
+          <label>Subject<input name="subject" maxlength="200" required placeholder="e.g. Damaged book on shelf 3"></label>
+          <label>Description<textarea name="body" rows="6" maxlength="10000" placeholder="Describe the problem or suggestion…"></textarea></label>
+          <label>Attach a file (optional, PDF/DOC/DOCX/TXT, max 5 MB)<input name="file" type="file" accept=".pdf,.doc,.docx,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"></label>
+          <button type="submit" class="btn">Submit problem report</button>
+        </form>
+        <p id="student-report-message" class="message" role="status"></p>
+        <h3>My problem reports</h3>
+        <div class="table-scroll" hidden><table class="data-table reports-table my-reports-table"><caption class="sr-only">Problem reports you submitted</caption><thead><tr><th scope="col">Subject</th><th scope="col">Category</th><th scope="col">Submitted</th><th scope="col">Attachment</th><th scope="col">Status</th></tr></thead><tbody id="my-reports-body"></tbody></table></div>
+        <p id="my-reports-empty" class="empty-line" hidden>You have not submitted any problem reports yet.</p>
+      </section>
+      <section id="view-library-requests" class="catalogue view" aria-labelledby="library-requests-title">
+        <div class="section-head"><div><h2 id="library-requests-title">Book Requests</h2><p class="view-sub">Request a new book for the library and track it below. For a library problem or suggestion, use Problem Report.</p></div></div>
+        <h3>Request a New Book</h3>
+        <form id="book-request-form" class="form-grid" autocomplete="off">
+          <label>Book title<input name="title" maxlength="200" required placeholder="e.g. Clean Code"></label>
+          <label>Author<input name="author" maxlength="150" required placeholder="e.g. Robert C. Martin"></label>
+          <label>ISBN (optional)<input name="isbn" maxlength="20" placeholder="e.g. 9780132350884"></label>
+          <label>Publisher (optional)<input name="publisher" maxlength="150"></label>
+          <label>Edition (optional)<input name="edition" maxlength="50" placeholder="e.g. 2nd edition"></label>
+          <label>Category (optional)<input name="category" maxlength="100" placeholder="e.g. Computer Science"></label>
+          <label>Why do you need this book?<textarea name="description" rows="4" maxlength="5000" required placeholder="e.g. Needed for CSE course project and thesis reference"></textarea></label>
+          <label>Additional information (optional)<textarea name="additionalInfo" rows="3" maxlength="2000"></textarea></label>
+          <button type="submit" class="btn">Submit book request</button>
         </form>
         <p id="library-request-message" class="message" role="status"></p>
         <h3>My Requests</h3>
@@ -551,7 +544,7 @@
           <button id="my-requests-refresh" type="button" class="btn btn-secondary">Refresh</button>
         </div>
         <p id="my-requests-message" class="message" role="status"></p>
-        <div class="table-scroll" hidden><table class="data-table"><caption class="sr-only">Your book requests and issue reports</caption><thead><tr><th scope="col">ID</th><th scope="col">Title</th><th scope="col">Type</th><th scope="col">Submitted</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody id="my-library-requests-body"></tbody></table></div>
+        <div class="table-scroll" hidden><table class="data-table"><caption class="sr-only">Your book requests</caption><thead><tr><th scope="col">ID</th><th scope="col">Title</th><th scope="col">Type</th><th scope="col">Submitted</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody id="my-library-requests-body"></tbody></table></div>
         <p id="my-requests-empty" class="empty-line" hidden>You have not submitted any requests yet.</p>
         <div id="my-request-detail" class="req-detail" hidden></div>
       </section>
@@ -679,7 +672,7 @@
         </article></div>
       </section>
       <section id="view-student-reports" class="catalogue view" aria-labelledby="student-reports-title">
-        <div class="section-head"><div><h2 id="student-reports-title">Reports</h2><p class="view-sub">Reports received from students, newest first. Students submit them from their panel; resolve them here.</p></div></div>
+        <div class="section-head"><div><h2 id="student-reports-title">Problem Reports</h2><p class="view-sub">Problem reports received from students and teachers, newest first. Resolve or reject them here; library summaries are below.</p></div></div>
         <div class="form-grid">
           <label>Status<select id="student-reports-filter">
             <option value="" selected>All</option>
@@ -692,8 +685,8 @@
         </div>
         <p id="student-reports-counts" class="message" role="status"></p>
         <p id="student-reports-message" class="message" role="status"></p>
-        <div class="table-scroll" hidden><table class="data-table reports-table"><caption class="sr-only">Reports received from students</caption><thead><tr><th scope="col">From</th><th scope="col">Subject</th><th scope="col">Report</th><th scope="col">Attachment</th><th scope="col">Submitted</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody id="student-reports-body"></tbody></table></div>
-        <p id="student-reports-empty" class="empty-line" hidden>No reports in this group.</p>
+        <div class="table-scroll" hidden><table class="data-table reports-table"><caption class="sr-only">Problem reports received from members</caption><thead><tr><th scope="col">From</th><th scope="col">Subject</th><th scope="col">Category</th><th scope="col">Report</th><th scope="col">Attachment</th><th scope="col">Submitted</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody id="student-reports-body"></tbody></table></div>
+        <p id="student-reports-empty" class="empty-line" hidden>No problem reports in this group.</p>
       </section>
 
       <section id="view-reports" class="catalogue view" aria-labelledby="reports-title">
@@ -708,7 +701,7 @@
       </section>
 
       <section id="view-request-management" class="catalogue view" aria-labelledby="request-management-title">
-        <div class="section-head"><div><h2 id="request-management-title">Request Management</h2><p class="view-sub">Book requests and library issue reports from students and teachers. Approve, or reject with a reason the requester can see. Automatically rejected requests are kept separate.</p></div></div>
+        <div class="section-head"><div><h2 id="request-management-title">Book Request Management</h2><p class="view-sub">Book requests from students and teachers (older library issue requests are kept here for history). Approve, or reject with a reason the requester can see. Automatically rejected requests are kept separate.</p></div></div>
         <p id="req-admin-stats" class="message" role="status"></p>
         <div class="form-grid">
           <label>Status<select id="req-admin-status">
@@ -721,7 +714,7 @@
           <label>Type<select id="req-admin-type">
             <option value="" selected>All</option>
             <option value="BOOK">New book requests</option>
-            <option value="ISSUE">Library issues</option>
+            <option value="ISSUE">Library issues (old)</option>
           </select></label>
           <label>Requester role<select id="req-admin-role">
             <option value="" selected>All</option>
