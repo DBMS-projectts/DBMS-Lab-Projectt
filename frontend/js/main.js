@@ -5,6 +5,7 @@ import { initAuth } from "./auth.js";
 import { initBookAdmin, refreshBookAdmin } from "./book-admin.js";
 import { initCatalogue, loadBooks } from "./catalogue.js";
 import { initCirculation, refreshCirculation } from "./circulation.js";
+import { initLibraryRequests, refreshLibraryRequestViews } from "./library-requests.js";
 import { initMyLibrary, refreshMyLibrary } from "./my-library.js";
 import { refreshDashboard } from "./dashboard.js";
 import { on } from "./events.js";
@@ -16,7 +17,7 @@ import { $ } from "./ui.js";
 
 
 async function refreshAll() {
-  await Promise.allSettled([loadBooks(), refreshBookAdmin(), refreshDashboard(), refreshPatron(), refreshMyLibrary(), refreshCirculation(), refreshStudentReportViews()]);
+  await Promise.allSettled([loadBooks(), refreshBookAdmin(), refreshDashboard(), refreshPatron(), refreshMyLibrary(), refreshCirculation(), refreshStudentReportViews(), refreshLibraryRequestViews()]);
 }
 
 export async function start() {
@@ -28,6 +29,7 @@ export async function start() {
   initMyLibrary();
   initCirculation();
   initStudentReports();
+  initLibraryRequests();
   initAiChat();
   on("auth:changed", refreshAll);
   on("catalogue:reload", loadBooks);

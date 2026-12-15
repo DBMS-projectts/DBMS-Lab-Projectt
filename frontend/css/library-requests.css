@@ -1,0 +1,103 @@
+/* Request & Feedback (migration 022 feature). Uses the existing theme
+   tokens only, so every theme (Emerald/Dark/Midnight/Sepia/Royal/Ocean)
+   stays consistent. No star effects. */
+
+.req-status {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: var(--fs-xs, 0.78rem);
+  font-weight: 700;
+  white-space: normal;
+  text-align: center;
+}
+.req-status-pending { background: rgba(245, 184, 75, .16); color: var(--warn); }
+.req-status-approved { background: rgba(101, 214, 160, .16); color: var(--ok); }
+.req-status-rejected-admin { background: rgba(255, 179, 189, .16); color: var(--danger); }
+.req-status-auto-rejected {
+  background: var(--surface-tag);
+  color: var(--text-muted);
+  border: 1px dashed var(--line-action);
+}
+
+.req-title { font-weight: 600; overflow-wrap: anywhere; }
+.req-actions { white-space: nowrap; }
+.req-reason-inline {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--fs-xs, 0.78rem);
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.req-detail {
+  margin-top: 1rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--line-card);
+  border-radius: 14px;
+  background: linear-gradient(180deg, var(--surface-card-from), var(--surface-card-to));
+}
+.req-detail-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem;
+  justify-content: space-between;
+}
+.req-detail-head h3 { margin: 0; overflow-wrap: anywhere; }
+
+.req-facts {
+  display: grid;
+  grid-template-columns: minmax(130px, 220px) 1fr;
+  gap: .35rem .9rem;
+  margin: .9rem 0;
+}
+.req-facts dt { font-weight: 700; color: var(--accent-text); }
+.req-facts dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+
+.req-rejection-reason {
+  padding: .7rem .9rem;
+  border-left: 4px solid var(--danger);
+  border-radius: 8px;
+  background: rgba(255, 179, 189, .12);
+  overflow-wrap: anywhere;
+}
+
+.req-timeline { list-style: none; margin: .5rem 0 0; padding: 0; }
+.req-timeline-item {
+  padding: .55rem 0 .55rem 1rem;
+  border-left: 2px solid var(--line-action);
+  position: relative;
+}
+.req-timeline-line { margin: 0; display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.req-timeline-when { color: var(--text-muted); font-size: var(--fs-xs, 0.78rem); }
+.req-timeline-reason { margin: .3rem 0 0; overflow-wrap: anywhere; }
+.req-internal-note {
+  margin: .3rem 0 0;
+  padding: .45rem .7rem;
+  border-radius: 8px;
+  background: var(--surface-subpanel);
+  color: var(--text-muted);
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+
+.req-decision {
+  margin-top: 1rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--line-panel);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.req-decision-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .7rem;
+  margin-top: .8rem;
+}
+
+@media (max-width: 640px) {
+  .req-facts { grid-template-columns: 1fr; gap: .15rem; }
+  .req-facts dd { margin-bottom: .45rem; }
+  .req-decision-actions .btn { flex: 1 1 100%; }
+}

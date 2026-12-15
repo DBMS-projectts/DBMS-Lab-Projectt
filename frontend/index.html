@@ -31,6 +31,7 @@
   <link rel="stylesheet" href="css/more-motion.css">
   <link rel="stylesheet" href="css/hero-slideshow.css">
   <link rel="stylesheet" href="css/mobile-fix.css?v=20261215-nostar">
+  <link rel="stylesheet" href="css/library-requests.css">
   <script src="js/theme.js"></script>
 </head>
 <body>
@@ -422,6 +423,59 @@
         <div class="table-scroll"><table class="data-table reports-table my-reports-table"><caption class="sr-only">Reports you submitted</caption><thead><tr><th scope="col">Subject</th><th scope="col">Submitted</th><th scope="col">Attachment</th><th scope="col">Status</th></tr></thead><tbody id="my-reports-body"></tbody></table></div>
         <p id="my-reports-empty" class="empty-line" hidden>You have not submitted any reports yet.</p>
       </section>
+      <section id="view-library-requests" class="catalogue view" aria-labelledby="library-requests-title">
+        <div class="section-head"><div><h2 id="library-requests-title">Request &amp; Feedback</h2><p class="view-sub">Request a new book for the library, or report a library issue. Track every request below: waiting for admin review, approved, rejected by admin (with the reason), or automatically rejected.</p></div></div>
+        <div class="loan-tabs" role="tablist" aria-label="Request type">
+          <button type="button" class="loan-tab" role="tab" id="request-tab-book" aria-selected="true" aria-controls="book-request-form">Request a New Book</button>
+          <button type="button" class="loan-tab" role="tab" id="request-tab-issue" aria-selected="false" aria-controls="issue-request-form">Report a Library Issue</button>
+        </div>
+        <form id="book-request-form" class="form-grid" autocomplete="off">
+          <label>Book title<input name="title" maxlength="200" required placeholder="e.g. Clean Code"></label>
+          <label>Author<input name="author" maxlength="150" required placeholder="e.g. Robert C. Martin"></label>
+          <label>ISBN (optional)<input name="isbn" maxlength="20" placeholder="e.g. 9780132350884"></label>
+          <label>Publisher (optional)<input name="publisher" maxlength="150"></label>
+          <label>Edition (optional)<input name="edition" maxlength="50" placeholder="e.g. 2nd edition"></label>
+          <label>Category (optional)<input name="category" maxlength="100" placeholder="e.g. Computer Science"></label>
+          <label>Why do you need this book?<textarea name="description" rows="4" maxlength="5000" required placeholder="e.g. Needed for CSE course project and thesis reference"></textarea></label>
+          <label>Additional information (optional)<textarea name="additionalInfo" rows="3" maxlength="2000"></textarea></label>
+          <button type="submit" class="btn">Submit book request</button>
+        </form>
+        <form id="issue-request-form" class="form-grid" autocomplete="off" hidden>
+          <label>Issue category<select name="issueCategory" required>
+            <option value="BORROWING">Borrowing</option>
+            <option value="RETURN">Return</option>
+            <option value="RESERVATION">Reservation</option>
+            <option value="FINE_PAYMENT">Fine / payment</option>
+            <option value="CATALOGUE_ERROR">Catalogue errors</option>
+            <option value="MISSING_UNAVAILABLE_BOOK">Missing / unavailable books</option>
+            <option value="ERESOURCE_ACCESS">E-book / journal access</option>
+            <option value="ACCOUNT_PROFILE">Account / profile</option>
+            <option value="WEBSITE_BUG">Website bugs</option>
+            <option value="FACILITIES_SERVICE">Facilities / service</option>
+            <option value="SUGGESTION">Suggestions</option>
+            <option value="OTHER">Other</option>
+          </select></label>
+          <label>Title<input name="title" maxlength="200" required placeholder="e.g. Catalogue search shows wrong availability"></label>
+          <label>Description<textarea name="description" rows="5" maxlength="5000" required placeholder="Describe the problem clearly so the library team can help"></textarea></label>
+          <button type="submit" class="btn">Submit issue report</button>
+        </form>
+        <p id="library-request-message" class="message" role="status"></p>
+        <h3>My Requests</h3>
+        <div class="form-grid">
+          <label>Status<select id="my-requests-filter">
+            <option value="" selected>All</option>
+            <option value="PENDING">Waiting for admin review</option>
+            <option value="APPROVED">Approved</option>
+            <option value="REJECTED_BY_ADMIN">Rejected by Admin</option>
+            <option value="AUTO_REJECTED">Automatically Rejected — Community Guidelines</option>
+          </select></label>
+          <button id="my-requests-refresh" type="button" class="btn btn-secondary">Refresh</button>
+        </div>
+        <p id="my-requests-message" class="message" role="status"></p>
+        <div class="table-scroll"><table class="data-table"><caption class="sr-only">Your book requests and issue reports</caption><thead><tr><th scope="col">ID</th><th scope="col">Title</th><th scope="col">Type</th><th scope="col">Submitted</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody id="my-requests-body"></tbody></table></div>
+        <p id="my-requests-empty" class="empty-line" hidden>You have not submitted any requests yet.</p>
+        <div id="my-request-detail" class="req-detail" hidden></div>
+      </section>
     </div>
 
     <section id="view-profile" class="profile-page view" aria-labelledby="profile-title">
@@ -569,6 +623,61 @@
         <div class="table-scroll"><table class="data-table"><thead id="report-head"></thead><tbody id="report-body"></tbody></table></div>
         <p id="report-empty" class="empty-line">Choose a report, then select View.</p>
       </section>
+
+      <section id="view-request-management" class="catalogue view" aria-labelledby="request-management-title">
+        <div class="section-head"><div><h2 id="request-management-title">Request Management</h2><p class="view-sub">Book requests and library issue reports from students and teachers. Approve, or reject with a reason the requester can see. Automatically rejected requests are kept separate.</p></div></div>
+        <p id="req-admin-stats" class="message" role="status"></p>
+        <div class="form-grid">
+          <label>Status<select id="req-admin-status">
+            <option value="" selected>All</option>
+            <option value="PENDING">Waiting for admin review</option>
+            <option value="APPROVED">Approved</option>
+            <option value="REJECTED_BY_ADMIN">Rejected by Admin</option>
+            <option value="AUTO_REJECTED">Automatically Rejected — Community Guidelines</option>
+          </select></label>
+          <label>Type<select id="req-admin-type">
+            <option value="" selected>All</option>
+            <option value="BOOK">New book requests</option>
+            <option value="ISSUE">Library issues</option>
+          </select></label>
+          <label>Requester role<select id="req-admin-role">
+            <option value="" selected>All</option>
+            <option value="STUDENT">Student</option>
+            <option value="TEACHER">Teacher</option>
+            <option value="GENERAL">General</option>
+          </select></label>
+          <label>Search<input id="req-admin-search" type="search" placeholder="Title, author, name or email"></label>
+          <label>From date<input id="req-admin-from" type="date"></label>
+          <label>To date<input id="req-admin-to" type="date"></label>
+          <button id="req-admin-refresh" type="button" class="btn btn-secondary">Refresh</button>
+        </div>
+        <p id="req-admin-message" class="message" role="status"></p>
+        <div class="table-scroll"><table class="data-table"><caption class="sr-only">Requests from students and teachers</caption><thead><tr><th scope="col">ID</th><th scope="col">From</th><th scope="col">Title</th><th scope="col">Type</th><th scope="col">Submitted</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody id="req-admin-body"></tbody></table></div>
+        <p id="req-admin-empty" class="empty-line" hidden>No requests match these filters.</p>
+        <div id="req-admin-detail" class="req-detail" hidden></div>
+        <div id="req-admin-decision" class="req-decision" hidden>
+          <h3 id="req-admin-decision-title">Decide request</h3>
+          <div class="form-grid">
+            <label>Rejection reason (shown to the requester)<select id="req-reject-preset">
+              <option>Duplicate request</option>
+              <option>Book already available</option>
+              <option>Insufficient information</option>
+              <option>Outside library scope</option>
+              <option>Not feasible at this time</option>
+              <option>Invalid request</option>
+              <option>Other</option>
+            </select></label>
+            <label>Explanation (required for Other)<textarea id="req-reject-explanation" rows="3" maxlength="450" placeholder="Write the reason clearly — the student/teacher will read this"></textarea></label>
+            <label>Internal note (staff only, never shown to the requester)<textarea id="req-internal-note" rows="2" maxlength="2000"></textarea></label>
+          </div>
+          <div class="req-decision-actions">
+            <button id="req-approve-button" type="button" class="btn">Approve</button>
+            <button id="req-reject-button" type="button" class="btn btn-secondary">Reject with reason</button>
+          </div>
+          <p id="req-admin-decision-message" class="message" role="status"></p>
+        </div>
+      </section>
+
     </div>
 
     <section id="patron" class="patron-panel view" hidden aria-labelledby="patron-title">
