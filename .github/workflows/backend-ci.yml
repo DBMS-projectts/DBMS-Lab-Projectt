@@ -26,3 +26,27 @@ jobs:
           cache: maven
       - name: Verify backend
         run: mvn -B -f backend/pom.xml verify
+      - name: Summarize test failures
+        if: failure()
+        run: |
+          shopt -s nullglob
+          found=0
+          for report in backend/target/surefire-reports/*.txt; do
+            if grep -qE 'FAILURE|ERROR' "$report"; then
+              found=1
+              echo "===== $report ====="
+              cat "$report"
+              summary=$(grep -E 'Tests run|FAILURE|ERROR|AssertionError|expected' "$report" | head -20 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+              echo "::error title=Backend test failure::$report%0A$summary"
+            fi
+          done
+          if [ "$found" = "0" ]; then
+            echo "::error title=Backend CI failed::No surefire failure report found; the failure is in compile/setup/dependency resolution. See the Verify backend step log."
+          fi
+      - name: Upload surefire reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports
+          path: backend/target/surefire-reports/
+          if-no-files-found: ignore
