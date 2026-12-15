@@ -1,3 +1,5 @@
+-- Select the target database before running (no USE statement, so this
+-- also works against a hosted database with a different name).
 -- Migration 013: email verification codes for self-registration and
 -- password reset (Phase 2).
 --
@@ -6,8 +8,6 @@
 -- request replaces (consumes) the previous unconsumed code. The service
 -- additionally refuses to create more than 3 codes per email + purpose
 -- per hour.
-
-USE lims_db;
 
 CREATE TABLE IF NOT EXISTS email_verifications (
   verification_id BIGINT PRIMARY KEY AUTO_INCREMENT,

@@ -1,3 +1,5 @@
+-- Select the target database before running (no USE statement, so this
+-- also works against a hosted database with a different name).
 -- Migration 011: enforce membership expiry, unpaid-fine and overdue
 -- blocks in sp_issue_book, and block renewal when another member is
 -- waiting for the book in sp_renew_book.
@@ -8,8 +10,6 @@
 -- and a holder could renew past another member's pending reservation.
 -- The new checks mirror rules the application already enforces elsewhere
 -- (clearance blocks on loans/fines; reservation creation checks expiry).
-
-USE lims_db;
 
 DROP PROCEDURE IF EXISTS sp_issue_book;
 DROP PROCEDURE IF EXISTS sp_renew_book;

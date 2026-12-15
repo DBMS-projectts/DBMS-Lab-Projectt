@@ -1,5 +1,5 @@
-USE lims_db;
-
+-- Select the target database before running (no USE statement, so this
+-- also works against a hosted database with a different name).
 -- Every question asked to the AI assistant, with the intent it was classified as.
 -- Used for (1) the per-user rate limit and (2) an admin report of what users ask.
 CREATE TABLE IF NOT EXISTS ai_chat_log (

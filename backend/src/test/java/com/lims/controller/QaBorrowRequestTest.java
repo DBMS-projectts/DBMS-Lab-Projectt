@@ -42,7 +42,7 @@ class QaBorrowRequestTest {
         when(jdbc.queryForObject(anyString(), eq(Integer.class), any(Object[].class)))
             .thenAnswer(invocation -> {
                 String sql = invocation.getArgument(0);
-                return sql.contains("book_copies") ? 2 : 0;
+                return sql.contains("copy_status = 'AVAILABLE'") ? 2 : 0;
             });
         when(jdbc.update(any(PreparedStatementCreator.class), any(KeyHolder.class)))
             .thenAnswer(invocation -> {

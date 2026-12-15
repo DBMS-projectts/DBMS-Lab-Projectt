@@ -48,13 +48,16 @@ class AiServiceRateLimitTest {
 
     @Test
     void failedProviderCallStillRecordsTheAttempt() {
+        // A question with no fast-path trigger: book/rules questions are
+        // answered from the database with zero provider calls (PR #108),
+        // so they can no longer exercise the provider-failure path.
         stubUser();
         when(jdbc.queryForObject(contains("FROM ai_chat_log"), eq(Integer.class), eq(9L)))
             .thenReturn(0);
         when(jdbc.update(any(PreparedStatementCreator.class), any(KeyHolder.class))).thenReturn(1);
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-            () -> service().chat("student@ugrad.iiuc.ac.bd", false, "Any book on databases?"));
+            () -> service().chat("student@ugrad.iiuc.ac.bd", false, "What is the meaning of life?"));
 
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, ex.getStatusCode());
         verify(jdbc).update(any(PreparedStatementCreator.class), any(KeyHolder.class));
@@ -67,7 +70,7 @@ class AiServiceRateLimitTest {
             .thenReturn(15);
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-            () -> service().chat("student@ugrad.iiuc.ac.bd", false, "Any book on databases?"));
+            () -> service().chat("student@ugrad.iiuc.ac.bd", false, "What is the meaning of life?"));
 
         assertEquals(HttpStatus.TOO_MANY_REQUESTS, ex.getStatusCode());
         verify(jdbc, never()).update(any(PreparedStatementCreator.class), any(KeyHolder.class));

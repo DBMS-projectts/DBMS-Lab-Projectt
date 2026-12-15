@@ -16,8 +16,11 @@
 -- get the same procedures from database/procedures.sql / setup.sql.
 -- No business rules change: limits, loan periods, fine rate and the
 -- two-renewal cap are untouched.
-
-USE lims_db;
+--
+-- Select the target database before running (this file deliberately has
+-- no USE statement, so it also works against a hosted database with a
+-- different name), e.g.:
+--   mysql -u root -p lims_db < 017_reservation_queue_on_issue.sql
 
 DROP PROCEDURE IF EXISTS sp_issue_book;
 DROP PROCEDURE IF EXISTS sp_renew_book;

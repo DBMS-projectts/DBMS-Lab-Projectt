@@ -1,5 +1,5 @@
-USE lims_db;
-
+-- Select the target database before running (no USE statement, so this
+-- also works against a hosted database with a different name).
 -- Apply only to an existing database created from the older schema.
 ALTER TABLE member_types
   ADD COLUMN borrowing_months INT NOT NULL DEFAULT 0 AFTER borrowing_days;
