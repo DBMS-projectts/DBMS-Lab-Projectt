@@ -253,6 +253,10 @@ class LibraryRequestControllerTest {
         org.junit.jupiter.api.Assertions.assertTrue(sql.contains("d.author LIKE ? ESCAPE '!'"));
         org.junit.jupiter.api.Assertions.assertTrue(sql.contains("u.full_name LIKE ? ESCAPE '!'"));
         org.junit.jupiter.api.Assertions.assertTrue(sql.contains("u.email LIKE ? ESCAPE '!'"));
+        // Regression: text-block append stripped the leading space,
+        // generating "WHERE 1 = 1AND (...)" -> MySQL BadSqlGrammar.
+        org.junit.jupiter.api.Assertions.assertTrue(sql.contains("WHERE 1 = 1 AND ("));
+        assertFalse(sql.contains("1AND"));
         assertEquals(5, capturedArgs.get().length);
         for (Object arg : capturedArgs.get()) {
             assertEquals("%Refactoring%", arg);
@@ -273,6 +277,30 @@ class LibraryRequestControllerTest {
         controller().adminList("", "", "", "100%_x", "", "", authentication);
 
         assertEquals("%100!%!_x%", capturedArgs.get()[0]);
+    }
+
+    @Test
+    void adminSearchWithAllFiltersKeepsSpacesBeforeAnd() {
+        asUser("admin@iiuc.ac.bd", "ROLE_ADMIN");
+        StringBuilder capturedSql = new StringBuilder();
+        when(jdbc.queryForList(anyString(), any(Object[].class)))
+            .thenAnswer(invocation -> {
+                capturedSql.append(invocation.getArgument(0, String.class));
+                return List.of();
+            });
+
+        controller().adminList("PENDING", "BOOK", "STUDENT", "Clean",
+            "2026-12-01", "2026-12-15", authentication);
+
+        String sql = capturedSql.toString();
+        org.junit.jupiter.api.Assertions.assertTrue(sql.contains("WHERE 1 = 1 AND r.status = ?"));
+        org.junit.jupiter.api.Assertions.assertTrue(sql.contains(" AND r.request_type = ?"));
+        org.junit.jupiter.api.Assertions.assertTrue(sql.contains(" AND UPPER(ro.role_name) = ?"));
+        org.junit.jupiter.api.Assertions.assertTrue(sql.contains(" AND (r.title LIKE ?"));
+        org.junit.jupiter.api.Assertions.assertTrue(sql.contains(" AND r.created_at >= ?"));
+        org.junit.jupiter.api.Assertions.assertTrue(sql.contains(" AND r.created_at < DATE_ADD(?, INTERVAL 1 DAY)"));
+        assertFalse(sql.contains("1AND"));
+        assertFalse(sql.contains("?AND"));
     }
 
     @Test

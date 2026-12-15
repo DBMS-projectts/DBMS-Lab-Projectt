@@ -285,10 +285,14 @@ public class LibraryRequestController {
             // ESCAPE '!' matches BookRepository convention; backslash
             // escaping through Java text block + MySQL string parsing is
             // fragile and admin search failed live with a database error.
-            sql.append("""
-                 AND (r.title LIKE ? ESCAPE '!' OR r.description LIKE ? ESCAPE '!'
-                      OR u.full_name LIKE ? ESCAPE '!' OR u.email LIKE ? ESCAPE '!'
-                      OR d.author LIKE ? ESCAPE '!')""");
+            // Regular string, not a text block: a text block strips the
+            // leading space, producing "WHERE 1 = 1AND (...)" which MySQL
+            // rejects (FUNCTION defaultdb.1AND does not exist).
+            sql.append(" AND (r.title LIKE ? ESCAPE '!'"
+                + " OR r.description LIKE ? ESCAPE '!'"
+                + " OR u.full_name LIKE ? ESCAPE '!'"
+                + " OR u.email LIKE ? ESCAPE '!'"
+                + " OR d.author LIKE ? ESCAPE '!')");
             args.addAll(List.of(like, like, like, like, like));
         }
         if (from != null && !from.isBlank()) {
