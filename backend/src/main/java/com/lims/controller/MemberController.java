@@ -53,8 +53,15 @@ public class MemberController {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deactivateMember(@PathVariable Long id) {
-        memberService.deactivate(id);
+    public void deactivateMember(@PathVariable Long id, Authentication authentication) {
+        memberService.deactivate(id, authentication.getName());
+    }
+
+    /** Permanent delete, only for members with no library history. */
+    @DeleteMapping("/{id}/permanent")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteMemberPermanently(@PathVariable Long id, Authentication authentication) {
+        memberService.deletePermanently(id, authentication.getName());
     }
 
     @GetMapping("/{id}/history")

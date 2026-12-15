@@ -123,7 +123,12 @@ public class MemberService {
      * it (the same rule clearance already enforces).
      */
     public void deactivate(Long id) {
+        deactivate(id, null);
+    }
+
+    public void deactivate(Long id, String actorEmail) {
         Member member = getMember(id);
+        guardLifecycleTarget(member, actorEmail);
         long active = activeLoanCount(id);
         BigDecimal unpaid = unpaidFineBalance(id);
         if (active > 0 || unpaid.compareTo(BigDecimal.ZERO) > 0) {
@@ -136,6 +141,68 @@ public class MemberService {
         User user = member.getUser();
         user.setActive(false);
         users.save(user);
+    }
+
+    /**
+     * Hard delete for accounts created in error / test accounts: removes
+     * the member and its login, but only when nothing in the library's
+     * history references them. Any loan, reservation, request, report,
+     * student-record link or staff action keeps the account (409) and
+     * deactivation is the safe alternative.
+     */
+    public void deletePermanently(Long id, String actorEmail) {
+        Member member = getMember(id);
+        guardLifecycleTarget(member, actorEmail);
+        long history = historyReferenceCount(member);
+        if (history > 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Delete blocked: this member has " + history
+                    + " history record(s) (loans, reservations, requests, reports or links). "
+                    + "Deactivate the account instead.");
+        }
+        User user = member.getUser();
+        members.delete(member);
+        users.delete(user);
+    }
+
+    /** Staff logins and the signed-in admin's own account are never
+     *  deactivated/deleted from the members list. */
+    private void guardLifecycleTarget(Member member, String actorEmail) {
+        User user = member.getUser();
+        if (actorEmail != null && actorEmail.equalsIgnoreCase(user.getEmail())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "You cannot deactivate or delete your own account");
+        }
+        String role = user.getRole() == null ? "" : user.getRole().getName();
+        if ("ADMIN".equals(role) || "LIBRARIAN".equals(role)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Staff accounts cannot be deactivated or deleted from the members list");
+        }
+    }
+
+    private long historyReferenceCount(Member member) {
+        Long count = jdbc.queryForObject("""
+            SELECT
+              (SELECT COUNT(*) FROM borrowings WHERE member_id = ?)
+            + (SELECT COUNT(*) FROM reservations WHERE member_id = ?)
+            + (SELECT COUNT(*) FROM borrow_requests WHERE member_id = ?)
+            + (SELECT COUNT(*) FROM student_records WHERE member_id = ?)
+            + (SELECT COUNT(*) FROM student_reports WHERE member_id = ? OR user_id = ?)
+            + (SELECT COUNT(*) FROM library_requests WHERE member_id = ? OR user_id = ?)
+            + (SELECT COUNT(*) FROM ai_chat_log WHERE user_id = ?)
+            + (SELECT COUNT(*) FROM borrowings WHERE issued_by = ?)
+            + (SELECT COUNT(*) FROM payments WHERE received_by = ?)
+            + (SELECT COUNT(*) FROM library_requests WHERE decided_by = ?)
+            + (SELECT COUNT(*) FROM library_request_history WHERE changed_by = ?)
+            + (SELECT COUNT(*) FROM student_import_batches WHERE uploaded_by = ?)
+            """, Long.class,
+            member.getId(), member.getId(), member.getId(), member.getId(),
+            member.getId(), member.getUser().getId(),
+            member.getId(), member.getUser().getId(),
+            member.getUser().getId(), member.getUser().getId(),
+            member.getUser().getId(), member.getUser().getId(),
+            member.getUser().getId(), member.getUser().getId());
+        return count == null ? 0 : count;
     }
 
     @Transactional(readOnly = true)
