@@ -1,5 +1,8 @@
 package com.lims.controller;
 
+import com.lims.service.AiService;
+import com.lims.service.ModerationService;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -31,9 +34,10 @@ import static org.mockito.Mockito.when;
 class StudentReportControllerTest {
     @Mock private JdbcTemplate jdbc;
     @Mock private Authentication authentication;
+    @Mock private AiService ai;
 
     private StudentReportController controller() {
-        return new StudentReportController(jdbc);
+        return new StudentReportController(jdbc, new ModerationService(), ai);
     }
 
     private void asUser(String email, String role) {
@@ -112,17 +116,92 @@ class StudentReportControllerTest {
 
     @Test
     void staffCanUpdateStatusAndBadStatusIsRejected() {
-        when(jdbc.update(anyString(), anyString(), any(Long.class))).thenReturn(1);
+        asUser("admin@iiuc.ac.bd", "ROLE_ADMIN");
         when(jdbc.queryForList(contains("WHERE r.report_id"), any(Object[].class)))
-            .thenReturn(List.of(Map.of("id", 9L, "status", "RESOLVED")));
+            .thenReturn(List.of(Map.of("id", 9L, "status", "NEW")),
+                List.of(Map.of("id", 9L, "status", "RESOLVED")));
+        when(jdbc.update(contains("UPDATE student_reports"),
+            any(Object[].class))).thenReturn(1);
 
         Map<String, Object> result = controller().updateStatus(
-            9L, new StudentReportController.StatusRequest("resolved"));
+            9L, new StudentReportController.StatusRequest("resolved"), authentication);
         assertEquals("RESOLVED", result.get("status"));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-            () -> controller().updateStatus(9L, new StudentReportController.StatusRequest("DONE")));
+            () -> controller().updateStatus(9L,
+                new StudentReportController.StatusRequest("DONE"), authentication));
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+    }
+
+    @Test
+    void abusiveReportIsAutoRejectedAndAcademicContextIsNot() throws Exception {
+        asUser("c251040@ugrad.iiuc.ac.bd", "ROLE_STUDENT");
+        stubCurrentUser(4L);
+        when(jdbc.query(anyString(), any(org.springframework.jdbc.core.ResultSetExtractor.class), any()))
+            .thenReturn(2L);
+        doAnswer(invocation -> {
+            KeyHolder keys = invocation.getArgument(1);
+            Field keyList = GeneratedKeyHolder.class.getDeclaredField("keyList");
+            keyList.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> list = (List<Map<String, Object>>) keyList.get(keys);
+            list.add(Map.of("GENERATED_KEY", 10L));
+            return 1;
+        }).when(jdbc).update(any(PreparedStatementCreator.class), any(KeyHolder.class));
+        when(jdbc.queryForList(contains("WHERE r.report_id"), any(Object[].class)))
+            .thenReturn(List.of(Map.of("id", 10L, "userId", 4L, "status", "REJECTED",
+                "rejectionReason", "Community Guidelines",
+                "rejectionMessage", StudentReportController.AUTO_REJECT_MESSAGE)));
+
+        var response = controller().submit("Fix it", "I will kill you, bastard",
+            null, authentication);
+        assertEquals("REJECTED", response.getBody().get("status"));
+        assertEquals("Community Guidelines", response.getBody().get("rejectionReason"));
+    }
+
+    @Test
+    void adminRejectAndSuggestionFallback() {
+        asUser("admin@iiuc.ac.bd", "ROLE_ADMIN");
+        stubCurrentUser(1L);
+        Map<String, Object> row = new java.util.LinkedHashMap<>();
+        row.put("id", 9L); row.put("status", "NEW");
+        row.put("reporterName", "Sam Student"); row.put("subject", "Broken shelf");
+        row.put("body", "Shelf damaged"); row.put("hasAttachment", false);
+        row.put("createdAt", "2026-12-16 00:00:00");
+        when(jdbc.queryForList(contains("WHERE r.report_id"), any(Object[].class)))
+            .thenReturn(List.of(row),
+                List.of(Map.of("id", 9L, "status", "REJECTED",
+                    "rejectionReason", "Duplicate report",
+                    "rejectionMessage", "Dear Sam Student, edited message.")));
+        when(ai.suggestStudentReportRejectionMessage(
+            org.mockito.ArgumentMatchers.eq("admin@iiuc.ac.bd"),
+            contains("Broken shelf"))).thenReturn(java.util.Optional.empty());
+
+        Map<String, Object> suggestion = controller().rejectionMessageSuggestion(9L,
+            new StudentReportController.SuggestionRequest("Duplicate report", null),
+            authentication);
+        assertEquals("TEMPLATE", suggestion.get("source"));
+        org.junit.jupiter.api.Assertions.assertTrue(
+            String.valueOf(suggestion.get("message")).contains("Sam Student"));
+
+        when(jdbc.update(contains("SET status = 'REJECTED'"),
+            any(Object[].class))).thenReturn(1);
+        Map<String, Object> rejected = controller().reject(9L,
+            new StudentReportController.RejectRequest("Duplicate report", null,
+                "Dear Sam Student, edited message."), authentication);
+        assertEquals("REJECTED", rejected.get("status"));
+        assertEquals("Duplicate report", rejected.get("rejectionReason"));
+    }
+
+    @Test
+    void rejectedReportReopensOnlyAsNotSolved() {
+        asUser("admin@iiuc.ac.bd", "ROLE_ADMIN");
+        when(jdbc.queryForList(contains("WHERE r.report_id"), any(Object[].class)))
+            .thenReturn(List.of(Map.of("id", 9L, "status", "REJECTED")));
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+            () -> controller().updateStatus(9L,
+                new StudentReportController.StatusRequest("RESOLVED"), authentication));
+        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
     }
 
     @Test

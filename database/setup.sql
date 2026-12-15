@@ -3,9 +3,9 @@
 -- ============================================================================
 -- Run this ONE file on a MySQL 8 server and the complete lims_db database
 -- is created: base schema, seed/demo data, views, stored procedures,
--- triggers and migrations 002-023 (014-016, 018, 020 and 023 are folded into
+-- triggers and migrations 002-025 (014-016, 018, 020, 023 and 025 are folded into
 -- the parts below; 019's BBA full form is already in the seeded
--- departments; 022 Request & Feedback is the final part), in order.
+-- departments; 025 report rejection is the final part), in order.
 --
 -- HOW TO RUN (as root):
 --   MySQL Workbench : open this file and Execute
@@ -31,7 +31,7 @@
 
 
 -- ============================================================================
--- PART 1/20 — database/schema.sql (base schema; creates lims_db)
+-- PART 1/21 — database/schema.sql (base schema; creates lims_db)
 -- ============================================================================
 CREATE DATABASE IF NOT EXISTS lims_db
   CHARACTER SET utf8mb4
@@ -192,7 +192,7 @@ CREATE INDEX idx_reservations_book_status ON reservations(book_id, reservation_s
 
 -- ============================================================================
 -- ============================================================================
--- PART 2/20 — database/seed.sql (reference data only: roles, member types,
+-- PART 2/21 — database/seed.sql (reference data only: roles, member types,
 -- categories, publishers — no accounts, no catalogue rows)
 -- ============================================================================
 
@@ -278,7 +278,7 @@ WHERE NOT EXISTS (
 
 
 -- ============================================================================
--- PART 3/20 — database/views.sql
+-- PART 3/21 — database/views.sql
 -- ============================================================================
 USE lims_db;
 
@@ -312,7 +312,7 @@ LEFT JOIN payments p ON p.fine_id = f.fine_id
 GROUP BY f.fine_id, f.borrowing_id, f.fine_amount, f.fine_status;
 
 -- ============================================================================
--- PART 4/20 — database/procedures.sql (stored procedures)
+-- PART 4/21 — database/procedures.sql (stored procedures)
 -- ============================================================================
 
 USE lims_db;
@@ -622,7 +622,7 @@ END$$
 DELIMITER ;
 
 -- ============================================================================
--- PART 5/20 — database/triggers.sql
+-- PART 5/21 — database/triggers.sql
 -- ============================================================================
 USE lims_db;
 
@@ -716,7 +716,7 @@ END$$
 DELIMITER ;
 
 -- ============================================================================
--- PART 6/20 — migration 002: completion features
+-- PART 6/21 — migration 002: completion features
 -- ============================================================================
 USE lims_db;
 
@@ -858,7 +858,7 @@ WHERE br.return_date IS NULL
 --    database (demo data), never in a production migration.
 
 -- ============================================================================
--- PART 7/20 — migration 003: AI assistant tables
+-- PART 7/21 — migration 003: AI assistant tables
 -- ============================================================================
 USE lims_db;
 
@@ -885,7 +885,7 @@ FROM ai_chat_log
 GROUP BY intent;
 
 -- ============================================================================
--- PART 8/20 — migration 004: catalogue categories + publishers
+-- PART 8/21 — migration 004: catalogue categories + publishers
 -- ============================================================================
 USE lims_db;
 
@@ -988,7 +988,7 @@ SELECT 'MIT Press'
 WHERE NOT EXISTS (SELECT 1 FROM publishers WHERE publisher_name = 'MIT Press');
 
 -- ============================================================================
--- PART 9/20 — migration 005: one PENDING reservation per member/book
+-- PART 9/21 — migration 005: one PENDING reservation per member/book
 -- ============================================================================
 USE lims_db;
 
@@ -1013,7 +1013,7 @@ ALTER TABLE reservations
   ADD UNIQUE KEY uq_reservations_pending (pending_key);
 
 -- ============================================================================
--- PART 10/20 — migration 006: patron directory (departments, student records, import batches)
+-- PART 10/21 — migration 006: patron directory (departments, student records, import batches)
 -- ============================================================================
 -- Migration 006: University-wide patron directory.
 -- Adds departments, the student directory (student_records), and the staged
@@ -1093,7 +1093,7 @@ INSERT INTO departments (department_name, department_code, description) VALUES
   ('English Language and Literature', 'ELL', 'Department of English Language and Literature');
 
 -- ============================================================================
--- PART 11/20 — migration 007: student import staging table
+-- PART 11/21 — migration 007: student import staging table
 -- ============================================================================
 -- Migration 007: persistent staging for two-step student directory import.
 -- Run after database/migrations/006_patron_directory.sql.
@@ -1122,7 +1122,7 @@ CREATE TABLE student_import_rows (
 );
 
 -- ============================================================================
--- PART 12/20 — migration 008: drop unused raw-row column from import errors
+-- PART 12/21 — migration 008: drop unused raw-row column from import errors
 -- ============================================================================
 -- Migration 008: remove raw rejected-row data from student import errors.
 -- Error records and downloadable reports retain row number, field and message only.
@@ -1131,7 +1131,7 @@ CREATE TABLE student_import_rows (
 ALTER TABLE student_import_errors DROP COLUMN row_data;
 
 -- ============================================================================
--- PART 13/20 — migration 009: all IIUC departments
+-- PART 13/21 — migration 009: all IIUC departments
 -- ============================================================================
 INSERT INTO departments (department_name, department_code, status)
 SELECT 'Computer & Communication Engineering', 'CCE', 'ACTIVE'
@@ -1168,13 +1168,13 @@ WHERE NOT EXISTS (SELECT 1 FROM departments WHERE department_code = 'SIS');
 
 
 -- ============================================================================
--- PART 14/20 — migration 010: waiver reason on payments
+-- PART 14/21 — migration 010: waiver reason on payments
 -- ============================================================================
 ALTER TABLE payments
   ADD COLUMN waiver_reason VARCHAR(255) NULL AFTER payment_method;
 
 -- ============================================================================
--- PART 15/20 — migration 011: issue/renew rule enforcement in procedures
+-- PART 15/21 — migration 011: issue/renew rule enforcement in procedures
 -- ============================================================================
 DROP PROCEDURE IF EXISTS sp_issue_book;
 DROP PROCEDURE IF EXISTS sp_renew_book;
@@ -1370,7 +1370,7 @@ END$$
 DELIMITER ;
 
 -- ============================================================================
--- PART 16/20 — migration 012: payments.received_by (fine audit)
+-- PART 16/21 — migration 012: payments.received_by (fine audit)
 -- (sp_record_fine_payment's final version already lives in PART 4.)
 -- ============================================================================
 ALTER TABLE payments
@@ -1380,7 +1380,7 @@ ALTER TABLE payments
 
 
 -- ============================================================================
--- PART 17/20 — migration 013: email verification codes
+-- PART 17/21 — migration 013: email verification codes
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS email_verifications (
   verification_id BIGINT PRIMARY KEY AUTO_INCREMENT,
@@ -1397,7 +1397,7 @@ CREATE TABLE IF NOT EXISTS email_verifications (
 
 
 -- ============================================================================
--- PART 18/20 — migration 017: reservation queue fairness on issue
+-- PART 18/21 — migration 017: reservation queue fairness on issue
 -- ============================================================================
 
 
@@ -1658,6 +1658,10 @@ CREATE TABLE IF NOT EXISTS student_reports (
   attachment_size BIGINT NULL,
   attachment_data MEDIUMBLOB NULL,
   status VARCHAR(20) NOT NULL DEFAULT 'NEW',
+  rejection_reason VARCHAR(100) NULL,
+  rejection_message VARCHAR(1000) NULL,
+  rejected_at TIMESTAMP NULL,
+  rejected_by BIGINT NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
     ON UPDATE CURRENT_TIMESTAMP,
@@ -1665,8 +1669,10 @@ CREATE TABLE IF NOT EXISTS student_reports (
     FOREIGN KEY (user_id) REFERENCES users(user_id),
   CONSTRAINT fk_student_reports_member
     FOREIGN KEY (member_id) REFERENCES members(member_id),
+  CONSTRAINT fk_student_reports_rejected_by
+    FOREIGN KEY (rejected_by) REFERENCES users(user_id),
   CONSTRAINT chk_student_report_status
-    CHECK (status IN ('NEW', 'READ', 'RESOLVED')),
+    CHECK (status IN ('NEW', 'READ', 'RESOLVED', 'REJECTED')),
   CONSTRAINT chk_student_report_content
     CHECK (body IS NOT NULL OR attachment_data IS NOT NULL),
   INDEX idx_student_reports_user (user_id, created_at),
@@ -1674,7 +1680,7 @@ CREATE TABLE IF NOT EXISTS student_reports (
 );
 
 -- ============================================================================
--- PART 19/20 — migration 021: borrow requests (member asks to borrow an
+-- PART 19/21 — migration 021: borrow requests (member asks to borrow an
 -- available book; staff approve at the desk, issuing via sp_issue_book)
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS borrow_requests (
@@ -1700,7 +1706,7 @@ CREATE TABLE IF NOT EXISTS borrow_requests (
 );
 
 -- ============================================================================
--- PART 20/20 — migration 022: Request & Feedback (book requests + library issue
+-- PART 20/21 — migration 022: Request & Feedback (book requests + library issue
 -- reports; PENDING / APPROVED / REJECTED_BY_ADMIN / AUTO_REJECTED)
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS library_requests (
@@ -1712,7 +1718,9 @@ CREATE TABLE IF NOT EXISTS library_requests (
   description TEXT NOT NULL,
   issue_category VARCHAR(40) NULL,
   status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
-  public_rejection_reason VARCHAR(500) NULL,
+  public_rejection_reason VARCHAR(1000) NULL,
+  rejection_reason VARCHAR(100) NULL,
+  rejection_message VARCHAR(1000) NULL,
   moderation_category VARCHAR(40) NULL,
   decided_by BIGINT NULL,
   decided_at TIMESTAMP NULL,
@@ -1770,7 +1778,7 @@ CREATE TABLE IF NOT EXISTS library_request_history (
   previous_status VARCHAR(20) NULL,
   new_status VARCHAR(20) NOT NULL,
   changed_by BIGINT NULL,
-  public_reason VARCHAR(500) NULL,
+  public_reason VARCHAR(1000) NULL,
   internal_note TEXT NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_library_request_history_request
@@ -1784,6 +1792,11 @@ CREATE TABLE IF NOT EXISTS library_request_history (
             ('PENDING', 'APPROVED', 'REJECTED_BY_ADMIN', 'AUTO_REJECTED'))),
   INDEX idx_library_request_history_request (request_id, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================================================
+-- PART 21/21 — migration 025: report/request rejection reason + message
+-- (folded into the student_reports / library_requests definitions above)
+-- ============================================================================
 
 -- ============================================================================
 -- App database user. The backend has NO committed password default, so

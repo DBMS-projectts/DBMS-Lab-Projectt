@@ -63,6 +63,14 @@
   overflow-wrap: anywhere;
 }
 
+.req-rejection-message {
+  padding: .7rem .9rem;
+  border-left: 4px solid var(--line-action);
+  border-radius: 8px;
+  background: var(--surface-subpanel);
+  overflow-wrap: anywhere;
+}
+
 .req-timeline { list-style: none; margin: .5rem 0 0; padding: 0; }
 .req-timeline-item {
   padding: .55rem 0 .55rem 1rem;

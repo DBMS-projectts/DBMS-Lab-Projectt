@@ -1,5 +1,6 @@
 package com.lims.controller;
 
+import com.lims.service.AiService;
 import com.lims.service.ModerationService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -39,9 +40,10 @@ import static org.mockito.Mockito.when;
 class LibraryRequestControllerTest {
     @Mock private JdbcTemplate jdbc;
     @Mock private Authentication authentication;
+    @Mock private AiService ai;
 
     private LibraryRequestController controller() {
-        return new LibraryRequestController(jdbc, new ModerationService());
+        return new LibraryRequestController(jdbc, new ModerationService(), ai);
     }
 
     private void asUser(String email, String role) {
@@ -179,7 +181,7 @@ class LibraryRequestControllerTest {
             () -> controller().approve(11L, null, authentication)).getStatusCode());
         assertEquals(HttpStatus.FORBIDDEN, assertThrows(ResponseStatusException.class,
             () -> controller().reject(11L,
-                new LibraryRequestController.RejectRequest("Invalid request", null, null),
+                new LibraryRequestController.RejectRequest("Invalid request", null, null, null),
                 authentication)).getStatusCode());
     }
 
@@ -188,11 +190,11 @@ class LibraryRequestControllerTest {
         asUser("admin@iiuc.ac.bd", "ROLE_ADMIN");
         assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ResponseStatusException.class,
             () -> controller().reject(11L,
-                new LibraryRequestController.RejectRequest(null, null, null),
+                new LibraryRequestController.RejectRequest(null, null, null, null),
                 authentication)).getStatusCode());
         assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ResponseStatusException.class,
             () -> controller().reject(11L,
-                new LibraryRequestController.RejectRequest("Other", "  ", null),
+                new LibraryRequestController.RejectRequest("Other", "  ", null, null),
                 authentication)).getStatusCode());
     }
 
@@ -324,5 +326,72 @@ class LibraryRequestControllerTest {
         assertEquals("Library team", history.get(0).get("actor"));
         assertFalse(history.get(0).containsKey("internalNote"));
         assertFalse(history.get(0).containsKey("changedByName"));
+    }
+
+    @Test
+    void adminRejectSavesPresetAndFinalMessage() {
+        asUser("admin@iiuc.ac.bd", "ROLE_ADMIN");
+        stubCurrentUser(1L);
+        when(jdbc.update(contains("SET status = 'REJECTED_BY_ADMIN'"),
+            any(Object[].class))).thenReturn(1);
+        when(jdbc.queryForList(contains("WHERE r.request_id"), any(Object[].class)))
+            .thenReturn(List.of(Map.of("id", 11L, "status", "REJECTED_BY_ADMIN",
+                "rejectionReason", "Invalid request",
+                "rejectionMessage", "Dear Sam, edited final message.")));
+
+        Map<String, Object> result = controller().reject(11L,
+            new LibraryRequestController.RejectRequest("Invalid request", null,
+                "Dear Sam, edited final message.", "internal"),
+            authentication);
+
+        assertEquals("Invalid request", result.get("rejectionReason"));
+        assertEquals("Dear Sam, edited final message.", result.get("rejectionMessage"));
+    }
+
+    @Test
+    void suggestionFallsBackToTemplateAndAiMessageWins() {
+        asUser("admin@iiuc.ac.bd", "ROLE_ADMIN");
+        Map<String, Object> row = new java.util.LinkedHashMap<>();
+        row.put("id", 11L); row.put("status", "PENDING");
+        row.put("requesterName", "Sam Student"); row.put("requesterRole", "STUDENT");
+        row.put("type", "ISSUE"); row.put("title", "Broken shelf");
+        row.put("description", "Shelf is damaged"); row.put("issueCategory", "FACILITIES_SERVICE");
+        row.put("createdAt", "2026-12-16 00:00:00");
+        when(jdbc.queryForList(contains("WHERE r.request_id"), any(Object[].class)))
+            .thenReturn(List.of(row));
+        when(ai.suggestLibraryRequestRejectionMessage(eq("admin@iiuc.ac.bd"),
+            contains("Broken shelf"))).thenReturn(java.util.Optional.empty());
+
+        Map<String, Object> fallback = controller().rejectionMessageSuggestion(11L,
+            new LibraryRequestController.SuggestionRequest("Invalid request", null),
+            authentication);
+        assertEquals("TEMPLATE", fallback.get("source"));
+        org.junit.jupiter.api.Assertions.assertTrue(
+            String.valueOf(fallback.get("message")).contains("Sam Student"));
+
+        when(ai.suggestLibraryRequestRejectionMessage(eq("admin@iiuc.ac.bd"),
+            contains("Broken shelf")))
+            .thenReturn(java.util.Optional.of("Dear Sam Student, AI message."));
+        Map<String, Object> aiResult = controller().rejectionMessageSuggestion(11L,
+            new LibraryRequestController.SuggestionRequest(null, "Invalid request"),
+            authentication);
+        assertEquals("AI", aiResult.get("source"));
+        assertEquals("Dear Sam Student, AI message.", aiResult.get("message"));
+    }
+
+    @Test
+    void academicViolenceContextIsNotAutoRejected() {
+        asUser("student@ugrad.iiuc.ac.bd", "ROLE_STUDENT");
+        stubCurrentUser(4L);
+        stubInsertReturning(14L, Map.of("id", 14L, "userId", 4L, "status", "PENDING"));
+
+        var response = controller().submit(
+            new LibraryRequestController.CreateRequest("BOOK",
+                "History of war and violence",
+                "Needed for research on violence in literature and murder mystery writing",
+                "A. Author", null, null, null, "History", null, null),
+            authentication);
+
+        assertEquals("PENDING", response.getBody().get("status"));
     }
 }

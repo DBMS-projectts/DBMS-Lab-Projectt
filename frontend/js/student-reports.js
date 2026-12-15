@@ -3,7 +3,7 @@
    mark them read or solved. Library summaries sit below the inbox. */
 import { api, apiBlob, apiUpload } from "./api.js";
 import { state, isStaff } from "./state.js";
-import { $, actionButton, el, setText, textRow, withBusy } from "./ui.js";
+import { $, actionButton, closeDialog, el, openDialog, setText, showAutoRejectPopup, textRow, withBusy } from "./ui.js";
 
 function formatWhen(value) {
   if (!value) return "–";
@@ -42,8 +42,25 @@ function attachmentCell(report) {
 
 function statusBadge(status) {
   const kind = status === "RESOLVED" ? "solved"
-    : status === "READ" ? "read" : "not-solved";
+    : status === "READ" ? "read"
+    : status === "REJECTED" ? "rejected" : "not-solved";
   return el("span", "report-status report-status-" + kind, statusLabel(status));
+}
+
+function rejectionCell(report) {
+  const wrap = el("span", "report-rejection");
+  if (report.rejectionReason) {
+    wrap.append(el("span", "req-reason-inline", report.rejectionReason));
+  }
+  if (report.rejectionMessage
+      && report.rejectionMessage !== report.rejectionReason) {
+    wrap.append(el("span", "req-reason-inline", report.rejectionMessage));
+  }
+  if (report.rejectedAt) {
+    wrap.append(el("span", "req-reason-inline",
+      "Rejected " + formatWhen(report.rejectedAt)));
+  }
+  return wrap;
 }
 
 function reportBodyCell(report) {
@@ -77,6 +94,7 @@ export async function refreshMyReports() {
       const row = textRow([report.subject, formatWhen(report.createdAt)]);
       const status = el("td");
       status.append(statusBadge(report.status));
+      if (report.status === "REJECTED") status.append(rejectionCell(report));
       row.append(attachmentCell(report), status);
       body.append(row);
     });
@@ -91,6 +109,7 @@ export async function refreshMyReports() {
 function statusLabel(status) {
   if (status === "RESOLVED") return "Solved";
   if (status === "READ") return "Read";
+  if (status === "REJECTED") return "Rejected";
   return "Not solved";
 }
 
@@ -102,7 +121,7 @@ export async function refreshStudentReports() {
     const count = status => all.filter(report => report.status === status).length;
     setText($("student-reports-counts"),
       count("NEW") + " not solved · " + count("READ") + " read · "
-      + count("RESOLVED") + " solved");
+      + count("RESOLVED") + " solved · " + count("REJECTED") + " rejected");
     const reports = filter ? all.filter(report => report.status === filter) : all;
     const body = $("student-reports-body");
     body.replaceChildren();
@@ -115,6 +134,7 @@ export async function refreshStudentReports() {
         el("span", "report-from-email", report.reporterEmail || ""));
       const status = el("td");
       status.append(statusBadge(report.status));
+      if (report.status === "REJECTED") status.append(rejectionCell(report));
       row.append(from,
         el("td", "report-subject", report.subject),
         reportBodyCell(report),
@@ -122,11 +142,14 @@ export async function refreshStudentReports() {
         el("td", "report-submitted", formatWhen(report.createdAt)),
         status);
       const actions = el("td", "report-actions");
-      if (report.status !== "READ") {
-        actions.append(actionButton("Mark read", () => setStatus(report.id, "READ")));
-      }
-      if (report.status !== "RESOLVED") {
+      if (report.status === "NEW" || report.status === "READ") {
+        if (report.status !== "READ") {
+          actions.append(actionButton("Mark read", () => setStatus(report.id, "READ")));
+        }
         actions.append(actionButton("Mark solved", () => setStatus(report.id, "RESOLVED")));
+        const reject = actionButton("Reject", () => openReportRejectDialog(report));
+        reject.classList.add("btn-danger");
+        actions.append(reject);
       }
       if (report.status !== "NEW") {
         actions.append(actionButton("Mark not solved", () => setStatus(report.id, "NEW")));
@@ -138,6 +161,135 @@ export async function refreshStudentReports() {
   } catch (error) {
     setText($("student-reports-message"), "Could not load reports: " + error.message);
   }
+}
+
+function reportRejectionTemplate(reason, report) {
+  const name = report?.reporterName || "there";
+  const subject = report?.subject || "your report";
+  const opening = "Dear " + name + ", your report \"" + subject
+    + "\" could not be accepted";
+  const body = {
+    "Invalid/incomplete information": " because the information provided is invalid or incomplete. Please submit a new report with full details.",
+    "Duplicate report": " because a similar report is already being reviewed. Please wait for the earlier report to be resolved.",
+    "Outside library scope": " because it is outside the scope of the library service. Please contact the library desk if you need guidance.",
+    "Already resolved": " because this issue has already been resolved. Please submit a new report if the problem happens again.",
+    "Other": ". Please contact the library desk for more information."
+  }[reason] || ".";
+  return opening + body + " Thank you for using the IIUC Library.";
+}
+
+let reportRejectTarget = null;
+let reportRejectDirty = false;
+let reportRejectAiSeq = 0;
+
+function syncReportRejectConfirm() {
+  const ready = $("report-reject-reason")?.value
+    && $("report-reject-message")?.value.trim();
+  if ($("report-reject-confirm")) {
+    $("report-reject-confirm").disabled = !ready;
+  }
+}
+
+function openReportRejectDialog(report) {
+  reportRejectTarget = report;
+  reportRejectDirty = false;
+  reportRejectAiSeq++;
+  setText($("report-reject-summary"),
+    (report.reporterName || "Student") + " · " + (report.subject || "Report"));
+  $("report-reject-reason").value = "";
+  $("report-reject-message").value = "";
+  setText($("report-reject-ai-status"), "");
+  setText($("report-reject-error"), "");
+  $("report-reject-ai-regenerate").disabled = true;
+  syncReportRejectConfirm();
+  openDialog($("report-reject-dialog"));
+  $("report-reject-reason").focus();
+}
+
+async function loadReportRejectAiSuggestion(force) {
+  const reason = $("report-reject-reason")?.value;
+  if (!reason || !reportRejectTarget) return;
+  const seq = ++reportRejectAiSeq;
+  const target = reportRejectTarget;
+  $("report-reject-ai-regenerate").disabled = true;
+  setText($("report-reject-ai-status"), "AI suggestion loading\u2026");
+  try {
+    const result = await api(
+      "/reports/student/" + target.id + "/rejection-message-suggestion", {
+        method: "POST", body: JSON.stringify({ reason }) });
+    if (seq !== reportRejectAiSeq || reportRejectTarget !== target) return;
+    if (result?.message && (force || !reportRejectDirty)) {
+      $("report-reject-message").value = result.message;
+      reportRejectDirty = false;
+      setText($("report-reject-ai-status"), result.source === "AI"
+        ? "AI suggestion \u2014 you can edit it before confirming."
+        : "Template message \u2014 AI unavailable right now. You can edit it.");
+    } else {
+      setText($("report-reject-ai-status"),
+        "AI suggestion ready \u2014 your edited message was kept.");
+    }
+  } catch (_) {
+    if (seq !== reportRejectAiSeq || reportRejectTarget !== target) return;
+    setText($("report-reject-ai-status"),
+      "AI unavailable \u2014 template message kept. You can edit it.");
+  } finally {
+    if (seq === reportRejectAiSeq && reportRejectTarget === target) {
+      $("report-reject-ai-regenerate").disabled =
+        !$("report-reject-reason")?.value;
+    }
+    syncReportRejectConfirm();
+  }
+}
+
+function initReportRejectDialog() {
+  const dialog = $("report-reject-dialog");
+  if (!dialog || dialog.dataset.wired) return;
+  dialog.dataset.wired = "1";
+  $("report-reject-reason").addEventListener("change", () => {
+    const reason = $("report-reject-reason").value;
+    if (reason && reportRejectTarget) {
+      $("report-reject-message").value =
+        reportRejectionTemplate(reason, reportRejectTarget);
+      reportRejectDirty = false;
+      loadReportRejectAiSuggestion(false);
+    }
+    syncReportRejectConfirm();
+  });
+  $("report-reject-message").addEventListener("input", () => {
+    reportRejectDirty = true;
+    syncReportRejectConfirm();
+  });
+  $("report-reject-ai-regenerate").addEventListener("click",
+    () => loadReportRejectAiSuggestion(true));
+  const close = () => {
+    reportRejectTarget = null;
+    reportRejectAiSeq++;
+    closeDialog(dialog);
+  };
+  $("report-reject-cancel").addEventListener("click", close);
+  dialog.addEventListener("cancel", () => {
+    reportRejectTarget = null;
+    reportRejectAiSeq++;
+  });
+  $("report-reject-confirm").addEventListener("click", async event => {
+    if (!reportRejectTarget) return;
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      await api("/reports/student/" + reportRejectTarget.id + "/reject", {
+        method: "POST",
+        body: JSON.stringify({
+          reason: $("report-reject-reason").value,
+          message: $("report-reject-message").value.trim()
+        })
+      });
+      close();
+      await refreshStudentReports();
+    } catch (error) {
+      setText($("report-reject-error"), "Rejection failed: " + error.message);
+      syncReportRejectConfirm();
+    }
+  });
 }
 
 async function setStatus(id, status) {
@@ -169,11 +321,19 @@ export function initStudentReports() {
     if (!file || !file.size) data.delete("file");
     withBusy(form, async () => {
       try {
-        await apiUpload("/reports/student", data);
+        const created = await apiUpload("/reports/student", data);
         form.reset();
-        setText($("student-report-message"),
-          "Report submitted. The library team will review it.");
+        const autoRejected = created?.status === "REJECTED"
+          && created?.rejectionReason === "Community Guidelines";
+        setText($("student-report-message"), autoRejected
+          ? (created.rejectionMessage || "Report automatically rejected.")
+          : "Report submitted. The library team will review it.");
         await refreshMyReports();
+        if (autoRejected) {
+          showAutoRejectPopup(created.rejectionMessage,
+            "Report #" + created.id + " was saved as Rejected. "
+              + "You can see it in your reports below.");
+        }
       } catch (error) {
         setText($("student-report-message"),
           "Report could not be submitted: " + error.message
@@ -183,6 +343,7 @@ export function initStudentReports() {
       }
     });
   });
+  initReportRejectDialog();
   $("student-reports-filter").addEventListener("change", refreshStudentReports);
   $("student-reports-refresh").addEventListener("click", refreshStudentReports);
 }

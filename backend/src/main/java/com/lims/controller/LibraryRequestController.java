@@ -1,5 +1,6 @@
 package com.lims.controller;
 
+import com.lims.service.AiService;
 import com.lims.service.ModerationService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -67,10 +68,13 @@ public class LibraryRequestController {
 
     private final JdbcTemplate jdbc;
     private final ModerationService moderation;
+    private final AiService ai;
 
-    public LibraryRequestController(JdbcTemplate jdbc, ModerationService moderation) {
+    public LibraryRequestController(JdbcTemplate jdbc, ModerationService moderation,
+                                    AiService ai) {
         this.jdbc = jdbc;
         this.moderation = moderation;
+        this.ai = ai;
     }
 
     public record CreateRequest(String type, String title, String description,
@@ -81,7 +85,9 @@ public class LibraryRequestController {
     public record ApproveRequest(String internalNote) {}
 
     public record RejectRequest(String preset, String explanation,
-                                String internalNote) {}
+                                String message, String internalNote) {}
+
+    public record SuggestionRequest(String preset, String reason) {}
 
     /* ------------------------------------------------------------------ */
     /* Student / teacher side                                              */
@@ -159,8 +165,9 @@ public class LibraryRequestController {
                 INSERT INTO library_requests
                     (user_id, member_id, request_type, title, description,
                      issue_category, status, public_rejection_reason,
+                     rejection_reason, rejection_message,
                      moderation_category, decided_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, %s)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, %s)
                 """.formatted(autoRejected ? "CURRENT_TIMESTAMP" : "NULL"),
                 Statement.RETURN_GENERATED_KEYS);
             ps.setObject(1, userId);
@@ -171,7 +178,9 @@ public class LibraryRequestController {
             ps.setString(6, fIssueCategory);
             ps.setString(7, status);
             ps.setString(8, autoRejected ? AUTO_REJECT_REASON : null);
-            ps.setString(9, autoRejected ? moderationResult.category() : null);
+            ps.setString(9, autoRejected ? "Community Guidelines" : null);
+            ps.setString(10, autoRejected ? AUTO_REJECT_REASON : null);
+            ps.setString(11, autoRejected ? moderationResult.category() : null);
             return ps;
         }, keys);
         Number key = keys.getKey();
@@ -332,7 +341,8 @@ public class LibraryRequestController {
         int updated = jdbc.update("""
             UPDATE library_requests
             SET status = 'APPROVED', decided_by = ?, decided_at = CURRENT_TIMESTAMP,
-                public_rejection_reason = NULL
+                public_rejection_reason = NULL,
+                rejection_reason = NULL, rejection_message = NULL
             WHERE request_id = ? AND status = 'PENDING'
             """, user.get("user_id"), id);
         requireDecidable(id, updated);
@@ -354,24 +364,118 @@ public class LibraryRequestController {
             throw badRequest("Choose a rejection reason");
         }
         String explanation = optionalLength("Explanation", request.explanation(), 450);
-        if (preset.equals("Other") && explanation == null) {
-            throw badRequest("Please explain the rejection reason for 'Other'");
+        String message = optionalLength("Rejection message", request.message(), 1000);
+        if (message == null) {
+            // Older clients sent only preset + explanation; derive the
+            // final student-visible message from those fields.
+            if (preset.equals("Other") && explanation == null) {
+                throw badRequest("Please explain the rejection reason for 'Other'");
+            }
+            message = explanation == null
+                ? templateMessage(preset, "there", "your request")
+                : preset.equals("Other") ? explanation : preset + ": " + explanation;
         }
-        String publicReason = explanation == null ? preset
-            : preset.equals("Other") ? explanation : preset + ": " + explanation;
         String internalNote = optionalLength("Internal note", request.internalNote(), 2000);
 
         Map<String, Object> user = currentUser(authentication);
         int updated = jdbc.update("""
             UPDATE library_requests
             SET status = 'REJECTED_BY_ADMIN', decided_by = ?,
-                decided_at = CURRENT_TIMESTAMP, public_rejection_reason = ?
+                decided_at = CURRENT_TIMESTAMP, public_rejection_reason = ?,
+                rejection_reason = ?, rejection_message = ?
             WHERE request_id = ? AND status = 'PENDING'
-            """, user.get("user_id"), publicReason, id);
+            """, user.get("user_id"), message, preset, message, id);
         requireDecidable(id, updated);
         insertHistory(id, "PENDING", "REJECTED_BY_ADMIN",
-            user.get("user_id"), publicReason, internalNote);
+            user.get("user_id"), message, internalNote);
         return staffView(detail(id));
+    }
+
+    /* AI-predicted rejection message (Copilot-style): template first in
+       the UI, then this staff-only endpoint reads the request facts and
+       asks Gemini for a message for the selected preset. Any AI problem
+       falls back to the template; rejection is never blocked. No email,
+       phone or student id is sent to the model. */
+    @PostMapping("/{id}/rejection-message-suggestion")
+    public Map<String, Object> rejectionMessageSuggestion(
+            @PathVariable long id,
+            @RequestBody(required = false) SuggestionRequest request,
+            Authentication authentication) {
+        requireStaff(authentication);
+        String preset = request == null ? ""
+            : clean(request.preset() != null ? request.preset() : request.reason());
+        if (!REJECT_PRESETS.contains(preset)) {
+            throw badRequest("Choose a rejection reason");
+        }
+        Map<String, Object> row = detail(id);
+        if (!"PENDING".equals(row.get("status"))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "This request was already decided and cannot be rejected again");
+        }
+        String requesterName = String.valueOf(row.getOrDefault("requesterName", "there"));
+        String template = templateMessage(preset, requesterName,
+            String.valueOf(row.getOrDefault("title", "your request")));
+        if (ai != null) {
+            StringBuilder context = new StringBuilder()
+                .append("Selected rejection reason: ").append(preset)
+                .append("\nRequester name: ").append(requesterName)
+                .append("\nRequester role: ").append(row.get("requesterRole"))
+                .append("\nRequest type: ")
+                .append("BOOK".equals(row.get("type")) ? "New book request" : "Library issue report")
+                .append("\nTitle: ").append(row.get("title"))
+                .append("\nDescription/reason: ")
+                .append(truncate(row.get("description"), 1200));
+            if (row.get("issueCategory") != null) {
+                context.append("\nIssue category: ").append(row.get("issueCategory"));
+            }
+            if ("BOOK".equals(row.get("type"))) {
+                appendFact(context, "Author", row.get("author"));
+                appendFact(context, "ISBN", row.get("isbn"));
+                appendFact(context, "Publisher", row.get("publisher"));
+                appendFact(context, "Edition", row.get("edition"));
+                appendFact(context, "Category", row.get("category"));
+                appendFact(context, "Additional information",
+                    truncate(row.get("additionalInfo"), 600));
+            }
+            context.append("\nSubmitted at: ").append(row.get("createdAt"));
+            java.util.Optional<String> aiMessage = ai
+                .suggestLibraryRequestRejectionMessage(
+                    authentication.getName(), context.toString());
+            if (aiMessage.isPresent() && !aiMessage.get().isBlank()) {
+                return Map.of("message", aiMessage.get(), "source", "AI",
+                    "preset", preset, "reason", preset);
+            }
+        }
+        return Map.of("message", template, "source", "TEMPLATE",
+            "preset", preset, "reason", preset);
+    }
+
+    /* Same wording as the frontend template; used when AI is unavailable. */
+    static String templateMessage(String preset, String requesterName, String title) {
+        String opening = "Dear " + requesterName + ", your request \"" + title
+            + "\" could not be approved";
+        String body = switch (preset) {
+            case "Duplicate request" -> " because a similar request is already being processed. Please wait for the earlier request to be decided.";
+            case "Book already available" -> " because this book is already available in the library catalogue. Please search the catalogue and borrow or reserve it.";
+            case "Insufficient information" -> " because some required information is incomplete. Please submit a new request with full details.";
+            case "Outside library scope" -> " because it is outside the scope of the library service. Please contact the library desk if you need guidance.";
+            case "Not feasible at this time" -> " because it is not feasible at this time. You may submit the request again later.";
+            case "Invalid request" -> " because the request is not valid for library action. Please check the details and submit a new request if needed.";
+            default -> ". Please contact the library desk for more information.";
+        };
+        return opening + body + " Thank you for using the IIUC Library.";
+    }
+
+    private static void appendFact(StringBuilder context, String label, Object value) {
+        if (value != null && !String.valueOf(value).isBlank()) {
+            context.append("\n").append(label).append(": ").append(value);
+        }
+    }
+
+    private static String truncate(Object value, int max) {
+        if (value == null) return "";
+        String text = String.valueOf(value);
+        return text.length() <= max ? text : text.substring(0, max);
     }
 
     /* ------------------------------------------------------------------ */
@@ -382,7 +486,10 @@ public class LibraryRequestController {
                ro.role_name AS requesterRole,
                r.request_type AS type, r.title, r.description,
                r.issue_category AS issueCategory, r.status,
-               r.public_rejection_reason AS rejectionReason,
+               COALESCE(r.rejection_reason, r.public_rejection_reason)
+                   AS rejectionReason,
+               r.rejection_message AS rejectionMessage,
+               r.public_rejection_reason AS publicRejectionReason,
                r.moderation_category AS moderationCategory,
                r.decided_by AS decidedBy, du.full_name AS decidedByName,
                r.decided_at AS decidedAt,

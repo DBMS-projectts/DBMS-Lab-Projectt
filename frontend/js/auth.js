@@ -170,9 +170,9 @@ async function loadNotifications(me) {
       title: r.type === "BOOK" ? "New book request" : "New library issue",
       sub: (r.requesterName || "Member") + " · " + (r.title || "") }));
   } else {
-    const [requests, loans, fines, libraryRequests] = await Promise.all([
+    const [requests, loans, fines, libraryRequests, reports] = await Promise.all([
       safe("/borrow-requests/my"), safe("/borrowings/my"), safe("/fines/my"),
-      safe("/requests/my")]);
+      safe("/requests/my"), safe("/reports/student/my")]);
     (requests || []).filter(r => ["APPROVED", "REJECTED"].includes(r.status)).forEach(r => items.push({
       id: "myreq-" + r.id + "-" + r.status, href: "#/loans",
       title: "Borrow request " + r.status.toLowerCase(),
@@ -190,8 +190,16 @@ async function loadNotifications(me) {
         REJECTED_BY_ADMIN: "Request rejected by admin",
         AUTO_REJECTED: "Request automatically rejected" }[r.status];
       if (label) items.push({ id: "mylibreq-" + r.id + "-" + r.status,
-        href: "#/requests", title: label, sub: r.title || "" });
+        href: "#/requests", title: label,
+        sub: (r.title || "") + (r.rejectionReason
+          ? " · " + r.rejectionReason : "") });
     });
+    (reports || []).filter(r => r.status === "REJECTED").forEach(r => items.push({
+      id: "myreport-" + r.id + "-REJECTED", href: "#/report",
+      title: r.rejectionReason === "Community Guidelines"
+        ? "Report automatically rejected" : "Report rejected by admin",
+      sub: (r.subject || "") + (r.rejectionReason
+        ? " · " + r.rejectionReason : "") }));
     (fines || []).filter(f => ["UNPAID", "PARTIALLY_PAID"].includes(f.fineStatus || f.status))
       .forEach(f => items.push({ id: "fine-" + (f.fineId ?? f.id), href: "#/fines",
         title: "Fine unpaid", sub: (f.fineAmount ?? f.amount ?? "") + " BDT" }));

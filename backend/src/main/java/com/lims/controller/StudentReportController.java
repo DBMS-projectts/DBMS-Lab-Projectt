@@ -1,5 +1,8 @@
 package com.lims.controller;
 
+import com.lims.service.AiService;
+import com.lims.service.ModerationService;
+
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -46,7 +49,16 @@ import java.util.Set;
 @CrossOrigin(originPatterns = {"http://localhost:*", "http://127.0.0.1:*"})
 public class StudentReportController {
     static final long MAX_ATTACHMENT_BYTES = 5L * 1024 * 1024;
-    private static final Set<String> STATUSES = Set.of("NEW", "READ", "RESOLVED");
+    private static final Set<String> STATUSES =
+        Set.of("NEW", "READ", "RESOLVED", "REJECTED");
+    static final java.util.List<String> REJECT_PRESETS = java.util.List.of(
+        "Invalid/incomplete information", "Duplicate report",
+        "Outside library scope", "Already resolved", "Other");
+    static final String AUTO_REJECT_REASON = "Community Guidelines";
+    static final String AUTO_REJECT_MESSAGE =
+        "Automatically rejected: this report contains abusive or violent "
+        + "language, which is not allowed. Please submit a new report in "
+        + "polite language.";
     private static final Map<String, Set<String>> ALLOWED_TYPES = Map.of(
         "pdf", Set.of("application/pdf"),
         "doc", Set.of("application/msword"),
@@ -54,12 +66,21 @@ public class StudentReportController {
         "txt", Set.of("text/plain"));
 
     private final JdbcTemplate jdbc;
+    private final ModerationService moderation;
+    private final AiService ai;
 
-    public StudentReportController(JdbcTemplate jdbc) {
+    public StudentReportController(JdbcTemplate jdbc, ModerationService moderation,
+                                   AiService ai) {
         this.jdbc = jdbc;
+        this.moderation = moderation;
+        this.ai = ai;
     }
 
     public record StatusRequest(String status) {}
+
+    public record RejectRequest(String reason, String preset, String message) {}
+
+    public record SuggestionRequest(String reason, String preset) {}
 
     /* ------------------------------------------------------------------ */
     /* Student/member side                                                 */
@@ -115,6 +136,10 @@ public class StudentReportController {
             "SELECT member_id FROM members WHERE user_id = ?",
             rs -> rs.next() ? rs.getObject(1) : null, user.get("user_id"));
 
+        ModerationService.Result moderationResult =
+            moderation.check(cleanSubject, cleanBody, filename);
+        boolean autoRejected = moderationResult.flagged();
+
         KeyHolder keys = new GeneratedKeyHolder();
         final String fFilename = filename;
         final String fContentType = contentType;
@@ -123,9 +148,11 @@ public class StudentReportController {
             PreparedStatement ps = connection.prepareStatement("""
                 INSERT INTO student_reports
                     (user_id, member_id, subject, body, attachment_filename,
-                     attachment_content_type, attachment_size, attachment_data)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """, Statement.RETURN_GENERATED_KEYS);
+                     attachment_content_type, attachment_size, attachment_data,
+                     status, rejection_reason, rejection_message, rejected_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, %s)
+                """.formatted(autoRejected ? "CURRENT_TIMESTAMP" : "NULL"),
+                Statement.RETURN_GENERATED_KEYS);
             ps.setObject(1, user.get("user_id"));
             ps.setObject(2, memberId);
             ps.setString(3, cleanSubject);
@@ -139,6 +166,9 @@ public class StudentReportController {
                 ps.setLong(7, fData.length);
                 ps.setBytes(8, fData);
             }
+            ps.setString(9, autoRejected ? "REJECTED" : "NEW");
+            ps.setString(10, autoRejected ? AUTO_REJECT_REASON : null);
+            ps.setString(11, autoRejected ? AUTO_REJECT_MESSAGE : null);
             return ps;
         }, keys);
         Number id = keys.getKey();
@@ -166,7 +196,7 @@ public class StudentReportController {
         String clean = status.strip().toUpperCase();
         if (!STATUSES.contains(clean)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                "Status must be NEW, READ or RESOLVED");
+                "Status must be NEW, READ, RESOLVED or REJECTED");
         }
         return jdbc.queryForList(
             LIST_SQL + " WHERE r.status = ? ORDER BY r.created_at DESC, r.report_id DESC", clean);
@@ -208,19 +238,140 @@ public class StudentReportController {
 
     @PatchMapping("/{id}/status")
     public Map<String, Object> updateStatus(@PathVariable long id,
-                                            @RequestBody StatusRequest request) {
+                                            @RequestBody StatusRequest request,
+                                            Authentication authentication) {
+        requireStaff(authentication);
         String status = request == null || request.status() == null
             ? "" : request.status().strip().toUpperCase();
-        if (!STATUSES.contains(status)) {
+        if (!Set.of("NEW", "READ", "RESOLVED").contains(status)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                "Status must be NEW, READ or RESOLVED");
+                "Status must be NEW, READ or RESOLVED; use Reject with a reason "
+                + "to reject a report");
         }
-        int updated = jdbc.update(
-            "UPDATE student_reports SET status = ? WHERE report_id = ?", status, id);
+        Map<String, Object> existing = detail(id);
+        if ("REJECTED".equals(existing.get("status")) && !status.equals("NEW")) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "A rejected report can only be reopened with Mark not solved");
+        }
+        int updated = jdbc.update("""
+            UPDATE student_reports
+            SET status = ?,
+                rejection_reason = CASE WHEN ? = 'NEW' THEN NULL ELSE rejection_reason END,
+                rejection_message = CASE WHEN ? = 'NEW' THEN NULL ELSE rejection_message END,
+                rejected_at = CASE WHEN ? = 'NEW' THEN NULL ELSE rejected_at END,
+                rejected_by = CASE WHEN ? = 'NEW' THEN NULL ELSE rejected_by END
+            WHERE report_id = ?
+            """, status, status, status, status, status, id);
         if (updated == 0) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Report not found");
         }
         return detail(id);
+    }
+
+    @PostMapping("/{id}/reject")
+    public Map<String, Object> reject(@PathVariable long id,
+                                      @RequestBody RejectRequest request,
+                                      Authentication authentication) {
+        requireStaff(authentication);
+        String reason = rejectReason(request == null ? null
+            : request.reason() != null ? request.reason() : request.preset());
+        String message = request == null || request.message() == null
+            ? "" : request.message().strip();
+        if (message.isEmpty() || message.length() > 1000) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Rejection message must be between 1 and 1000 characters");
+        }
+        Map<String, Object> user = currentUser(authentication);
+        int updated = jdbc.update("""
+            UPDATE student_reports
+            SET status = 'REJECTED', rejection_reason = ?,
+                rejection_message = ?, rejected_at = CURRENT_TIMESTAMP,
+                rejected_by = ?
+            WHERE report_id = ? AND status IN ('NEW', 'READ')
+            """, reason, message, user.get("user_id"), id);
+        if (updated == 0) {
+            detail(id); // 404 when missing
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Only a not-solved or read report can be rejected");
+        }
+        return detail(id);
+    }
+
+    /* AI-predicted rejection message: template in the UI first, then
+       this staff-only endpoint reads the report and asks Gemini for a
+       message for the selected reason. Fallback template on any AI
+       problem. No email, phone or student id is sent to the model. */
+    @PostMapping("/{id}/rejection-message-suggestion")
+    public Map<String, Object> rejectionMessageSuggestion(
+            @PathVariable long id,
+            @RequestBody(required = false) SuggestionRequest request,
+            Authentication authentication) {
+        requireStaff(authentication);
+        String reason = rejectReason(request == null ? null
+            : request.reason() != null ? request.reason() : request.preset());
+        Map<String, Object> report = detail(id);
+        if (!Set.of("NEW", "READ").contains(String.valueOf(report.get("status")))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Only a not-solved or read report can be rejected");
+        }
+        String reporterName = String.valueOf(
+            report.getOrDefault("reporterName", "there"));
+        String template = templateMessage(reason, reporterName,
+            String.valueOf(report.getOrDefault("subject", "your report")));
+        if (ai != null) {
+            String context = "Selected rejection reason: " + reason
+                + "\nStudent name: " + reporterName
+                + "\nReport subject: " + report.get("subject")
+                + "\nReport text: " + truncate(report.get("body"), 1500)
+                + "\nAttachment: " + (Boolean.TRUE.equals(report.get("hasAttachment"))
+                    || "1".equals(String.valueOf(report.get("hasAttachment")))
+                    ? String.valueOf(report.get("attachmentFilename")) : "none")
+                + "\nSubmitted at: " + report.get("createdAt")
+                + "\nCurrent status: " + report.get("status");
+            java.util.Optional<String> aiMessage = ai
+                .suggestStudentReportRejectionMessage(
+                    authentication.getName(), context);
+            if (aiMessage.isPresent() && !aiMessage.get().isBlank()) {
+                return Map.of("message", aiMessage.get(), "source", "AI",
+                    "reason", reason);
+            }
+        }
+        return Map.of("message", template, "source", "TEMPLATE", "reason", reason);
+    }
+
+    static String templateMessage(String reason, String reporterName, String subject) {
+        String opening = "Dear " + reporterName + ", your report \"" + subject
+            + "\" could not be accepted";
+        String body = switch (reason) {
+            case "Invalid/incomplete information" -> " because the information provided is invalid or incomplete. Please submit a new report with full details.";
+            case "Duplicate report" -> " because a similar report is already being reviewed. Please wait for the earlier report to be resolved.";
+            case "Outside library scope" -> " because it is outside the scope of the library service. Please contact the library desk if you need guidance.";
+            case "Already resolved" -> " because this issue has already been resolved. Please submit a new report if the problem happens again.";
+            default -> ". Please contact the library desk for more information.";
+        };
+        return opening + body + " Thank you for using the IIUC Library.";
+    }
+
+    private static String rejectReason(String value) {
+        String reason = value == null ? "" : value.strip();
+        if (!REJECT_PRESETS.contains(reason)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Choose a valid rejection reason");
+        }
+        return reason;
+    }
+
+    private static String truncate(Object value, int max) {
+        if (value == null) return "";
+        String text = String.valueOf(value);
+        return text.length() <= max ? text : text.substring(0, max);
+    }
+
+    private void requireStaff(Authentication authentication) {
+        if (!isStaff(authentication)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                "Only library staff can manage student reports");
+        }
     }
 
     /* ------------------------------------------------------------------ */
@@ -228,7 +379,11 @@ public class StudentReportController {
     private static final String LIST_SQL = """
         SELECT r.report_id AS id, r.user_id AS userId, r.member_id AS memberId,
                u.full_name AS reporterName, u.email AS reporterEmail,
-               r.subject, r.body, r.status, r.created_at AS createdAt,
+               r.subject, r.body, r.status,
+               r.rejection_reason AS rejectionReason,
+               r.rejection_message AS rejectionMessage,
+               r.rejected_at AS rejectedAt, r.rejected_by AS rejectedBy,
+               r.created_at AS createdAt,
                r.updated_at AS updatedAt,
                r.attachment_filename AS attachmentFilename,
                r.attachment_content_type AS attachmentContentType,

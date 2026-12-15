@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/layout.css?v=20261215-reqfix2">
-  <link rel="stylesheet" href="css/components.css?v=20261215-reject-ai">
+  <link rel="stylesheet" href="css/components.css?v=20261216-report-reject">
   <link rel="stylesheet" href="css/ai-chat.css">
   <link rel="stylesheet" href="css/motion.css?v=20261215-azfix2">
   <link rel="stylesheet" href="css/home.css">
@@ -31,7 +31,7 @@
   <link rel="stylesheet" href="css/more-motion.css">
   <link rel="stylesheet" href="css/hero-slideshow.css">
   <link rel="stylesheet" href="css/mobile-fix.css?v=20261215-nostar">
-  <link rel="stylesheet" href="css/library-requests.css?v=20261215-reqmotion">
+  <link rel="stylesheet" href="css/library-requests.css?v=20261216-report-reject">
   <script src="js/theme.js"></script>
 </head>
 <body>
@@ -220,6 +220,43 @@
     <div class="confirm-actions">
       <button id="reject-confirm" type="button" class="btn btn-danger-solid" disabled>Confirm Rejection</button>
       <button id="reject-cancel" type="button" class="btn btn-secondary">Cancel</button>
+    </div>
+  </dialog>
+
+  <dialog id="auto-reject-dialog" class="confirm-dialog auto-reject-dialog" aria-labelledby="auto-reject-title" aria-describedby="auto-reject-message">
+    <h2 id="auto-reject-title" class="panel-heading">Automatically Rejected — Community Guidelines</h2>
+    <p id="auto-reject-message"></p>
+    <p id="auto-reject-tracking" class="auto-reject-tracking"></p>
+    <div class="confirm-actions">
+      <button id="auto-reject-ok" type="button" class="btn btn-danger-solid">OK, I understand</button>
+    </div>
+  </dialog>
+
+  <dialog id="report-reject-dialog" class="confirm-dialog" aria-labelledby="report-reject-title">
+    <h2 id="report-reject-title" class="panel-heading">Reject student report</h2>
+    <p id="report-reject-summary"></p>
+    <label>Rejection reason
+      <select id="report-reject-reason">
+        <option value="">Select a reason</option>
+        <option>Invalid/incomplete information</option>
+        <option>Duplicate report</option>
+        <option>Outside library scope</option>
+        <option>Already resolved</option>
+        <option>Other</option>
+      </select>
+    </label>
+    <label>Message to student
+      <textarea id="report-reject-message" rows="5" maxlength="1000"
+        placeholder="Select a reason and a professional message will be generated here. You can edit it before confirming."></textarea>
+    </label>
+    <div class="reject-ai-row">
+      <span id="report-reject-ai-status" role="status"></span>
+      <button id="report-reject-ai-regenerate" type="button" class="btn btn-secondary" disabled>Regenerate with AI</button>
+    </div>
+    <p id="report-reject-error" class="message" role="status"></p>
+    <div class="confirm-actions">
+      <button id="report-reject-confirm" type="button" class="btn btn-danger-solid" disabled>Confirm Rejection</button>
+      <button id="report-reject-cancel" type="button" class="btn btn-secondary">Cancel</button>
     </div>
   </dialog>
 
@@ -649,6 +686,7 @@
             <option value="NEW">Not solved</option>
             <option value="READ">Read</option>
             <option value="RESOLVED">Solved</option>
+            <option value="REJECTED">Rejected</option>
           </select></label>
           <button id="student-reports-refresh" type="button" class="btn btn-secondary">Refresh</button>
         </div>
@@ -713,7 +751,11 @@
               <option>Invalid request</option>
               <option>Other</option>
             </select></label>
-            <label>Explanation (required for Other)<textarea id="req-reject-explanation" rows="3" maxlength="450" placeholder="Write the reason clearly — the student/teacher will read this"></textarea></label>
+            <label>Message to requester (editable)<textarea id="req-reject-explanation" rows="4" maxlength="1000" placeholder="Select a reason and a professional message will be generated here. You can edit it before rejecting."></textarea></label>
+            <div class="reject-ai-row">
+              <span id="req-reject-ai-status" role="status"></span>
+              <button id="req-reject-ai-regenerate" type="button" class="btn btn-secondary" disabled>Regenerate with AI</button>
+            </div>
             <label>Internal note (staff only, never shown to the requester)<textarea id="req-internal-note" rows="2" maxlength="2000"></textarea></label>
           </div>
           <div class="req-decision-actions">
@@ -880,7 +922,7 @@
     <div class="site-footer-base"><span>Library Information Management System · University DBMS Project</span><span>Read · Learn · Grow</span></div>
   </footer>
   <script src="js/runtime-config.js"></script>
-  <script type="module" src="js/main.js?v=20261215-reject-ai"></script>
+  <script type="module" src="js/main.js?v=20261216-report-reject"></script>
   <script src="js/motion.js?v=20261215-azfix2" defer></script>
   <script src="js/more-motion.js" defer></script>
   <script src="js/hero-slideshow.js" defer></script>

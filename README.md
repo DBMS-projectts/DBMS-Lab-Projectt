@@ -58,7 +58,7 @@ A university DBMS project built with MySQL 8, Java 17, Spring Boot, and a respon
 1. For a fresh database, run **`database/setup.sql`** (as root, in MySQL
    Workbench or with `mysql -u root -p < database/setup.sql`). It builds the
    complete `lims_db` in one file — schema, seed, views, stored procedures,
-   triggers and migrations 002-022 in order — and creates the `lims` app
+   triggers and migrations 002-025 in order — and creates the `lims` app
    user. Nothing else is needed; skip to step 2.
    - To run the scripts manually instead, use this order: `schema.sql`,
      `seed.sql`, `views.sql`, `procedures.sql`, `triggers.sql`, then
