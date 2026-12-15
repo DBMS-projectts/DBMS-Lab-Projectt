@@ -149,35 +149,27 @@ footer { text-align: center; border-top: 1px solid var(--line); padding: 25px; c
   .app-nav a { padding: 8px 9px; }
 }
 @media (max-width: 1180px) {
-  .topbar { padding: 0 16px; gap: 10px; }
-  .brand small { display: none; }
-  /* Signed-in nav (8 items) + theme/bell/chip overflowed at ~1104px and
-     items overlapped. Nav now shrinks and scrolls horizontally instead
-     of colliding with the brand or the topbar side. */
-  .brand { flex: none; }
-  .app-nav {
-    overflow-x: auto; overflow-y: hidden; justify-content: flex-start;
-    scrollbar-width: none;
+  /* Signed-in nav (8 items) + theme/bell/chip does not fit one row at
+     ~1104px: it overlapped, then clipped behind horizontal scroll
+     ("Request & Feedback" cut, Profile/Students off-screen). Nav now
+     wraps to its own full-width second row so every item is fully
+     visible with no scrolling, student and admin alike. */
+  .topbar {
+    min-height: 104px; height: auto; flex-wrap: wrap;
+    gap: 4px 12px; padding: 10px 16px 8px;
   }
-  .app-nav::-webkit-scrollbar { display: none; }
-  .app-nav .nav-dropdown { position: static; }
-  .app-nav .nav-submenu { position: fixed; top: 66px; left: 16px; }
-  .topbar-side { gap: 8px; flex: none; }
-  .app-nav a { font-size: 12px; padding: 7px 7px; }
-  .user-chip { max-width: 160px; }
-}
-@media (max-width: 1100px) {
-  .topbar { min-height: 104px; height: auto; flex-wrap: wrap; gap: 4px 12px; padding-top: 10px; padding-bottom: 8px; }
-  .brand { order: 1; }
-  .topbar-side { order: 2; margin-left: auto; }
+  .brand { order: 1; flex: none; }
+  .brand small { display: none; }
+  .topbar-side { order: 2; margin-left: auto; gap: 8px; flex: none; }
   .app-nav {
-    order: 3; flex-basis: 100%; justify-content: flex-start;
-    overflow-x: auto; overflow-y: hidden; scrollbar-width: thin;
+    order: 3; flex-basis: 100%; flex-wrap: wrap;
+    justify-content: flex-start; overflow: visible;
     padding: 2px 0 5px;
   }
   .app-nav .nav-dropdown { position: static; }
   .app-nav .nav-submenu { position: fixed; top: 102px; left: 16px; }
-  .user-chip { max-width: 180px; }
+  .app-nav a { font-size: 12px; padding: 7px 8px; }
+  .user-chip { max-width: 200px; }
 }
 
 @media (max-width: 600px) {

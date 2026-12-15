@@ -112,6 +112,10 @@ public class ApiExceptionHandler {
             return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
                 "Invalid sort property: '" + invalidProperty + "'");
         }
+        // Log the real cause server-side: this generic 500 previously
+        // left no trace in Render logs, so intermittent failures (e.g.
+        // admin request search) could not be diagnosed at all.
+        log.error("Database error: {}", ex.getMessage(), ex);
         return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR,
             "A database error occurred. Please try again.");
     }

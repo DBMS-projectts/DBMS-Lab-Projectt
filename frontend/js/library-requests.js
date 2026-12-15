@@ -256,9 +256,34 @@ function initMemberRequests() {
 
 let adminSelected = null;
 let adminListSeq = 0;
+let adminLoadInFlight = false;
+let adminLoadQueued = false;
 
 export async function refreshRequestManagement() {
   if (!state.me || !isStaff()) return;
+  /* One admin load at a time. Typing in search + Refresh used to fire
+     parallel list+stats bursts; each request pays Basic-auth + a
+     cross-region DB round trip on the free tier, so bursts queued on
+     the connection pool until some failed with a generic database
+     error 15-30s later and search appeared not to filter. Extra
+     calls while loading just queue one rerun with the latest inputs. */
+  if (adminLoadInFlight) { adminLoadQueued = true; return; }
+  adminLoadInFlight = true;
+  const refreshButton = $("req-admin-refresh");
+  if (refreshButton) refreshButton.disabled = true;
+  try {
+    await loadRequestManagement();
+  } finally {
+    adminLoadInFlight = false;
+    if (refreshButton) refreshButton.disabled = false;
+    if (adminLoadQueued) {
+      adminLoadQueued = false;
+      refreshRequestManagement();
+    }
+  }
+}
+
+async function loadRequestManagement() {
   const seq = ++adminListSeq;
   const params = new URLSearchParams();
   const status = $("req-admin-status")?.value || "";
@@ -274,10 +299,10 @@ export async function refreshRequestManagement() {
   if (from) params.set("from", from);
   if (to) params.set("to", to);
   try {
-    const [requests, stats] = await Promise.all([
-      api("/requests" + (params.size ? "?" + params : "")),
-      api("/requests/stats").catch(() => null)
-    ]);
+    // Sequential, not parallel: stats after the list, one DB-backed
+    // request at a time (see refreshRequestManagement).
+    const requests = await api("/requests" + (params.size ? "?" + params : ""));
+    const stats = await api("/requests/stats").catch(() => null);
     if (seq !== adminListSeq) return; // stale search/refresh response
     if (stats) {
       setText($("req-admin-stats"),
@@ -310,10 +335,12 @@ export async function refreshRequestManagement() {
     setText($("req-admin-message"), "");
   } catch (error) {
     if (seq !== adminListSeq) return;
+    // No migration hint here: migration 022 is applied, and this
+    // generic database error also fires for transient pool/timeout
+    // failures, so blaming the migration misleads the admin.
     setText($("req-admin-message"),
       "Could not load requests: " + error.message
-      + " If this keeps happening, migration 022 may not have been run "
-      + "on the server database yet.");
+      + " Please wait a few seconds and press Refresh.");
   }
 }
 
@@ -384,7 +411,7 @@ function initAdminRequests() {
     $(id)?.addEventListener("change", refreshRequestManagement));
   $("req-admin-search")?.addEventListener("input", () => {
     clearTimeout(initAdminRequests._timer);
-    initAdminRequests._timer = setTimeout(refreshRequestManagement, 350);
+    initAdminRequests._timer = setTimeout(refreshRequestManagement, 600);
   });
   $("req-admin-refresh")?.addEventListener("click", refreshRequestManagement);
   $("req-approve-button")?.addEventListener("click", () => decide("approve"));
@@ -407,6 +434,7 @@ export function resetLibraryRequestViews() {
   adminSelected = null;
   myRequestsSeq++;
   adminListSeq++;
+  adminLoadQueued = false;
   $("book-request-form")?.reset();
   $("issue-request-form")?.reset();
   ["library-request-message", "my-requests-message", "req-admin-message",

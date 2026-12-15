@@ -39,31 +39,48 @@ public class ProfileController {
     public ProfileStatsResponse profileStats(Authentication authentication) {
         User user = users.findByEmail(authentication.getName())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Current user not found"));
-        Member member = members.findByUserId(user.getId()).orElse(null);
+        // Resolve the member exactly like MemberService.myHistory (the
+        // My Books history that shows the returned loans), so the
+        // profile counts can never disagree with My Books. The earlier
+        // findByUserId lookup left total/returned at zero live.
+        Member member = members.findByUser(user).orElse(null);
         if (member == null) {
             return new ProfileStatsResponse(0, 0, 0, 0, BigDecimal.ZERO);
         }
         Long memberId = member.getId();
-        long total = count("SELECT COUNT(*) FROM borrowings WHERE member_id = ?", memberId);
-        long current = count(
-            "SELECT COUNT(*) FROM borrowings WHERE member_id = ? AND return_date IS NULL", memberId);
-        long returned = count(
-            "SELECT COUNT(*) FROM borrowings WHERE member_id = ? AND return_date IS NOT NULL", memberId);
-        // Reservations placed plus borrow requests placed: both are the
-        // member's "waiting for a book" activity shown on the profile.
-        long reservations = count("SELECT COUNT(*) FROM reservations WHERE member_id = ?", memberId)
-            + count("SELECT COUNT(*) FROM borrow_requests WHERE member_id = ?", memberId);
-        BigDecimal finesDue = jdbc.queryForObject(
-            "SELECT COALESCE(SUM(fb.balance_due), 0) FROM vw_fine_balances fb "
-                + "JOIN borrowings b ON b.borrowing_id = fb.borrowing_id "
-                + "WHERE b.member_id = ? AND fb.fine_status IN ('UNPAID', 'PARTIALLY_PAID')",
-            BigDecimal.class, memberId);
-        return new ProfileStatsResponse(total, current, returned, reservations,
+        // One aggregate query over the same borrowings rows My Books
+        // lists, instead of five separate cross-region round trips.
+        // Reservations = reservations placed + borrow requests placed.
+        var row = jdbc.queryForMap("""
+            SELECT
+              (SELECT COUNT(*) FROM borrowings WHERE member_id = ?) AS total,
+              (SELECT COUNT(*) FROM borrowings
+                WHERE member_id = ? AND return_date IS NULL) AS current_count,
+              (SELECT COUNT(*) FROM borrowings
+                WHERE member_id = ? AND return_date IS NOT NULL) AS returned,
+              (SELECT COUNT(*) FROM reservations WHERE member_id = ?)
+              + (SELECT COUNT(*) FROM borrow_requests WHERE member_id = ?)
+                AS reservations
+            """, memberId, memberId, memberId, memberId, memberId);
+        BigDecimal finesDue;
+        try {
+            finesDue = jdbc.queryForObject(
+                "SELECT COALESCE(SUM(fb.balance_due), 0) FROM vw_fine_balances fb "
+                    + "JOIN borrowings b ON b.borrowing_id = fb.borrowing_id "
+                    + "WHERE b.member_id = ? AND fb.fine_status IN ('UNPAID', 'PARTIALLY_PAID')",
+                BigDecimal.class, memberId);
+        } catch (RuntimeException ex) {
+            // A fines-view problem must not blank the whole activity
+            // summary (the frontend silently keeps old values on error).
+            finesDue = BigDecimal.ZERO;
+        }
+        return new ProfileStatsResponse(
+            asLong(row.get("total")), asLong(row.get("current_count")),
+            asLong(row.get("returned")), asLong(row.get("reservations")),
             finesDue == null ? BigDecimal.ZERO : finesDue);
     }
 
-    private long count(String sql, Long memberId) {
-        Long value = jdbc.queryForObject(sql, Long.class, memberId);
-        return value == null ? 0 : value;
+    private long asLong(Object value) {
+        return value instanceof Number number ? number.longValue() : 0;
     }
 }
