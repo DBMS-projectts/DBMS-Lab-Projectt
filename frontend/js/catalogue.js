@@ -422,6 +422,25 @@ function safeResourceUrl(value) {
   }
 }
 
+/* Mirror of the backend rule: a Download button must mean a file.
+   Publisher/journal portal landing pages (often stored in both URL
+   fields) download nothing, so they stay access links only. */
+function isDirectDownloadUrl(contentUrl, downloadUrl) {
+  if (!downloadUrl) return false;
+  const strip = (u) => u.replace(/\/+$/, "").toLowerCase();
+  if (contentUrl && strip(contentUrl) === strip(downloadUrl)) return false;
+  try {
+    const url = new URL(downloadUrl);
+    const path = url.pathname.toLowerCase();
+    const query = url.search.toLowerCase();
+    if (/\.(pdf|epub3?(\.images)?|mobi|azw3|txt|rtf|doc|docx|odt|xls|xlsx|ppt|pptx|csv|zip)$/.test(path)) return true;
+    if (/\/(download|downloads|fulltext|full-text|bitstream)\//.test(path)
+        || path.includes("/doi/pdf/") || path.includes("/doi/epub/")
+        || path.endsWith("/pdf")) return true;
+    return /(^|[?&])(download=(1|true)|format=(pdf|epub)|filename=[^&]*\.(pdf|epub|mobi|docx?|zip))(&|$)/.test(query);
+  } catch (_) { return false; }
+}
+
 function resourceLinks(book) {
   const row = el("div", "resource-links");
   const recordUrl = safeResourceUrl(book.contentUrl);
@@ -429,7 +448,9 @@ function resourceLinks(book) {
   /* Guests receive availability flags only - the backend strips the
      URLs from public responses. Reading/downloading needs sign-in. */
   const hasRecord = book.contentAvailable ?? !!recordUrl;
-  const hasFile = book.downloadAvailable ?? !!fileUrl;
+  const hasFile = fileUrl
+    ? isDirectDownloadUrl(recordUrl, fileUrl)
+    : (book.downloadAvailable ?? false);
   const category = String(book.categoryName || "").toLowerCase();
   const recordLabel = category === "e-thesis" ? "Open thesis record"
     : category === "e-journals" ? "Open journal / article"
@@ -472,6 +493,10 @@ function resourceLinks(book) {
     download.type = "button";
     download.addEventListener("click", () => openResource("download", fileUrl, download));
     row.append(download);
+  }
+  if (hasRecord && !hasFile && category === "e-journals") {
+    row.append(el("span", "resource-unavailable",
+      "Publisher access — download from the article page"));
   }
   if (!row.children.length && isEresource(book)) {
     /* No content/download URL in the data for this record: say so
