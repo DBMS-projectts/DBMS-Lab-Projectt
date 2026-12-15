@@ -13,6 +13,13 @@ import { api, probeLogin, toBasicToken, setToken, clearToken, hasToken, ApiError
 import { emit, on } from "./events.js";
 import { state } from "./state.js";
 import { $, setText, openDialog, closeDialog, showToast, withBusy, withBusyButton } from "./ui.js";
+const REJECTION_LABELS = {
+  BOOK_UNAVAILABLE: "Book unavailable", BORROWING_LIMIT_REACHED: "Borrowing limit reached",
+  OVERDUE_BOOK: "Overdue book", UNPAID_FINE: "Unpaid fine",
+  INCOMPLETE_INFORMATION: "Incomplete information", DUPLICATE_REQUEST: "Duplicate request",
+  MEMBERSHIP_NOT_ACTIVE: "Membership not active", OTHER: "Other"
+};
+
 
 export const PANELS = {
   student: { label: "Student", roles: ["STUDENT", "GENERAL", "MEMBER"] },
@@ -168,7 +175,9 @@ async function loadNotifications(me) {
       safe("/requests/my")]);
     (requests || []).filter(r => ["APPROVED", "REJECTED"].includes(r.status)).forEach(r => items.push({
       id: "myreq-" + r.id + "-" + r.status, href: "#/loans",
-      title: "Borrow request " + r.status.toLowerCase(), sub: r.bookTitle || "" }));
+      title: "Borrow request " + r.status.toLowerCase(),
+      sub: (r.bookTitle || "") + (r.status === "REJECTED" && r.rejectionReason
+        ? " · " + (REJECTION_LABELS[r.rejectionReason] || r.rejectionReason) : "") }));
     (loans || []).forEach(l => {
       if (Number(l.overdueDays) > 0) items.push({ id: "overdue-" + l.id + "-" + l.dueDate,
         href: "#/loans", title: "Book overdue", sub: (l.bookTitle || "") + " · due " + (l.dueDate || "") });

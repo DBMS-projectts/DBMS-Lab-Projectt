@@ -96,6 +96,10 @@
 #user-box strong { color: var(--text); }
 
 .confirm-actions { display: flex; gap: 10px; justify-content: end; margin-top: 18px; }
+/* Borrow-request rejection dialog: reason select + generated message. */
+#reject-dialog label { display: grid; gap: 7px; margin-top: 14px; color: var(--text-muted); font-size: var(--fs-xs); font-weight: 700; }
+#reject-dialog select, #reject-dialog textarea { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line-input); border-radius: var(--radius); background: var(--surface-input); color: var(--text); font: inherit; font-weight: 400; }
+#reject-dialog textarea { resize: vertical; }
 .btn-danger-solid { background: var(--danger-line); color: var(--text); }
 
 /* ---- toasts ------------------------------------------------------------ */

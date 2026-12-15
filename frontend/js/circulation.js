@@ -3,7 +3,7 @@
    authorized by the backend; this page only renders what staff may do. */
 import { api, apiBlob } from "./api.js";
 import { isStaff, state } from "./state.js";
-import { $, actionButton, downloadBlob, el, orDash, setText, showToast, textRow, withBusy, withBusyButton } from "./ui.js";
+import { $, actionButton, closeDialog, downloadBlob, el, openDialog, orDash, setText, showToast, textRow, withBusy, withBusyButton } from "./ui.js";
 
 const REPORT_LABELS = {
   "inventory": "Available books", "borrowing-history": "Borrowing history",
@@ -117,14 +117,18 @@ async function refreshCirculation() {
           (request.availableCopies ?? "—") + " of " + (request.totalCopies ?? "—") + " copies",
         fmtDateTime(request.requestedAt) + (request.decidedAt ? " · Decided " + fmtDateTime(request.decidedAt) +
           (request.decidedByName ? " by " + request.decidedByName : "") +
-          (request.accessionNumber ? " · " + request.accessionNumber : "") : ""),
+          (request.accessionNumber ? " · " + request.accessionNumber : "") +
+          (request.status === "REJECTED" && request.rejectionReason
+            ? " · Rejected: " + (REJECTION_LABELS[request.rejectionReason] || request.rejectionReason) +
+              (request.rejectionMessage ? " — " + request.rejectionMessage : "")
+            : "") : ""),
         request.status === "PENDING" && (request.activeBorrowingId || issuedForRequest.has(request.id))
           ? "ISSUED — click Approve" : request.status]);
       const cell = document.createElement("td");
       if (request.status === "PENDING") cell.append(
         actionButton("Approve", event => approveRequest(request, event.currentTarget)),
         document.createTextNode(" "),
-        actionButton("Reject", event => decideRequest(request.id, "reject", event.currentTarget)));
+        actionButton("Reject", () => openRejectDialog(request)));
       row.append(cell); return row;
     });
   } catch (error) {
@@ -304,13 +308,81 @@ function approveRequest(request, button) {
   showToast("Issue form filled: click Issue book, then click Approve again.");
   setTimeout(() => form.querySelector("button[type=submit], button")?.focus(), 350);
 }
-async function decideRequest(id, decision, button) {
-  return withBusyButton(button, async () => {
-  try {
-    await api("/borrow-requests/" + id + "/" + decision, { method: "POST" });
-    showToast(decision === "approve" ? "Request approved and book issued." : "Request rejected.");
-    await refreshCirculation();
-  } catch (error) { setText($("circulation-message"), "Request update failed: " + error.message); }
+/* Rejection reasons: admin picks one, a professional message is
+   generated (editable), Confirm Rejection saves reason + final
+   message + date. Approve workflow above is untouched. */
+const REJECTION_LABELS = {
+  BOOK_UNAVAILABLE: "Book unavailable",
+  BORROWING_LIMIT_REACHED: "Borrowing limit reached",
+  OVERDUE_BOOK: "Overdue book",
+  UNPAID_FINE: "Unpaid fine",
+  INCOMPLETE_INFORMATION: "Incomplete information",
+  DUPLICATE_REQUEST: "Duplicate request",
+  MEMBERSHIP_NOT_ACTIVE: "Membership not active",
+  OTHER: "Other"
+};
+function rejectionMessage(reason, request) {
+  const book = request.bookTitle || "the requested book";
+  const name = request.memberName || "there";
+  const opening = "Dear " + name + ", your borrow request for \"" + book + "\" could not be approved";
+  const body = {
+    BOOK_UNAVAILABLE: " because no copy is available at the moment. Please reserve the book or try again later.",
+    BORROWING_LIMIT_REACHED: " because you have reached your borrowing limit. Please return a book first, then request again.",
+    OVERDUE_BOOK: " because you have an overdue book. Please return it to the library desk, then request again.",
+    UNPAID_FINE: " because you have an unpaid library fine. Please clear the fine at the desk, then request again.",
+    INCOMPLETE_INFORMATION: " because some required information is incomplete. Please check your profile details and contact the library desk.",
+    DUPLICATE_REQUEST: " because a similar request is already being processed. Please wait for the earlier request to be decided.",
+    MEMBERSHIP_NOT_ACTIVE: " because your library membership is not active. Please contact the library desk to reactivate it.",
+    OTHER: ". Please contact the library desk for more information."
+  }[reason] || ".";
+  return opening + body + " Thank you for using the IIUC Library.";
+}
+let rejectTarget = null;
+function syncRejectConfirm() {
+  const ready = $("reject-reason").value && $("reject-message").value.trim();
+  $("reject-confirm").disabled = !ready;
+}
+function openRejectDialog(request) {
+  rejectTarget = request;
+  setText($("reject-dialog-summary"),
+    (request.memberName || ("Member #" + request.memberId)) + " · " +
+    (request.bookTitle || ("Book #" + request.bookId)));
+  $("reject-reason").value = "";
+  $("reject-message").value = "";
+  setText($("reject-dialog-error"), "");
+  syncRejectConfirm();
+  openDialog($("reject-dialog"));
+  $("reject-reason").focus();
+}
+function initRejectDialog() {
+  const dialog = $("reject-dialog");
+  if (!dialog || dialog.dataset.wired) return;
+  dialog.dataset.wired = "1";
+  $("reject-reason").addEventListener("change", () => {
+    const reason = $("reject-reason").value;
+    if (reason && rejectTarget) $("reject-message").value = rejectionMessage(reason, rejectTarget);
+    syncRejectConfirm();
+  });
+  $("reject-message").addEventListener("input", syncRejectConfirm);
+  $("reject-cancel").addEventListener("click", () => { rejectTarget = null; closeDialog(dialog); });
+  dialog.addEventListener("cancel", () => { rejectTarget = null; });
+  $("reject-confirm").addEventListener("click", async event => {
+    if (!rejectTarget) return;
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      await api("/borrow-requests/" + rejectTarget.id + "/reject", {
+        method: "POST",
+        body: JSON.stringify({ reason: $("reject-reason").value,
+          message: $("reject-message").value.trim() }) });
+      rejectTarget = null;
+      closeDialog(dialog);
+      showToast("Request rejected. The student can see the reason in My borrow requests.");
+      await refreshCirculation();
+    } catch (error) {
+      setText($("reject-dialog-error"), "Rejection failed: " + error.message);
+      syncRejectConfirm();
+    }
   });
 }
 
@@ -504,6 +576,7 @@ async function downloadReport() {
 }
 
 export function initCirculation() {
+  initRejectDialog();
   /* Desk fines and reports start un-queried: show the prompt line only,
      not an empty table. The first lookup/view swaps them. */
   $("desk-fines-body").closest(".table-scroll").hidden = true;

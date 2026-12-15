@@ -192,6 +192,33 @@
   </dialog>
 
 
+  <dialog id="reject-dialog" class="confirm-dialog" aria-labelledby="reject-dialog-title">
+    <h2 id="reject-dialog-title" class="panel-heading">Reject borrow request</h2>
+    <p id="reject-dialog-summary"></p>
+    <label>Rejection reason
+      <select id="reject-reason">
+        <option value="">Select a reason</option>
+        <option value="BOOK_UNAVAILABLE">Book unavailable</option>
+        <option value="BORROWING_LIMIT_REACHED">Borrowing limit reached</option>
+        <option value="OVERDUE_BOOK">Overdue book</option>
+        <option value="UNPAID_FINE">Unpaid fine</option>
+        <option value="INCOMPLETE_INFORMATION">Incomplete information</option>
+        <option value="DUPLICATE_REQUEST">Duplicate request</option>
+        <option value="MEMBERSHIP_NOT_ACTIVE">Membership not active</option>
+        <option value="OTHER">Other</option>
+      </select>
+    </label>
+    <label>Message to student
+      <textarea id="reject-message" rows="5" maxlength="1000"
+        placeholder="Select a reason and a professional message will be generated here. You can edit it before confirming."></textarea>
+    </label>
+    <p id="reject-dialog-error" class="message" role="status"></p>
+    <div class="confirm-actions">
+      <button id="reject-confirm" type="button" class="btn btn-danger-solid" disabled>Confirm Rejection</button>
+      <button id="reject-cancel" type="button" class="btn btn-secondary">Cancel</button>
+    </div>
+  </dialog>
+
   <dialog id="member-exists-dialog" class="confirm-dialog" aria-labelledby="member-exists-message">
     <p id="member-exists-message"></p>
     <div class="confirm-actions">
@@ -849,7 +876,7 @@
     <div class="site-footer-base"><span>Library Information Management System · University DBMS Project</span><span>Read · Learn · Grow</span></div>
   </footer>
   <script src="js/runtime-config.js"></script>
-  <script type="module" src="js/main.js?v=20261215-member-actions"></script>
+  <script type="module" src="js/main.js?v=20261215-reject-reason"></script>
   <script src="js/motion.js?v=20261215-azfix2" defer></script>
   <script src="js/more-motion.js" defer></script>
   <script src="js/hero-slideshow.js" defer></script>
