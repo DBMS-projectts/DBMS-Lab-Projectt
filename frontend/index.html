@@ -20,13 +20,13 @@
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/layout.css?v=20261215-reqfix2">
-  <link rel="stylesheet" href="css/components.css?v=20261215-azfix">
+  <link rel="stylesheet" href="css/components.css?v=20261215-azpolish">
   <link rel="stylesheet" href="css/ai-chat.css">
   <link rel="stylesheet" href="css/motion.css?v=20261215-nostar">
   <link rel="stylesheet" href="css/home.css">
   <link rel="stylesheet" href="css/themes.css?v=20261215-nostar">
   <link rel="stylesheet" href="css/library-vibe.css">
-  <link rel="stylesheet" href="css/polish.css">
+  <link rel="stylesheet" href="css/polish.css?v=20261215-azpolish">
   <link rel="stylesheet" href="css/auth.css?v=20261215-nostar">
   <link rel="stylesheet" href="css/more-motion.css">
   <link rel="stylesheet" href="css/hero-slideshow.css">
@@ -63,7 +63,7 @@
           <span id="notify-badge" class="notify-badge" hidden></span>
         </button>
         <div id="notify-panel" class="notify-panel" hidden>
-          <div class="notify-head"><strong>Notifications</strong><button id="notify-read-all" type="button" class="notify-read-all">Mark all read</button></div>
+          <div class="notify-head"><strong>Notifications</strong><button id="notify-read-all" type="button" class="notify-read-all" hidden>Mark all read</button></div>
           <div id="notify-list" class="notify-list"></div>
           <p id="notify-empty" class="notify-empty" hidden>No notifications.</p>
         </div>
@@ -268,8 +268,8 @@
       </section>
 
       <section class="home-stats" aria-label="Library at a glance">
-        <div class="home-stat"><strong id="home-stat-books" class="stat-loading">Loading…</strong><small>Books in catalogue</small></div>
-        <div class="home-stat"><strong id="home-stat-copies" class="stat-loading">Loading…</strong><small>Copies available now</small></div>
+        <div class="home-stat"><strong id="home-stat-books" class="stat-loading">Loading…</strong><small id="home-stat-books-label">Books in catalogue</small></div>
+        <div class="home-stat"><strong id="home-stat-copies" class="stat-loading">Loading…</strong><small id="home-stat-copies-label">Copies available now</small></div>
         <div class="home-stat"><strong>15</strong><small>Departments</small></div>
         <div class="home-stat"><strong>24/7</strong><small>Online catalogue</small></div>
       </section>
@@ -316,7 +316,7 @@
         <p id="message" class="message" role="status">Connecting to the library API…</p>
         <button id="catalogue-retry" type="button" class="btn btn-secondary catalogue-retry" hidden>Retry loading catalogue</button>
         <div id="catalogue-empty" class="empty-state" hidden>
-          <p>No books match your search yet.</p>
+          <p id="catalogue-empty-text">No books match your search yet.</p>
           <button id="catalogue-clear" type="button" class="btn btn-secondary">Clear search</button>
         </div>
         <div id="book-list" class="book-grid"></div>
@@ -384,14 +384,14 @@
             <p>Books you borrow will appear here with their due dates.</p>
             <a href="#/catalogue" class="btn btn-secondary">Find a book</a>
           </div>
-          <div class="table-scroll"><table class="data-table"><thead><tr><th scope="col">Book</th><th scope="col">Accession</th><th scope="col">Issue date</th><th scope="col">Deadline (due date)</th><th scope="col">Days left / expired</th><th scope="col">Status</th><th scope="col">Renewals</th><th scope="col">Accruing fine</th><th scope="col">Action</th></tr></thead><tbody id="my-loans-body"></tbody></table></div>
+          <div class="table-scroll" hidden><table class="data-table"><thead><tr><th scope="col">Book</th><th scope="col">Accession</th><th scope="col">Issue date</th><th scope="col">Deadline (due date)</th><th scope="col">Days left / expired</th><th scope="col">Status</th><th scope="col">Renewals</th><th scope="col">Accruing fine</th><th scope="col">Action</th></tr></thead><tbody id="my-loans-body"></tbody></table></div>
         </div>
         <div id="loans-panel-history" role="tabpanel" aria-labelledby="loans-tab-history" hidden>
           <div id="history-empty" class="empty-state" hidden>
             <h3>No loan history yet</h3>
             <p>Returned books will be listed here.</p>
           </div>
-          <div class="table-scroll"><table class="data-table"><thead><tr><th scope="col">Book</th><th scope="col">Accession</th><th scope="col">Issued</th><th scope="col">Returned</th><th scope="col">Status</th><th scope="col">Renewals</th></tr></thead><tbody id="my-history-body"></tbody></table></div>
+          <div class="table-scroll" hidden><table class="data-table"><thead><tr><th scope="col">Book</th><th scope="col">Accession</th><th scope="col">Issued</th><th scope="col">Returned</th><th scope="col">Status</th><th scope="col">Renewals</th></tr></thead><tbody id="my-history-body"></tbody></table></div>
         </div>
         <div class="info-grid" aria-label="Borrowing rules">
           <div class="info-card"><h3>Borrowing limits</h3><ul><li id="loans-limit-books">Your membership borrowing limit applies</li><li id="loans-limit-days">Your membership loan period applies</li></ul></div>
@@ -403,14 +403,14 @@
         <div class="section-head"><div><h2 id="my-reservations-title">My borrow requests &amp; reservations</h2><p class="view-sub">Available books: request to borrow (staff approve at the desk). Unavailable books: reserve your place in the queue.</p></div><a href="#/catalogue" class="btn btn-secondary">Browse catalogue</a></div>
         <h3>Borrow requests</h3>
         <div id="requests-empty" class="empty-state" hidden><h3>No borrow requests</h3><p>Find an available book in the catalogue and choose Request to borrow.</p></div>
-        <div class="table-scroll"><table class="data-table"><thead><tr><th scope="col">Book</th><th scope="col">Requested on</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody id="my-requests-body"></tbody></table></div>
+        <div class="table-scroll" hidden><table class="data-table"><thead><tr><th scope="col">Book</th><th scope="col">Requested on</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody id="my-requests-body"></tbody></table></div>
         <h3>Reservations</h3>
         <div id="reservations-empty" class="empty-state" hidden>
           <h3>No reservations</h3>
           <p>You have no reservations yet.</p>
           <a href="#/catalogue" class="btn btn-secondary">Browse books</a>
         </div>
-        <div class="table-scroll"><table class="data-table"><thead><tr><th scope="col">Book</th><th scope="col">Reserved on</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody id="my-reservations-body"></tbody></table></div>
+        <div class="table-scroll" hidden><table class="data-table"><thead><tr><th scope="col">Book</th><th scope="col">Reserved on</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody id="my-reservations-body"></tbody></table></div>
       </section>
       <section id="view-fines-member" class="catalogue view" aria-labelledby="my-fines-title">
         <div class="section-head"><div><h2 id="my-fines-title">My fines</h2><p class="view-sub">Your fines and payment history.</p></div><span id="my-fine-total" class="count" role="status"></span></div>
@@ -418,7 +418,7 @@
           <h3>No fines</h3>
           <p>You have no fines.</p>
         </div>
-        <div class="table-scroll"><table class="data-table"><thead><tr><th scope="col">Book</th><th scope="col">Amount</th><th scope="col">Paid</th><th scope="col">Status</th><th scope="col">Balance</th></tr></thead><tbody id="my-fines-body"></tbody></table></div>
+        <div class="table-scroll" hidden><table class="data-table"><thead><tr><th scope="col">Book</th><th scope="col">Amount</th><th scope="col">Paid</th><th scope="col">Status</th><th scope="col">Balance</th></tr></thead><tbody id="my-fines-body"></tbody></table></div>
       </section>
 
       <section id="view-student-report" class="catalogue view" aria-labelledby="student-report-title">
@@ -431,7 +431,7 @@
         </form>
         <p id="student-report-message" class="message" role="status"></p>
         <h3>My reports</h3>
-        <div class="table-scroll"><table class="data-table reports-table my-reports-table"><caption class="sr-only">Reports you submitted</caption><thead><tr><th scope="col">Subject</th><th scope="col">Submitted</th><th scope="col">Attachment</th><th scope="col">Status</th></tr></thead><tbody id="my-reports-body"></tbody></table></div>
+        <div class="table-scroll" hidden><table class="data-table reports-table my-reports-table"><caption class="sr-only">Reports you submitted</caption><thead><tr><th scope="col">Subject</th><th scope="col">Submitted</th><th scope="col">Attachment</th><th scope="col">Status</th></tr></thead><tbody id="my-reports-body"></tbody></table></div>
         <p id="my-reports-empty" class="empty-line" hidden>You have not submitted any reports yet.</p>
       </section>
       <section id="view-library-requests" class="catalogue view" aria-labelledby="library-requests-title">
@@ -483,7 +483,7 @@
           <button id="my-requests-refresh" type="button" class="btn btn-secondary">Refresh</button>
         </div>
         <p id="my-requests-message" class="message" role="status"></p>
-        <div class="table-scroll"><table class="data-table"><caption class="sr-only">Your book requests and issue reports</caption><thead><tr><th scope="col">ID</th><th scope="col">Title</th><th scope="col">Type</th><th scope="col">Submitted</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody id="my-library-requests-body"></tbody></table></div>
+        <div class="table-scroll" hidden><table class="data-table"><caption class="sr-only">Your book requests and issue reports</caption><thead><tr><th scope="col">ID</th><th scope="col">Title</th><th scope="col">Type</th><th scope="col">Submitted</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody id="my-library-requests-body"></tbody></table></div>
         <p id="my-requests-empty" class="empty-line" hidden>You have not submitted any requests yet.</p>
         <div id="my-request-detail" class="req-detail" hidden></div>
       </section>
@@ -571,7 +571,7 @@
           </article>
           <article class="desk-card">
             <div class="desk-card-head"><div><h3>Borrow requests</h3><p class="view-sub">Students requesting available books. Approve to issue a copy, or reject.</p><p class="view-sub" id="desk-requests-summary"></p></div><span id="desk-requests-count" class="desk-count" aria-label="Pending borrow request count"></span></div>
-            <div class="table-scroll"><table class="data-table desk-table requests-table"><caption class="sr-only">Borrow requests</caption><colgroup><col style="width:9%"><col style="width:9%"><col style="width:8%"><col style="width:11%"><col style="width:13%"><col style="width:15%"><col style="width:13%"><col style="width:8%"><col style="width:14%"></colgroup><thead><tr><th scope="col">Student</th><th scope="col">Student ID</th><th scope="col">Department</th><th scope="col">Batch / Type</th><th scope="col">Contact</th><th scope="col">Book / Copies</th><th scope="col">Requested / Decided (Dhaka)</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody id="desk-requests-body"></tbody></table></div>
+            <div class="table-scroll" hidden><table class="data-table desk-table requests-table"><caption class="sr-only">Borrow requests</caption><colgroup><col style="width:9%"><col style="width:9%"><col style="width:8%"><col style="width:11%"><col style="width:13%"><col style="width:15%"><col style="width:13%"><col style="width:8%"><col style="width:14%"></colgroup><thead><tr><th scope="col">Student</th><th scope="col">Student ID</th><th scope="col">Department</th><th scope="col">Batch / Type</th><th scope="col">Contact</th><th scope="col">Book / Copies</th><th scope="col">Requested / Decided (Dhaka)</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody id="desk-requests-body"></tbody></table></div>
             <p id="desk-requests-empty" class="empty-line desk-empty" hidden><span class="empty-text">No borrow requests.</span></p>
           </article>
           <article class="desk-card">
@@ -580,17 +580,17 @@
               <label>Search<input id="tracking-search" type="search" placeholder="Student, student ID, book or accession…"></label>
               <label>Status<select id="tracking-filter"><option value="">All</option><option value="ACTIVE">Borrowed</option><option value="OVERDUE">Overdue</option><option value="RETURNED">Returned</option></select></label>
             </div>
-            <div class="table-scroll"><table class="data-table desk-table circ-table"><colgroup><col style="width:9%"><col style="width:9%"><col style="width:8%"><col style="width:17%"><col style="width:14%"><col style="width:11%"><col style="width:8%"><col style="width:10%"><col style="width:14%"></colgroup><caption class="sr-only">Borrowed books tracking</caption><thead><tr><th scope="col">Student</th><th scope="col">Student ID</th><th scope="col">Department</th><th scope="col">Book / Accession</th><th scope="col">Issued / Due / Returned</th><th scope="col">Loan / Renewals</th><th scope="col">Status</th><th scope="col">Fine</th><th scope="col">Actions</th></tr></thead><tbody id="desk-tracking-body"></tbody></table></div>
+            <div class="table-scroll" hidden><table class="data-table desk-table circ-table"><colgroup><col style="width:9%"><col style="width:9%"><col style="width:8%"><col style="width:17%"><col style="width:14%"><col style="width:11%"><col style="width:8%"><col style="width:10%"><col style="width:14%"></colgroup><caption class="sr-only">Borrowed books tracking</caption><thead><tr><th scope="col">Student</th><th scope="col">Student ID</th><th scope="col">Department</th><th scope="col">Book / Accession</th><th scope="col">Issued / Due / Returned</th><th scope="col">Loan / Renewals</th><th scope="col">Status</th><th scope="col">Fine</th><th scope="col">Actions</th></tr></thead><tbody id="desk-tracking-body"></tbody></table></div>
             <p id="desk-tracking-empty" class="empty-line desk-empty" hidden><span class="empty-text">No borrowed books match.</span></p>
           </article>
           <article class="desk-card">
             <div class="desk-card-head"><div><h3>Active loans</h3><p class="view-sub">Books currently out. Return or renew from here.</p><p class="view-sub" id="desk-loans-summary"></p></div><span id="desk-loans-count" class="desk-count" aria-label="Active loan count"></span></div>
-            <div class="table-scroll"><table class="data-table desk-table circ-table"><colgroup><col style="width:10%"><col style="width:9%"><col style="width:8%"><col style="width:17%"><col style="width:13%"><col style="width:11%"><col style="width:8%"><col style="width:10%"><col style="width:14%"></colgroup><caption class="sr-only">Active loans</caption><thead><tr><th scope="col">Member / Type</th><th scope="col">Student ID</th><th scope="col">Department</th><th scope="col">Book / Accession</th><th scope="col">Issued / Due</th><th scope="col">Days left / overdue</th><th scope="col">Renewals</th><th scope="col">Accruing fine</th><th scope="col">Actions</th></tr></thead><tbody id="desk-loans-body"></tbody></table></div>
+            <div class="table-scroll" hidden><table class="data-table desk-table circ-table"><colgroup><col style="width:10%"><col style="width:9%"><col style="width:8%"><col style="width:17%"><col style="width:13%"><col style="width:11%"><col style="width:8%"><col style="width:10%"><col style="width:14%"></colgroup><caption class="sr-only">Active loans</caption><thead><tr><th scope="col">Member / Type</th><th scope="col">Student ID</th><th scope="col">Department</th><th scope="col">Book / Accession</th><th scope="col">Issued / Due</th><th scope="col">Days left / overdue</th><th scope="col">Renewals</th><th scope="col">Accruing fine</th><th scope="col">Actions</th></tr></thead><tbody id="desk-loans-body"></tbody></table></div>
             <p id="desk-loans-empty" class="empty-line desk-empty" hidden><span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span class="empty-text">No active loans. Issued books will appear here.</span></p>
           </article>
           <article class="desk-card">
             <div class="desk-card-head"><div><h3>Returned books</h3><p class="view-sub">Recently returned books. A returned book cannot be renewed; close any late fine here by recording payment or waiving it.</p><p class="view-sub" id="desk-returned-summary"></p></div><span id="desk-returned-count" class="desk-count" aria-label="Returned book count"></span></div>
-            <div class="table-scroll"><table class="data-table desk-table circ-table"><colgroup><col style="width:9%"><col style="width:9%"><col style="width:8%"><col style="width:17%"><col style="width:14%"><col style="width:11%"><col style="width:10%"><col style="width:8%"><col style="width:14%"></colgroup><caption class="sr-only">Returned books</caption><thead><tr><th scope="col">Member</th><th scope="col">Student ID</th><th scope="col">Department</th><th scope="col">Book / Accession</th><th scope="col">Issued / Due / Returned</th><th scope="col">Loan / Renewals</th><th scope="col">Fine</th><th scope="col">Fine status</th><th scope="col">Actions</th></tr></thead><tbody id="desk-returned-body"></tbody></table></div>
+            <div class="table-scroll" hidden><table class="data-table desk-table circ-table"><colgroup><col style="width:9%"><col style="width:9%"><col style="width:8%"><col style="width:17%"><col style="width:14%"><col style="width:11%"><col style="width:10%"><col style="width:8%"><col style="width:14%"></colgroup><caption class="sr-only">Returned books</caption><thead><tr><th scope="col">Member</th><th scope="col">Student ID</th><th scope="col">Department</th><th scope="col">Book / Accession</th><th scope="col">Issued / Due / Returned</th><th scope="col">Loan / Renewals</th><th scope="col">Fine</th><th scope="col">Fine status</th><th scope="col">Actions</th></tr></thead><tbody id="desk-returned-body"></tbody></table></div>
             <p id="desk-returned-empty" class="empty-line desk-empty" hidden><span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span class="empty-text">No returned books yet.</span></p>
           </article>
         </div>
@@ -603,7 +603,7 @@
             <button type="submit" class="btn desk-issue-btn">Look up fines</button>
           </form>
           <p id="desk-fine-total" class="message" role="status"></p>
-          <div class="table-scroll"><table class="data-table desk-table"><caption class="sr-only">Member fines</caption><thead><tr><th scope="col">Fine</th><th scope="col">Loan</th><th scope="col">Book</th><th scope="col">Amount</th><th scope="col">Paid</th><th scope="col">Balance</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody id="desk-fines-body"></tbody></table></div>
+          <div class="table-scroll" hidden><table class="data-table desk-table"><caption class="sr-only">Member fines</caption><thead><tr><th scope="col">Fine</th><th scope="col">Loan</th><th scope="col">Book</th><th scope="col">Amount</th><th scope="col">Paid</th><th scope="col">Balance</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody id="desk-fines-body"></tbody></table></div>
           <p id="desk-fines-empty" class="empty-line desk-empty"><span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span class="empty-text">Enter a member ID to look up fines.</span></p>
         </article></div>
       </section>
@@ -620,7 +620,7 @@
         </div>
         <p id="student-reports-counts" class="message" role="status"></p>
         <p id="student-reports-message" class="message" role="status"></p>
-        <div class="table-scroll"><table class="data-table reports-table"><caption class="sr-only">Reports received from students</caption><thead><tr><th scope="col">From</th><th scope="col">Subject</th><th scope="col">Report</th><th scope="col">Attachment</th><th scope="col">Submitted</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody id="student-reports-body"></tbody></table></div>
+        <div class="table-scroll" hidden><table class="data-table reports-table"><caption class="sr-only">Reports received from students</caption><thead><tr><th scope="col">From</th><th scope="col">Subject</th><th scope="col">Report</th><th scope="col">Attachment</th><th scope="col">Submitted</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody id="student-reports-body"></tbody></table></div>
         <p id="student-reports-empty" class="empty-line" hidden>No reports in this group.</p>
       </section>
 
@@ -631,7 +631,7 @@
           <button id="report-view" type="button" class="btn">View</button>
           <button id="report-download" type="button" class="btn btn-secondary">Download CSV</button>
         </div>
-        <div class="table-scroll"><table class="data-table"><thead id="report-head"></thead><tbody id="report-body"></tbody></table></div>
+        <div class="table-scroll" hidden><table class="data-table"><thead id="report-head"></thead><tbody id="report-body"></tbody></table></div>
         <p id="report-empty" class="empty-line">Choose a report, then select View.</p>
       </section>
 
@@ -663,7 +663,7 @@
           <button id="req-admin-refresh" type="button" class="btn btn-secondary">Refresh</button>
         </div>
         <p id="req-admin-message" class="message" role="status"></p>
-        <div class="table-scroll"><table class="data-table"><caption class="sr-only">Requests from students and teachers</caption><thead><tr><th scope="col">ID</th><th scope="col">From</th><th scope="col">Title</th><th scope="col">Type</th><th scope="col">Submitted</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody id="req-admin-body"></tbody></table></div>
+        <div class="table-scroll" hidden><table class="data-table"><caption class="sr-only">Requests from students and teachers</caption><thead><tr><th scope="col">ID</th><th scope="col">From</th><th scope="col">Title</th><th scope="col">Type</th><th scope="col">Submitted</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody id="req-admin-body"></tbody></table></div>
         <p id="req-admin-empty" class="empty-line" hidden>No requests match these filters.</p>
         <div id="req-admin-detail" class="req-detail" hidden></div>
         <div id="req-admin-decision" class="req-decision" hidden>
@@ -698,7 +698,7 @@
       <div id="patron-stat-grid" class="stat-grid"></div>
 
       <h3>Department analytics</h3>
-      <div class="table-scroll">
+      <div class="table-scroll" hidden>
         <table class="data-table">
           <caption class="sr-only">Students per department</caption>
           <thead><tr><th scope="col">Code</th><th scope="col">Department</th><th scope="col">Students</th><th scope="col">Linked</th><th scope="col">Unlinked</th><th scope="col">Enrollment mix</th></tr></thead>
@@ -709,7 +709,7 @@
 
       <h3>Departments</h3>
       <form id="dept-search-form" class="search" role="search" autocomplete="off"><span aria-hidden="true">⌕</span><input id="dept-search" type="search" placeholder="Search departments…" aria-label="Search departments"></form>
-      <div class="table-scroll">
+      <div class="table-scroll" hidden>
         <table class="data-table">
           <caption class="sr-only">Departments</caption>
           <thead><tr><th scope="col">Code</th><th scope="col">Name</th><th scope="col">Description</th><th scope="col">Students</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
@@ -734,7 +734,7 @@
         <label>Session<input name="session" maxlength="30"></label>
         <button type="submit" class="btn">Search</button>
       </form>
-      <div class="table-scroll">
+      <div class="table-scroll" hidden>
         <table class="data-table">
           <caption class="sr-only">Student directory</caption>
           <thead><tr>
@@ -799,7 +799,7 @@
       </form>
       <div id="import-preview" class="subpanel" hidden></div>
       <h3>Import history</h3>
-      <div class="table-scroll">
+      <div class="table-scroll" hidden>
         <table class="data-table">
           <caption class="sr-only">Import history</caption>
           <thead><tr><th scope="col">File</th><th scope="col">Type</th><th scope="col">Status</th><th scope="col">Total</th><th scope="col">Valid</th><th scope="col">Imported</th><th scope="col">Skipped</th><th scope="col">Duplicates</th><th scope="col">Uploaded by</th><th scope="col">When</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
@@ -821,7 +821,7 @@
     <div class="site-footer-base"><span>Library Information Management System · University DBMS Project</span><span>Read · Learn · Grow</span></div>
   </footer>
   <script src="js/runtime-config.js"></script>
-  <script type="module" src="js/main.js?v=20261215-azfix"></script>
+  <script type="module" src="js/main.js?v=20261215-azpolish"></script>
   <script src="js/motion.js?v=20261215-nostar" defer></script>
   <script src="js/more-motion.js" defer></script>
   <script src="js/hero-slideshow.js" defer></script>

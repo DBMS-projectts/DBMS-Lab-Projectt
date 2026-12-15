@@ -68,7 +68,14 @@ function syncCollectionFromHash() {
    async load lands, so #/eresources never sits under a "Book catalogue"
    heading (and vice versa) while data is in flight. */
 function syncCollectionHeading() {
-  setText($("catalogue-title"), collection === "eresources" ? "e-Resources" : "Book catalogue");
+  const e = collection === "eresources";
+  setText($("catalogue-title"), e ? "e-Resources" : "Book catalogue");
+  /* Stats-bar labels follow the collection too, so e-Resources never
+     sits under "Books in catalogue / Copies available now". */
+  const booksLabel = $("home-stat-books-label");
+  if (booksLabel) setText(booksLabel, e ? "e-Resources in catalogue" : "Books in catalogue");
+  const copiesLabel = $("home-stat-copies-label");
+  if (copiesLabel) setText(copiesLabel, e ? "Available online" : "Copies available now");
 }
 
 function isEresource(book) {
@@ -223,9 +230,11 @@ async function renderHeroStats() {
   const total = Number(stats.total_books ?? stats.totalBooks ?? 0);
   const available = Number(stats.available_copies ?? stats.availableCopies ?? 0);
   let text = wanted === "eresources"
-    ? total + (total === 1 ? " e-resource" : " e-resources")
+    ? total + (total === 1 ? " e-resource" : " e-resources") + " in the catalogue"
     : total + (total === 1 ? " book" : " books") + " in the catalogue";
-  if (available) text += " \u00b7 " + available + " copies available now";
+  /* "Copies available" is a physical-collection number; never attach
+     it to the e-Resources total. */
+  if (available && wanted !== "eresources") text += " \u00b7 " + available + " copies available now";
   setText($("hero-stats"), text);
   setText($("home-stat-books"), total.toLocaleString("en-US"));
   setText($("home-stat-copies"), available.toLocaleString("en-US"));
@@ -236,9 +245,15 @@ async function renderHeroStats() {
 function renderBooks() {
   const list = $("book-list");
   list.replaceChildren();
-  setText($("result-count"), "Showing " + books.length + " of " + totalBooks + (totalBooks === 1 ? " book" : " books"));
+  const noun = collection === "eresources"
+    ? (totalBooks === 1 ? " e-resource" : " e-resources")
+    : (totalBooks === 1 ? " book" : " books");
+  setText($("result-count"), "Showing " + books.length + " of " + totalBooks + noun);
   setText($("catalogue-title"), (collection === "eresources" ? "e-Resources" : "Book catalogue") + " (" + totalBooks + ")");
   $("catalogue-empty").hidden = totalBooks !== 0;
+  const emptyText = $("catalogue-empty-text");
+  if (emptyText) setText(emptyText, collection === "eresources"
+    ? "No e-resources match your search yet." : "No books match your search yet.");
   if (!totalBooks) {
     setText($("message"), "");
     $("catalogue-more").hidden = true;
@@ -250,7 +265,7 @@ function renderBooks() {
   more.hidden = books.length >= totalBooks;
   more.disabled = loadingMore;
   setText(more, loadingMore ? "Loading\u2026"
-    : "Show more (" + Math.min(PAGE_SIZE, totalBooks - books.length) + " of "
+    : "Show " + Math.min(PAGE_SIZE, totalBooks - books.length) + " more ("
       + (totalBooks - books.length) + " remaining)");
 }
 
@@ -350,6 +365,11 @@ function resourceLinks(book) {
     download.type = "button";
     download.addEventListener("click", () => openResource("download", fileUrl, download));
     row.append(download);
+  }
+  if (!row.children.length && isEresource(book)) {
+    /* No content/download URL in the data for this record: say so
+       instead of leaving a blank gap where Read/Download would be. */
+    row.append(el("span", "resource-unavailable", "Link not available yet"));
   }
   return row.children.length ? row : null;
 }
