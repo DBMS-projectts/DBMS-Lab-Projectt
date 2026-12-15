@@ -1,6 +1,6 @@
 /* Hybrid homepage layer: fresh emerald header, photo-forward hero,
    real-data stats bar, services cards and quote band.
-   Additive only — motion.css (3D/glow/star/light/scroll effects),
+   Additive only — motion.css (3D/glow/light/scroll effects),
    themes, logo and Ask AI are untouched and keep working. */
 :root { --header-bg: linear-gradient(90deg, #0a6e52, #0e8560 55%, #0f766e); --header-ink: #ffffff; }
 html[data-theme="dark"] { --header-bg: linear-gradient(90deg, #07130e, #0b241a 55%, #0e3527); }
@@ -51,7 +51,7 @@ html[data-theme="ocean"] { --header-bg: linear-gradient(90deg, #032830, #06424e 
 .hero-stats { color: rgba(255,255,255,.82); font-weight: 650; }
 .hero .advanced-panel { background: var(--surface); color: var(--text); border-radius: var(--radius-md); padding: 16px; margin-top: 14px; box-shadow: var(--shadow-lg); }
 /* Bookshelf art: framed glass card inside the quote band, clear of
-   the photo hero. Float/glow/sparkle/motion overlays keep working. */
+   the photo hero. Float/glow/motion overlays keep working. */
 .quote-art {
   position: relative; z-index: 1; flex: none;
   width: min(360px, 100%); margin-inline: auto;

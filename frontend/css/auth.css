@@ -87,14 +87,6 @@
     0 8px 18px rgba(8,127,91,.35), 0 0 0 3px rgba(8,145,178,.18);
   text-shadow: 0 1px 8px rgba(255,255,255,.55);
 }
-.auth-tab.active::after {
-  content: "✦"; position: absolute; top: 3px; right: 8px;
-  font-size: 10px; color: #f5c86b; animation: auth-twinkle 1.6s ease-in-out infinite;
-}
-@keyframes auth-twinkle {
-  0%, 100% { opacity: .35; transform: scale(.8) rotate(0deg); }
-  50% { opacity: 1; transform: scale(1.25) rotate(35deg); }
-}
 
 /* Inputs: soft inset, glowing focus */
 .auth-dialog .login-form { gap: 16px; }

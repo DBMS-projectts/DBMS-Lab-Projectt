@@ -84,16 +84,9 @@
   50% { opacity: 1; transform: scale(1.04); }
 }
 .hero-art-glow { animation: hero-glow-pulse 5.5s ease-in-out infinite; }
-@keyframes hero-sparkle-twinkle {
-  0%, 100% { opacity: .2; transform: scale(.65) rotate(0deg); }
-  50% { opacity: 1; transform: scale(1.15) rotate(45deg); }
-}
-.hero-sparkle { animation: hero-sparkle-twinkle 3.2s ease-in-out infinite; }
-.hero-sparkle-b { animation-delay: 1.1s; }
-.hero-sparkle-c { animation-delay: 2s; }
 @media (prefers-reduced-motion: reduce) {
   .hero-bookshelf, .hero:hover .hero-bookshelf { transform: none; }
-  .hero-art, .hero-art-glow, .hero-sparkle { animation: none; }
+  .hero-art, .hero-art-glow { animation: none; }
 }
 
 /* Dialogs and toasts: quick, subtle entrances. */
@@ -338,20 +331,6 @@ input, select, textarea {
   box-shadow: inset 0 0 0 1px rgba(252, 165, 165, .8),
     0 4px 12px rgba(185, 28, 28, .22);
 }
-/* Tiny sparkle dots inside buttons, like the reference pill */
-.btn:not(.btn-secondary):not(.btn-ghost):not(.btn-link):not(.btn-danger):not(.btn-danger-solid)::before {
-  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
-  background:
-    radial-gradient(circle 1.6px at 18% 30%, rgba(255,255,255,.95) 98%, transparent),
-    radial-gradient(circle 1.2px at 72% 22%, rgba(165,243,252,.95) 98%, transparent),
-    radial-gradient(circle 1.4px at 86% 68%, rgba(255,255,255,.9) 98%, transparent),
-    radial-gradient(circle 1.1px at 38% 78%, rgba(165,243,252,.9) 98%, transparent);
-  animation: btn-sparkle 3.4s ease-in-out infinite;
-}
-@keyframes btn-sparkle {
-  0%, 100% { opacity: .35; }
-  50% { opacity: 1; }
-}
 /* Highlighter sweep across the primary button face */
 .btn:not(.btn-secondary):not(.btn-ghost):not(.btn-link):not(.btn-danger):not(.btn-danger-solid)::after {
   content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 55%;
@@ -416,39 +395,6 @@ input, select, textarea {
   .hero-art::after, .btn::after { display: none; }
 }
 
-/* --- Button star sparkles (fix) ----------------------------------------
-   The old effect was 1.1-1.6px background dots whose whole layer only
-   faded in/out, so it looked static. Real star shapes are injected by
-   motion.js as .btn-stars > i and twinkle individually. */
-.btn:not(.btn-secondary):not(.btn-ghost):not(.btn-link):not(.btn-danger):not(.btn-danger-solid)::before {
-  background: none; animation: none;
-}
-.btn-stars {
-  position: absolute; inset: 0; z-index: 1;
-  pointer-events: none; overflow: hidden; border-radius: inherit;
-}
-.btn-stars i {
-  position: absolute; width: 15px; height: 15px; display: block;
-  background: radial-gradient(circle, #fff 0 22%, #fde68a 55%, rgba(253,230,138,0) 78%);
-  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
-  filter: drop-shadow(0 0 4px rgba(253, 224, 71, .95));
-  opacity: 0; transform: scale(.2) rotate(0deg);
-  animation: btn-star-twinkle 2.4s ease-in-out infinite;
-}
-.btn-stars i:nth-child(1) { left: 7%;  top: 12%; animation-delay: 0s; }
-.btn-stars i:nth-child(2) { right: 9%; top: 8%;  width: 11px; height: 11px; animation-delay: .55s; }
-.btn-stars i:nth-child(3) { left: 14%; bottom: 8%; width: 10px; height: 10px; animation-delay: 1.1s; }
-.btn-stars i:nth-child(4) { right: 16%; bottom: 12%; animation-delay: 1.6s; }
-.btn-stars i:nth-child(5) { left: 46%; top: 4%; width: 9px; height: 9px; animation-delay: .9s; }
-@keyframes btn-star-twinkle {
-  0%, 100% { opacity: 0; transform: scale(.2) rotate(0deg); }
-  35% { opacity: 1; transform: scale(1.15) rotate(70deg); }
-  55% { opacity: .85; transform: scale(.8) rotate(110deg); }
-  75% { opacity: 0; transform: scale(.25) rotate(160deg); }
-}
-.btn:hover:not(:disabled) .btn-stars i { animation-duration: 1s; }
-.btn:active:not(:disabled) .btn-stars i { animation-duration: .55s; }
-
 /* --- Scrolling motion --------------------------------------------------- */
 html { scroll-behavior: smooth; }
 .scroll-progress {
@@ -489,16 +435,14 @@ html { scroll-behavior: smooth; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .btn-stars i { animation: none; opacity: .8; transform: scale(.8); }
   .reveal-left, .reveal-right, .reveal-up { opacity: 1; transform: none; transition: none; }
   .back-to-top { transition: none; }
 }
 
-/* --- All-button star / 3D / click-glow ----------------------------------
+/* --- All-button 3D / click-glow ----------------------------------
    Every clickable control gets the treatment, not just primary buttons:
    nav pills, e-Resources, Advanced search, category chips, tabs, table
    actions, dialog buttons and the Ask Library AI launcher. Secondary /
-   ghost / chip stars are smaller and softer so labels stay readable;
    the cyan wall-of-glow problem stays avoided — rest glow is gentle and
    the strong glow is the click burst. Colours come from theme variables
    so all six themes keep working. */
@@ -545,28 +489,6 @@ html { scroll-behavior: smooth; }
 .btn:disabled, .chip:disabled, button:disabled {
   transform: none; box-shadow: none;
 }
-.btn:disabled .btn-stars, button:disabled .btn-stars { display: none; }
-
-/* Stars on every button; subtle variant for light surfaces */
-.btn-stars i { z-index: 1; }
-.btn-secondary .btn-stars i, .btn-ghost .btn-stars i,
-.chip:not(.active) .btn-stars i, .app-nav a:not(.active) .btn-stars i,
-.auth-tab:not(.active) .btn-stars i, .loan-tab:not(.active) .btn-stars i,
-.theme-picker .btn-stars i, .user-chip .btn-stars i {
-  width: 9px; height: 9px;
-  background: radial-gradient(circle, #fff 0 20%,
-    color-mix(in srgb, var(--gold, #d97706) 75%, #fff) 55%, transparent 78%);
-  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--gold, #d97706) 65%, transparent));
-}
-.btn-danger .btn-stars i, .btn-danger-solid .btn-stars i {
-  background: radial-gradient(circle, #fff 0 20%, #fca5a5 55%, transparent 78%);
-  filter: drop-shadow(0 0 3px rgba(248, 113, 113, .8));
-}
-.chip:hover .btn-stars i, .app-nav a:hover .btn-stars i,
-.auth-tab:hover .btn-stars i, .loan-tab:hover .btn-stars i,
-.ai-fab:hover .btn-stars i { animation-duration: 1s; }
-.chip:active .btn-stars i, .app-nav a:active .btn-stars i,
-.ai-fab:active .btn-stars i { animation-duration: .55s; }
 
 /* Click glow burst: expanding ring + flash injected by motion.js at the
    pointer position, plus a brief outer glow on the whole button. */
@@ -599,7 +521,7 @@ html { scroll-behavior: smooth; }
 }
 
 /* Ask Library AI launcher must stay fixed: the all-button rule above sets
-   position:relative for star/clip purposes, which overrode .ai-fab's
+   position:relative for clip purposes, which overrode .ai-fab's
    position:fixed (ai-chat.css loads earlier) and left the button squeezed
    at the page edge. Reassert fixed positioning after that rule. */
 .ai-fab {
