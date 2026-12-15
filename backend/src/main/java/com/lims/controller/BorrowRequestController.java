@@ -1,5 +1,6 @@
 package com.lims.controller;
 
+import com.lims.service.AiService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -28,13 +29,20 @@ import java.util.Set;
 @CrossOrigin(originPatterns = {"http://localhost:*", "http://127.0.0.1:*"})
 public class BorrowRequestController {
     private final JdbcTemplate jdbc;
+    private final AiService ai;
 
-    public BorrowRequestController(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    @org.springframework.beans.factory.annotation.Autowired
+    public BorrowRequestController(JdbcTemplate jdbc, AiService ai) {
+        this.jdbc = jdbc; this.ai = ai;
+    }
+    /** Tests / no-AI wiring: suggestion endpoint serves the template. */
+    public BorrowRequestController(JdbcTemplate jdbc) { this(jdbc, null); }
 
     public record BorrowRequestBody(@NotNull @Positive Long bookId) {}
     public record ApproveBody(@NotBlank String isbn, @NotBlank String studentId) {}
     public record RejectBody(@NotBlank @Size(max = 40) String reason,
                              @NotBlank @Size(max = 1000) String message) {}
+    public record SuggestionBody(@NotBlank @Size(max = 40) String reason) {}
 
     /* Predefined rejection reasons (migration 024). The admin picks one,
        the UI generates a professional message from it (editable), and the
@@ -303,5 +311,97 @@ public class BorrowRequestController {
         }
         return Map.of("message", "Borrow request rejected", "status", "REJECTED",
             "rejectionReason", reason, "rejectionMessage", message);
+    }
+
+    /* AI-predicted rejection message (Copilot-style suggestion): reads this
+       request's facts, asks Gemini for a message for the selected reason,
+       and ALWAYS falls back to the template on any AI problem so rejection
+       is never blocked. Staff-only via SecurityConfig. No email, phone or
+       student id is sent to the model. */
+    @PostMapping("/{id}/rejection-message-suggestion")
+    public Map<String, Object> rejectionMessageSuggestion(
+            @PathVariable @Positive Long id,
+            @Valid @RequestBody SuggestionBody body,
+            Authentication authentication) {
+        String reason = body.reason().trim().toUpperCase();
+        if (!REJECTION_REASONS.contains(reason)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Choose a valid rejection reason");
+        }
+        List<Map<String, Object>> rows = jdbc.queryForList("""
+            SELECT u.full_name AS memberName, mt.type_name AS memberType,
+                   mt.max_books AS maxBooks, m.membership_status AS membershipStatus,
+                   b.title AS bookTitle, b.isbn AS isbn,
+                   (SELECT GROUP_CONCAT(a.author_name SEPARATOR ', ')
+                      FROM book_authors ba JOIN authors a ON a.author_id = ba.author_id
+                     WHERE ba.book_id = b.book_id) AS authors,
+                   br.request_status AS status, br.requested_at AS requestedAt,
+                   (SELECT COUNT(*) FROM book_copies bc WHERE bc.book_id = br.book_id
+                      AND bc.copy_status = 'AVAILABLE' AND bc.condition_status <> 'DAMAGED')
+                       AS availableCopies,
+                   (SELECT COUNT(*) FROM book_copies bc WHERE bc.book_id = br.book_id)
+                       AS totalCopies,
+                   (SELECT COUNT(*) FROM borrowings bo WHERE bo.member_id = br.member_id
+                      AND bo.return_date IS NULL) AS activeLoans,
+                   (SELECT COUNT(*) FROM borrowings bo WHERE bo.member_id = br.member_id
+                      AND bo.return_date IS NULL AND bo.due_date < CURRENT_DATE) AS overdueLoans,
+                   (SELECT COALESCE(SUM(f.fine_amount), 0) FROM fines f
+                      JOIN borrowings bo ON bo.borrowing_id = f.borrowing_id
+                     WHERE bo.member_id = br.member_id
+                       AND f.fine_status IN ('UNPAID', 'PARTIALLY_PAID')) AS unpaidFine
+            FROM borrow_requests br
+            JOIN members m ON m.member_id = br.member_id
+            JOIN member_types mt ON mt.member_type_id = m.member_type_id
+            JOIN users u ON u.user_id = m.user_id
+            JOIN books b ON b.book_id = br.book_id
+            WHERE br.request_id = ?
+            """, id);
+        if (rows.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Borrow request not found");
+        }
+        Map<String, Object> r = rows.get(0);
+        if (!"PENDING".equals(r.get("status"))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Request is no longer pending");
+        }
+        String template = templateMessage(reason,
+            String.valueOf(r.get("memberName")), String.valueOf(r.get("bookTitle")));
+        if (ai != null) {
+            String context = "Selected rejection reason: " + reason.replace('_', ' ').toLowerCase()
+                + "\nMember name: " + r.get("memberName")
+                + "\nMember type: " + r.get("memberType")
+                + " (borrowing limit " + r.get("maxBooks") + " books)"
+                + "\nMembership status: " + r.get("membershipStatus")
+                + "\nBook title: " + r.get("bookTitle")
+                + (r.get("authors") == null ? "" : "\nAuthor: " + r.get("authors"))
+                + "\nISBN: " + r.get("isbn")
+                + "\nRequested at: " + r.get("requestedAt")
+                + "\nCopies available: " + r.get("availableCopies") + " of " + r.get("totalCopies")
+                + "\nMember active loans: " + r.get("activeLoans")
+                + "\nMember overdue loans: " + r.get("overdueLoans")
+                + "\nMember unpaid fine (BDT): " + r.get("unpaidFine");
+            java.util.Optional<String> aiMessage =
+                ai.suggestRejectionMessage(authentication.getName(), context);
+            if (aiMessage.isPresent() && !aiMessage.get().isBlank()) {
+                return Map.of("message", aiMessage.get(), "source", "AI", "reason", reason);
+            }
+        }
+        return Map.of("message", template, "source", "TEMPLATE", "reason", reason);
+    }
+
+    /* Same wording as the frontend template; used when AI is unavailable. */
+    static String templateMessage(String reason, String memberName, String bookTitle) {
+        String opening = "Dear " + memberName + ", your borrow request for \""
+            + bookTitle + "\" could not be approved";
+        String body = switch (reason) {
+            case "BOOK_UNAVAILABLE" -> " because no copy is available at the moment. Please reserve the book or try again later.";
+            case "BORROWING_LIMIT_REACHED" -> " because you have reached your borrowing limit. Please return a book first, then request again.";
+            case "OVERDUE_BOOK" -> " because you have an overdue book. Please return it to the library desk, then request again.";
+            case "UNPAID_FINE" -> " because you have an unpaid library fine. Please clear the fine at the desk, then request again.";
+            case "INCOMPLETE_INFORMATION" -> " because some required information is incomplete. Please check your profile details and contact the library desk.";
+            case "DUPLICATE_REQUEST" -> " because a similar request is already being processed. Please wait for the earlier request to be decided.";
+            case "MEMBERSHIP_NOT_ACTIVE" -> " because your library membership is not active. Please contact the library desk to reactivate it.";
+            default -> ". Please contact the library desk for more information.";
+        };
+        return opening + body + " Thank you for using the IIUC Library.";
     }
 }

@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/layout.css?v=20261215-reqfix2">
-  <link rel="stylesheet" href="css/components.css?v=20261215-profile">
+  <link rel="stylesheet" href="css/components.css?v=20261215-reject-ai">
   <link rel="stylesheet" href="css/ai-chat.css">
   <link rel="stylesheet" href="css/motion.css?v=20261215-azfix2">
   <link rel="stylesheet" href="css/home.css">
@@ -212,6 +212,10 @@
       <textarea id="reject-message" rows="5" maxlength="1000"
         placeholder="Select a reason and a professional message will be generated here. You can edit it before confirming."></textarea>
     </label>
+    <div class="reject-ai-row">
+      <span id="reject-ai-status" role="status"></span>
+      <button id="reject-ai-regenerate" type="button" class="btn btn-secondary" disabled>Regenerate with AI</button>
+    </div>
     <p id="reject-dialog-error" class="message" role="status"></p>
     <div class="confirm-actions">
       <button id="reject-confirm" type="button" class="btn btn-danger-solid" disabled>Confirm Rejection</button>
@@ -876,7 +880,7 @@
     <div class="site-footer-base"><span>Library Information Management System · University DBMS Project</span><span>Read · Learn · Grow</span></div>
   </footer>
   <script src="js/runtime-config.js"></script>
-  <script type="module" src="js/main.js?v=20261215-reject-reason"></script>
+  <script type="module" src="js/main.js?v=20261215-reject-ai"></script>
   <script src="js/motion.js?v=20261215-azfix2" defer></script>
   <script src="js/more-motion.js" defer></script>
   <script src="js/hero-slideshow.js" defer></script>

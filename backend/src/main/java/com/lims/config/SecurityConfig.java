@@ -86,7 +86,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/borrowings", "/api/borrowings/returned").hasAnyRole(STAFF)
                 .requestMatchers(HttpMethod.GET, "/api/borrow-requests").hasAnyRole(STAFF)
                 .requestMatchers(HttpMethod.POST, "/api/borrow-requests/*/approve",
-                    "/api/borrow-requests/*/reject").hasAnyRole(STAFF)
+                    "/api/borrow-requests/*/reject",
+                    "/api/borrow-requests/*/rejection-message-suggestion").hasAnyRole(STAFF)
                 .requestMatchers(HttpMethod.POST, "/api/borrow-requests",
                     "/api/borrow-requests/*/cancel").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/fines", "/api/fines/member/**").hasAnyRole(STAFF)

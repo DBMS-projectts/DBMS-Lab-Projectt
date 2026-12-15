@@ -166,4 +166,59 @@ class QaBorrowRequestTest {
         assertEquals(org.springframework.http.HttpStatus.BAD_REQUEST, ex.getStatusCode());
         verify(jdbc, never()).update(anyString(), any(Object[].class));
     }
+
+    private Map<String, Object> suggestionRow(String status) {
+        return Map.ofEntries(
+            Map.entry("memberName", "Sam Student"), Map.entry("memberType", "STUDENT"),
+            Map.entry("maxBooks", 4), Map.entry("membershipStatus", "ACTIVE"),
+            Map.entry("bookTitle", "Algorithms"), Map.entry("isbn", "KOHA-0001"),
+            Map.entry("status", status), Map.entry("requestedAt", "2026-12-15 21:00:00"),
+            Map.entry("availableCopies", 0), Map.entry("totalCopies", 2),
+            Map.entry("activeLoans", 1), Map.entry("overdueLoans", 1),
+            Map.entry("unpaidFine", 0));
+    }
+
+    @Test
+    void suggestionFallsBackToTemplateWithoutAi() {
+        BorrowRequestController controller = new BorrowRequestController(jdbc);
+        when(jdbc.queryForList(contains("AS memberName"), any(Object[].class)))
+            .thenReturn(List.of(suggestionRow("PENDING")));
+        var staff = new UsernamePasswordAuthenticationToken("admin@iiuc.ac.bd", null, List.of());
+        Map<String, Object> result = controller.rejectionMessageSuggestion(5L,
+            new BorrowRequestController.SuggestionBody("OVERDUE_BOOK"), staff);
+        assertEquals("TEMPLATE", result.get("source"));
+        assertTrue(String.valueOf(result.get("message")).contains("Sam Student"));
+        assertTrue(String.valueOf(result.get("message")).contains("overdue book"));
+    }
+
+    @Test
+    void suggestionUsesAiMessageWhenAvailable() {
+        com.lims.service.AiService ai = mock(com.lims.service.AiService.class);
+        when(ai.suggestRejectionMessage(eq("admin@iiuc.ac.bd"), contains("Algorithms")))
+            .thenReturn(java.util.Optional.of("Dear Sam Student, AI predicted message."));
+        BorrowRequestController controller = new BorrowRequestController(jdbc, ai);
+        when(jdbc.queryForList(contains("AS memberName"), any(Object[].class)))
+            .thenReturn(List.of(suggestionRow("PENDING")));
+        var staff = new UsernamePasswordAuthenticationToken("admin@iiuc.ac.bd", null, List.of());
+        Map<String, Object> result = controller.rejectionMessageSuggestion(5L,
+            new BorrowRequestController.SuggestionBody("BOOK_UNAVAILABLE"), staff);
+        assertEquals("AI", result.get("source"));
+        assertEquals("Dear Sam Student, AI predicted message.", result.get("message"));
+    }
+
+    @Test
+    void suggestionValidatesReasonAndPendingStatus() {
+        BorrowRequestController controller = new BorrowRequestController(jdbc);
+        var staff = new UsernamePasswordAuthenticationToken("admin@iiuc.ac.bd", null, List.of());
+        var bad = assertThrows(org.springframework.web.server.ResponseStatusException.class, () ->
+            controller.rejectionMessageSuggestion(5L,
+                new BorrowRequestController.SuggestionBody("WHATEVER"), staff));
+        assertEquals(org.springframework.http.HttpStatus.BAD_REQUEST, bad.getStatusCode());
+        when(jdbc.queryForList(contains("AS memberName"), any(Object[].class)))
+            .thenReturn(List.of(suggestionRow("REJECTED")));
+        var conflict = assertThrows(org.springframework.web.server.ResponseStatusException.class, () ->
+            controller.rejectionMessageSuggestion(5L,
+                new BorrowRequestController.SuggestionBody("OTHER"), staff));
+        assertEquals(org.springframework.http.HttpStatus.CONFLICT, conflict.getStatusCode());
+    }
 }

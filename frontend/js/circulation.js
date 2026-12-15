@@ -338,6 +338,8 @@ function rejectionMessage(reason, request) {
   return opening + body + " Thank you for using the IIUC Library.";
 }
 let rejectTarget = null;
+let rejectDirty = false;   /* admin edited the message since reason select */
+let rejectAiSeq = 0;       /* ignore stale AI responses */
 function syncRejectConfirm() {
   const ready = $("reject-reason").value && $("reject-message").value.trim();
   $("reject-confirm").disabled = !ready;
@@ -349,10 +351,43 @@ function openRejectDialog(request) {
     (request.bookTitle || ("Book #" + request.bookId)));
   $("reject-reason").value = "";
   $("reject-message").value = "";
+  rejectDirty = false;
+  rejectAiSeq++;
+  setText($("reject-ai-status"), "");
+  $("reject-ai-regenerate").disabled = true;
   setText($("reject-dialog-error"), "");
   syncRejectConfirm();
   openDialog($("reject-dialog"));
   $("reject-reason").focus();
+}
+async function loadAiSuggestion(force) {
+  const reason = $("reject-reason").value;
+  if (!reason || !rejectTarget) return;
+  const seq = ++rejectAiSeq;
+  const target = rejectTarget;
+  $("reject-ai-regenerate").disabled = true;
+  setText($("reject-ai-status"), "AI suggestion loading\u2026");
+  try {
+    const result = await api("/borrow-requests/" + target.id + "/rejection-message-suggestion", {
+      method: "POST", body: JSON.stringify({ reason }) });
+    if (seq !== rejectAiSeq || rejectTarget !== target) return;
+    if (result && result.message && (force || !rejectDirty)) {
+      $("reject-message").value = result.message;
+      rejectDirty = false;
+      setText($("reject-ai-status"), result.source === "AI"
+        ? "AI suggestion \u2014 you can edit it before confirming."
+        : "Template message \u2014 AI unavailable right now. You can edit it.");
+    } else {
+      setText($("reject-ai-status"), "AI suggestion ready \u2014 your edited message was kept.");
+    }
+  } catch (error) {
+    if (seq !== rejectAiSeq || rejectTarget !== target) return;
+    setText($("reject-ai-status"), "AI unavailable \u2014 template message kept. You can edit it.");
+  } finally {
+    if (seq === rejectAiSeq && rejectTarget === target)
+      $("reject-ai-regenerate").disabled = !$("reject-reason").value;
+    syncRejectConfirm();
+  }
 }
 function initRejectDialog() {
   const dialog = $("reject-dialog");
@@ -360,12 +395,22 @@ function initRejectDialog() {
   dialog.dataset.wired = "1";
   $("reject-reason").addEventListener("change", () => {
     const reason = $("reject-reason").value;
-    if (reason && rejectTarget) $("reject-message").value = rejectionMessage(reason, rejectTarget);
+    if (reason && rejectTarget) {
+      /* Template instantly, then AI prediction replaces it (Copilot-style)
+         unless the admin starts editing first. */
+      $("reject-message").value = rejectionMessage(reason, rejectTarget);
+      rejectDirty = false;
+      loadAiSuggestion(false);
+    }
     syncRejectConfirm();
   });
-  $("reject-message").addEventListener("input", syncRejectConfirm);
-  $("reject-cancel").addEventListener("click", () => { rejectTarget = null; closeDialog(dialog); });
-  dialog.addEventListener("cancel", () => { rejectTarget = null; });
+  $("reject-message").addEventListener("input", () => {
+    rejectDirty = true;
+    syncRejectConfirm();
+  });
+  $("reject-ai-regenerate").addEventListener("click", () => loadAiSuggestion(true));
+  $("reject-cancel").addEventListener("click", () => { rejectTarget = null; rejectAiSeq++; closeDialog(dialog); });
+  dialog.addEventListener("cancel", () => { rejectTarget = null; rejectAiSeq++; });
   $("reject-confirm").addEventListener("click", async event => {
     if (!rejectTarget) return;
     const button = event.currentTarget;
