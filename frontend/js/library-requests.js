@@ -1,9 +1,8 @@
 /* Book Requests: students/teachers request a new book and track it
-   in My Requests; staff review everything in Book Request Management. Four
+   in My Book Requests; staff review everything in Book Request Management. Four
    distinct statuses, never combined: PENDING / APPROVED /
    REJECTED_BY_ADMIN / AUTO_REJECTED. Library problems and suggestions
-   go to the single Problem Report flow; older ISSUE requests stay
-   visible here and in Book Request Management for history. */
+   go to the single Problem Report flow; older ISSUE requests surface as historical Problem Reports, never here. */
 import { api } from "./api.js";
 import { state, isStaff } from "./state.js";
 import { $, actionButton, confirmAction, el, setText, showAutoRejectPopup, withBusy } from "./ui.js";
@@ -13,21 +12,6 @@ export const REQUEST_STATUS_LABELS = {
   APPROVED: "Approved",
   REJECTED_BY_ADMIN: "Rejected by Admin",
   AUTO_REJECTED: "Automatically Rejected — Community Guidelines"
-};
-
-const ISSUE_CATEGORY_LABELS = {
-  BORROWING: "Borrowing",
-  RETURN: "Return",
-  RESERVATION: "Reservation",
-  FINE_PAYMENT: "Fine / payment",
-  CATALOGUE_ERROR: "Catalogue errors",
-  MISSING_UNAVAILABLE_BOOK: "Missing / unavailable books",
-  ERESOURCE_ACCESS: "E-book / journal access",
-  ACCOUNT_PROFILE: "Account / profile",
-  WEBSITE_BUG: "Website bugs",
-  FACILITIES_SERVICE: "Facilities / service",
-  SUGGESTION: "Suggestions",
-  OTHER: "Other"
 };
 
 const REJECT_PRESETS = [
@@ -53,10 +37,7 @@ function statusBadge(status) {
     REQUEST_STATUS_LABELS[status] || status || "–");
 }
 
-function typeLabel(request) {
-  return request.type === "BOOK" ? "New book request"
-    : "Library issue (old) · " + (ISSUE_CATEGORY_LABELS[request.issueCategory] || "Other");
-}
+function typeLabel() { return "New book request"; }
 
 /* Detail + history timeline, shared by member and staff views. The API
    already strips internal notes / moderation metadata for members. */
@@ -143,7 +124,7 @@ async function renderDetail(container, request, staff) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Student / teacher: submit + My Requests                             */
+/* Student / teacher: submit + My Book Requests                             */
 /* ------------------------------------------------------------------ */
 
 let myRequestsSeq = 0;
@@ -229,7 +210,7 @@ function wireMemberForm(formId, buildPayload, successMessage) {
           showAutoRejectPopup(
             created.rejectionMessage || created.rejectionReason,
             "Request #" + created.id + " was saved as Automatically Rejected. "
-              + "You can see it in My Requests below.");
+              + "You can see it in My Book Requests below.");
         }
       } catch (error) {
         setText($("library-request-message"),
@@ -245,7 +226,7 @@ function initMemberRequests() {
     isbn: data.isbn, publisher: data.publisher, edition: data.edition,
     category: data.category, description: data.description,
     additionalInfo: data.additionalInfo
-  }), "Book request submitted. You can track it in My Requests below.");
+  }), "Book request submitted. You can track it in My Book Requests below.");
 
   $("my-requests-filter")?.addEventListener("change", refreshMyRequests);
   $("my-requests-refresh")?.addEventListener("click", refreshMyRequests);
@@ -288,13 +269,11 @@ async function loadRequestManagement() {
   const seq = ++adminListSeq;
   const params = new URLSearchParams();
   const status = $("req-admin-status")?.value || "";
-  const type = $("req-admin-type")?.value || "";
   const role = $("req-admin-role")?.value || "";
   const q = $("req-admin-search")?.value.trim() || "";
   const from = $("req-admin-from")?.value || "";
   const to = $("req-admin-to")?.value || "";
   if (status) params.set("status", status);
-  if (type) params.set("type", type);
   if (role) params.set("role", role);
   if (q) params.set("q", q);
   if (from) params.set("from", from);
@@ -468,7 +447,7 @@ async function decide(action) {
 
 function initAdminRequests() {
   if (!$("req-admin-status")) return;
-  ["req-admin-status", "req-admin-type", "req-admin-role",
+  ["req-admin-status", "req-admin-role",
    "req-admin-from", "req-admin-to"].forEach(id =>
     $(id)?.addEventListener("change", refreshRequestManagement));
   $("req-admin-search")?.addEventListener("input", () => {
@@ -530,7 +509,7 @@ export function resetLibraryRequestViews() {
   const adminBody = $("req-admin-body");
   if (adminBody) adminBody.replaceChildren();
   if ($("my-requests-filter")) $("my-requests-filter").value = "";
-  ["req-admin-status", "req-admin-type", "req-admin-role",
+  ["req-admin-status", "req-admin-role",
    "req-admin-search", "req-admin-from", "req-admin-to"].forEach(id => {
     if ($(id)) $(id).value = "";
   });

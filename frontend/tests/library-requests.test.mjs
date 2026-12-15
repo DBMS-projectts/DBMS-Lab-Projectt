@@ -5,10 +5,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const read = p => readFileSync(new URL(p, import.meta.url), "utf8");
 
-test("member Book Requests + My Requests, admin Book Request Management", () => {
+test("member Book Requests + My Book Requests, admin Book Request Management", () => {
   const html = read("../index.html");
   for (const s of ["Book Requests", "Request a New Book",
-      "My Requests", "Book Request Management",
+      "My Book Requests", "Book Request Management",
       "Waiting for admin review", "Rejected by Admin",
       "Automatically Rejected"]) {
     assert.ok(html.includes(s) || read("../js/library-requests.js").includes(s), s);
@@ -17,13 +17,20 @@ test("member Book Requests + My Requests, admin Book Request Management", () => 
   assert.match(router, /"Book Requests"/);
   assert.match(router, /"Book Request Management"/);
   // Duplicate issue flow removed: problems go to Problem Report, old
-  // ISSUE requests stay visible in history.
+  // ISSUE requests surface as historical Problem Reports, not here.
   assert.ok(!html.includes("Report a Library Issue"));
   assert.ok(!html.includes('id="issue-request-form"'));
   assert.ok(html.includes("Problem Report"));
   assert.ok(html.includes('name="category"'));
   assert.match(router, /"Problem Report"/);
-  assert.match(read("../js/library-requests.js"), /Library issue \(old\)/);
+  assert.ok(!read("../js/library-requests.js").includes("Library issue (old)"));
+  assert.ok(!html.includes('id="req-admin-type"'));
+  const reports = read("../js/student-reports.js");
+  for (const s of ["Submitted", "Under Review", "Resolved", "Historical library issue"])
+    assert.ok(reports.includes(s) || html.includes(s), s);
+  assert.ok(!reports.includes("Not solved"));
+  assert.ok(html.includes('id="student-reports-category"'));
+  assert.ok(html.includes('id="student-reports-search"'));
 });
 
 test("four statuses stay distinct in UI code", () => {
