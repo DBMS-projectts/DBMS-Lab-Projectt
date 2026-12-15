@@ -106,7 +106,8 @@ export async function refreshMyReports() {
     $("my-reports-empty").hidden = reports.length > 0;
     body.closest(".table-scroll").hidden = reports.length === 0;
     reports.forEach(report => {
-      const row = textRow([report.subject, categoryLabel(report), formatWhen(report.createdAt)]);
+      const row = el("tr");
+      row.append(subjectCell(report), el("td", null, categoryLabel(report)), el("td", null, formatWhen(report.createdAt)));
       const status = el("td");
       status.append(statusBadge(report.status));
       if (report.status === "REJECTED") status.append(rejectionCell(report));
@@ -121,22 +122,38 @@ export async function refreshMyReports() {
   }
 }
 
-function statusLabel(status) {
-  if (status === "RESOLVED") return "Solved";
-  if (status === "READ") return "Read";
+export function problemStatusLabel(status) {
+  if (status === "RESOLVED") return "Resolved";
+  if (status === "READ") return "Under Review";
   if (status === "REJECTED") return "Rejected";
-  return "Not solved";
+  return "Submitted";
+}
+const statusLabel = problemStatusLabel;
+
+function subjectCell(report) {
+  const cell = el("td", "report-subject", report.subject || "–");
+  if (report.historical) {
+    cell.append(el("span", "req-reason-inline",
+      "Historical library issue #" + report.historicalRequestId));
+  }
+  return cell;
 }
 
 export async function refreshStudentReports() {
   if (!state.me || !isStaff()) return;
   const filter = $("student-reports-filter").value;
+  const category = $("student-reports-category")?.value || "";
+  const q = $("student-reports-search")?.value.trim() || "";
   try {
-    const all = await api("/reports/student");
+    const params = new URLSearchParams();
+    if (category) params.set("category", category);
+    if (q) params.set("q", q);
+    const all = await api("/reports/student"
+      + (params.size ? "?" + params : ""));
     const count = status => all.filter(report => report.status === status).length;
     setText($("student-reports-counts"),
-      count("NEW") + " not solved · " + count("READ") + " read · "
-      + count("RESOLVED") + " solved · " + count("REJECTED") + " rejected");
+      count("NEW") + " submitted · " + count("READ") + " under review · "
+      + count("RESOLVED") + " resolved · " + count("REJECTED") + " rejected");
     const reports = filter ? all.filter(report => report.status === filter) : all;
     const body = $("student-reports-body");
     body.replaceChildren();
@@ -151,7 +168,7 @@ export async function refreshStudentReports() {
       status.append(statusBadge(report.status));
       if (report.status === "REJECTED") status.append(rejectionCell(report));
       row.append(from,
-        el("td", "report-subject", report.subject),
+        subjectCell(report),
         el("td", "report-category", categoryLabel(report)),
         reportBodyCell(report),
         attachmentCell(report),
@@ -159,16 +176,16 @@ export async function refreshStudentReports() {
         status);
       const actions = el("td", "report-actions");
       if (report.status === "NEW" || report.status === "READ") {
-        if (report.status !== "READ") {
-          actions.append(actionButton("Mark read", () => setStatus(report.id, "READ")));
+        if (report.status !== "READ" && !report.historical) {
+          actions.append(actionButton("Mark under review", () => setStatus(report.id, "READ")));
         }
-        actions.append(actionButton("Mark solved", () => setStatus(report.id, "RESOLVED")));
+        actions.append(actionButton("Resolve", () => setStatus(report.id, "RESOLVED")));
         const reject = actionButton("Reject", () => openReportRejectDialog(report));
         reject.classList.add("btn-danger");
         actions.append(reject);
       }
       if (report.status !== "NEW") {
-        actions.append(actionButton("Mark not solved", () => setStatus(report.id, "NEW")));
+        actions.append(actionButton("Reopen", () => setStatus(report.id, "NEW")));
       }
       row.append(actions);
       body.append(row);
@@ -361,6 +378,8 @@ export function initStudentReports() {
   });
   initReportRejectDialog();
   $("student-reports-filter").addEventListener("change", refreshStudentReports);
+  $("student-reports-category")?.addEventListener("change", refreshStudentReports);
+  $("student-reports-search")?.addEventListener("input", refreshStudentReports);
   $("student-reports-refresh").addEventListener("click", refreshStudentReports);
 }
 

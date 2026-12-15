@@ -98,18 +98,17 @@ class LibraryRequestControllerTest {
     }
 
     @Test
-    void teacherIssueRequestIsAccepted() {
+    void newIssueSubmissionIsRefusedWithProblemReportGuidance() {
         asUser("teacher@iiuc.ac.bd", "ROLE_TEACHER");
-        stubCurrentUser(5L);
-        stubInsertReturning(12L, Map.of("id", 12L, "userId", 5L, "status", "PENDING"));
-
-        var response = controller().submit(
-            new LibraryRequestController.CreateRequest("ISSUE",
-                "Catalogue search broken", "Search returns no results for ISBN",
-                null, null, null, null, null, null, "WEBSITE_BUG"),
-            authentication);
-
-        assertEquals("PENDING", response.getBody().get("status"));
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+            () -> controller().submit(
+                new LibraryRequestController.CreateRequest("ISSUE",
+                    "Catalogue search broken", "Search returns no results",
+                    null, null, null, null, null, null, "WEBSITE_BUG"),
+                authentication));
+        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        org.junit.jupiter.api.Assertions.assertTrue(
+            ex.getReason().contains("Problem Report"));
     }
 
     @Test
@@ -121,9 +120,9 @@ class LibraryRequestControllerTest {
             "rejectionReason", LibraryRequestController.AUTO_REJECT_REASON));
 
         var response = controller().submit(
-            new LibraryRequestController.CreateRequest("ISSUE",
+            new LibraryRequestController.CreateRequest("BOOK",
                 "Fuck this", "you bastard, fix it now",
-                null, null, null, null, null, null, "OTHER"),
+                "Some Author", null, null, null, null, null, null),
             authentication);
 
         assertEquals("AUTO_REJECTED", response.getBody().get("status"));

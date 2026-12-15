@@ -532,7 +532,7 @@
           <button type="submit" class="btn">Submit book request</button>
         </form>
         <p id="library-request-message" class="message" role="status"></p>
-        <h3>My Requests</h3>
+        <h3>My Book Requests</h3>
         <div class="form-grid">
           <label>Status<select id="my-requests-filter">
             <option value="" selected>All</option>
@@ -676,11 +676,25 @@
         <div class="form-grid">
           <label>Status<select id="student-reports-filter">
             <option value="" selected>All</option>
-            <option value="NEW">Not solved</option>
-            <option value="READ">Read</option>
-            <option value="RESOLVED">Solved</option>
+            <option value="NEW">Submitted</option>
+            <option value="READ">Under Review</option>
+            <option value="RESOLVED">Resolved</option>
             <option value="REJECTED">Rejected</option>
           </select></label>
+          <label>Category<select id="student-reports-category">
+            <option value="" selected>All categories</option>
+            <option value="BORROWING">Borrowing</option><option value="RETURN">Return</option>
+            <option value="RESERVATION">Reservation</option><option value="FINE_PAYMENT">Fine / payment</option>
+            <option value="CATALOGUE_ERROR">Catalogue errors</option>
+            <option value="MISSING_UNAVAILABLE_BOOK">Missing / unavailable books</option>
+            <option value="ERESOURCE_ACCESS">E-book / journal access</option>
+            <option value="ACCOUNT_PROFILE">Account / profile</option>
+            <option value="WEBSITE_BUG">Website bugs</option>
+            <option value="FACILITIES_SERVICE">Facilities / service</option>
+            <option value="SUGGESTION">Suggestions / feedback</option>
+            <option value="OTHER">Other</option>
+          </select></label>
+          <label>Search<input id="student-reports-search" type="search" placeholder="Subject, report, name or email"></label>
           <button id="student-reports-refresh" type="button" class="btn btn-secondary">Refresh</button>
         </div>
         <p id="student-reports-counts" class="message" role="status"></p>
@@ -701,7 +715,7 @@
       </section>
 
       <section id="view-request-management" class="catalogue view" aria-labelledby="request-management-title">
-        <div class="section-head"><div><h2 id="request-management-title">Book Request Management</h2><p class="view-sub">Book requests from students and teachers (older library issue requests are kept here for history). Approve, or reject with a reason the requester can see. Automatically rejected requests are kept separate.</p></div></div>
+        <div class="section-head"><div><h2 id="request-management-title">Book Request Management</h2><p class="view-sub">Book requests from students and teachers. Historical library issues are in Problem Reports. Approve, or reject with a reason the requester can see. Automatically rejected requests are kept separate.</p></div></div>
         <p id="req-admin-stats" class="message" role="status"></p>
         <div class="form-grid">
           <label>Status<select id="req-admin-status">
@@ -710,11 +724,6 @@
             <option value="APPROVED">Approved</option>
             <option value="REJECTED_BY_ADMIN">Rejected by Admin</option>
             <option value="AUTO_REJECTED">Automatically Rejected — Community Guidelines</option>
-          </select></label>
-          <label>Type<select id="req-admin-type">
-            <option value="" selected>All</option>
-            <option value="BOOK">New book requests</option>
-            <option value="ISSUE">Library issues (old)</option>
           </select></label>
           <label>Requester role<select id="req-admin-role">
             <option value="" selected>All</option>

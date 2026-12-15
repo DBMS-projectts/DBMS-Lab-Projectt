@@ -29,6 +29,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -193,8 +195,11 @@ public class StudentReportController {
     @GetMapping("/my")
     public List<Map<String, Object>> myReports(Authentication authentication) {
         Map<String, Object> user = currentUser(authentication);
-        return jdbc.queryForList(LIST_SQL + " WHERE r.user_id = ? ORDER BY r.created_at DESC, r.report_id DESC",
-            user.get("user_id"));
+        List<Map<String, Object>> all = new ArrayList<>(jdbc.queryForList(
+            LIST_SQL + " WHERE r.user_id = ?", user.get("user_id"))
+            .stream().map(StudentReportController::withSource).toList());
+        all.addAll(historicalIssues(user.get("user_id")));
+        return sorted(all);
     }
 
     /* ------------------------------------------------------------------ */
@@ -203,18 +208,105 @@ public class StudentReportController {
 
     @GetMapping
     public List<Map<String, Object>> inbox(
-            @RequestParam(required = false) String status) {
-        if (status == null || status.isBlank()) {
-            return jdbc.queryForList(LIST_SQL + " ORDER BY r.created_at DESC, r.report_id DESC");
-        }
-        String clean = status.strip().toUpperCase();
-        if (!STATUSES.contains(clean)) {
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) String q) {
+        String cleanStatus = status == null || status.isBlank() ? null
+            : status.strip().toUpperCase();
+        if (cleanStatus != null && !STATUSES.contains(cleanStatus)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                "Status must be NEW, READ, RESOLVED or REJECTED");
+                "Status must be NEW (Submitted), READ (Under Review), "
+                + "RESOLVED or REJECTED");
         }
-        return jdbc.queryForList(
-            LIST_SQL + " WHERE r.status = ? ORDER BY r.created_at DESC, r.report_id DESC", clean);
+        String cleanCategory = category == null || category.isBlank() ? null
+            : category.strip().toUpperCase();
+        if (cleanCategory != null && !CATEGORIES.contains(cleanCategory)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Choose a valid problem category");
+        }
+        String needle = q == null ? "" : q.strip().toLowerCase();
+        List<Map<String, Object>> all = new ArrayList<>(jdbc.queryForList(LIST_SQL)
+            .stream().map(StudentReportController::withSource).toList());
+        all.addAll(historicalIssues(null));
+        return sorted(all.stream()
+            .filter(r -> cleanStatus == null || cleanStatus.equals(r.get("status")))
+            .filter(r -> cleanCategory == null
+                || cleanCategory.equals(r.get("category")))
+            .filter(r -> needle.isEmpty() || contains(r, needle))
+            .toList());
     }
+
+    private static boolean contains(Map<String, Object> row, String needle) {
+        for (String key : List.of("subject", "body", "reporterName",
+                "reporterEmail", "category")) {
+            Object value = row.get(key);
+            if (value != null
+                    && String.valueOf(value).toLowerCase().contains(needle)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static Map<String, Object> withSource(Map<String, Object> row) {
+        Map<String, Object> view = new LinkedHashMap<>(row);
+        view.put("source", "PROBLEM_REPORT");
+        view.put("historical", false);
+        return view;
+    }
+
+    private static List<Map<String, Object>> sorted(
+            List<Map<String, Object>> rows) {
+        List<Map<String, Object>> copy = new ArrayList<>(rows);
+        copy.sort(Comparator.comparing(
+            (Map<String, Object> r) -> String.valueOf(r.get("createdAt")),
+            Comparator.reverseOrder()));
+        return copy;
+    }
+
+    /* Historical library-issue requests (pre-consolidation) surface here
+       as Problem Reports with negative ids, so no record is copied or
+       duplicated and ownership/history stay in library_requests. */
+    private List<Map<String, Object>> historicalIssues(Object userId) {
+        String sql = HISTORICAL_SQL + (userId == null ? "" : " AND r.user_id = ?");
+        List<Map<String, Object>> rows = userId == null
+            ? jdbc.queryForList(sql) : jdbc.queryForList(sql, userId);
+        return rows.stream().map(StudentReportController::historicalView).toList();
+    }
+
+    private static Map<String, Object> historicalView(Map<String, Object> row) {
+        Map<String, Object> view = new LinkedHashMap<>(row);
+        long requestId = ((Number) row.get("historicalRequestId")).longValue();
+        view.put("id", -requestId);
+        view.put("source", "HISTORICAL_ISSUE");
+        view.put("historical", true);
+        view.put("status", switch (String.valueOf(row.get("rawStatus"))) {
+            case "APPROVED" -> "RESOLVED";
+            case "REJECTED_BY_ADMIN", "AUTO_REJECTED" -> "REJECTED";
+            default -> "NEW";
+        });
+        view.remove("rawStatus");
+        return view;
+    }
+
+    private static final String HISTORICAL_SQL = """
+        SELECT r.request_id AS historicalRequestId, r.user_id AS userId,
+               r.member_id AS memberId, u.full_name AS reporterName,
+               u.email AS reporterEmail, r.title AS subject,
+               r.issue_category AS category, r.description AS body,
+               r.status AS rawStatus,
+               COALESCE(r.rejection_reason, r.public_rejection_reason)
+                   AS rejectionReason,
+               COALESCE(r.rejection_message, r.public_rejection_reason)
+                   AS rejectionMessage,
+               r.decided_at AS rejectedAt, r.decided_by AS rejectedBy,
+               r.created_at AS createdAt, r.updated_at AS updatedAt,
+               NULL AS attachmentFilename, NULL AS attachmentContentType,
+               NULL AS attachmentSize, FALSE AS hasAttachment
+        FROM library_requests r
+        JOIN users u ON u.user_id = r.user_id
+        WHERE r.request_type = 'ISSUE'
+        """;
 
     @GetMapping("/{id}")
     public Map<String, Object> get(@PathVariable long id, Authentication authentication) {
@@ -263,9 +355,12 @@ public class StudentReportController {
                 + "to reject a report");
         }
         Map<String, Object> existing = detail(id);
+        if (id < 0) {
+            return updateHistoricalStatus(-id, status, existing, authentication);
+        }
         if ("REJECTED".equals(existing.get("status")) && !status.equals("NEW")) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                "A rejected report can only be reopened with Mark not solved");
+                "A rejected report can only be reopened (back to Submitted)");
         }
         int updated = jdbc.update("""
             UPDATE student_reports
@@ -282,6 +377,68 @@ public class StudentReportController {
         return detail(id);
     }
 
+    private Map<String, Object> updateHistoricalStatus(
+            long requestId, String status, Map<String, Object> existing,
+            Authentication authentication) {
+        if (status.equals("READ")) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Historical issue reports have no Under Review state; "
+                + "resolve or reject them instead");
+        }
+        Map<String, Object> user = currentUser(authentication);
+        String previous = String.valueOf(existing.get("status"));
+        int updated;
+        String newRaw;
+        if (status.equals("RESOLVED")) {
+            newRaw = "APPROVED";
+            updated = jdbc.update("""
+                UPDATE library_requests SET status = 'APPROVED',
+                    decided_by = ?, decided_at = CURRENT_TIMESTAMP,
+                    public_rejection_reason = NULL, rejection_reason = NULL,
+                    rejection_message = NULL
+                WHERE request_id = ? AND request_type = 'ISSUE'
+                  AND status = 'PENDING'
+                """, user.get("user_id"), requestId);
+        } else { // NEW: reopen to Submitted/PENDING, clearing rejection
+            newRaw = "PENDING";
+            updated = jdbc.update("""
+                UPDATE library_requests SET status = 'PENDING',
+                    decided_by = NULL, decided_at = NULL,
+                    public_rejection_reason = NULL, rejection_reason = NULL,
+                    rejection_message = NULL
+                WHERE request_id = ? AND request_type = 'ISSUE'
+                  AND status IN ('APPROVED', 'REJECTED_BY_ADMIN', 'AUTO_REJECTED')
+                """, requestId);
+        }
+        if (updated == 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "This historical report (" + previous
+                + ") cannot move to " + status);
+        }
+        insertHistoricalHistory(requestId,
+            rawStatus(previous), newRaw, user.get("user_id"), null);
+        return detail(-requestId);
+    }
+
+    private static String rawStatus(String mapped) {
+        return switch (mapped) {
+            case "RESOLVED" -> "APPROVED";
+            case "REJECTED" -> "REJECTED_BY_ADMIN";
+            default -> "PENDING";
+        };
+    }
+
+    private void insertHistoricalHistory(long requestId, String previous,
+                                         String next, Object changedBy,
+                                         String publicReason) {
+        jdbc.update("""
+            INSERT INTO library_request_history
+                (request_id, previous_status, new_status, changed_by,
+                 public_reason, internal_note)
+            VALUES (?, ?, ?, ?, ?, NULL)
+            """, requestId, previous, next, changedBy, publicReason);
+    }
+
     @PostMapping("/{id}/reject")
     public Map<String, Object> reject(@PathVariable long id,
                                       @RequestBody RejectRequest request,
@@ -296,6 +453,24 @@ public class StudentReportController {
                 "Rejection message must be between 1 and 1000 characters");
         }
         Map<String, Object> user = currentUser(authentication);
+        if (id < 0) {
+            int updated = jdbc.update("""
+                UPDATE library_requests SET status = 'REJECTED_BY_ADMIN',
+                    decided_by = ?, decided_at = CURRENT_TIMESTAMP,
+                    public_rejection_reason = ?, rejection_reason = ?,
+                    rejection_message = ?
+                WHERE request_id = ? AND request_type = 'ISSUE'
+                  AND status = 'PENDING'
+                """, user.get("user_id"), message, reason, message, -id);
+            if (updated == 0) {
+                detail(id);
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Only a submitted historical report can be rejected");
+            }
+            insertHistoricalHistory(-id, "PENDING", "REJECTED_BY_ADMIN",
+                user.get("user_id"), message);
+            return detail(id);
+        }
         int updated = jdbc.update("""
             UPDATE student_reports
             SET status = 'REJECTED', rejection_reason = ?,
@@ -306,7 +481,7 @@ public class StudentReportController {
         if (updated == 0) {
             detail(id); // 404 when missing
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                "Only a not-solved or read report can be rejected");
+                "Only a submitted or under-review report can be rejected");
         }
         return detail(id);
     }
@@ -326,7 +501,7 @@ public class StudentReportController {
         Map<String, Object> report = detail(id);
         if (!Set.of("NEW", "READ").contains(String.valueOf(report.get("status")))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                "Only a not-solved or read report can be rejected");
+                "Only a submitted or under-review report can be rejected");
         }
         String reporterName = String.valueOf(
             report.getOrDefault("reporterName", "there"));
@@ -409,11 +584,20 @@ public class StudentReportController {
         """;
 
     private Map<String, Object> detail(long id) {
+        if (id < 0) {
+            List<Map<String, Object>> rows = jdbc.queryForList(
+                HISTORICAL_SQL + " AND r.request_id = ?", -id);
+            if (rows.isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+                    "Report not found");
+            }
+            return historicalView(rows.get(0));
+        }
         List<Map<String, Object>> rows = jdbc.queryForList(LIST_SQL + " WHERE r.report_id = ?", id);
         if (rows.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Report not found");
         }
-        return new LinkedHashMap<>(rows.get(0));
+        return withSource(rows.get(0));
     }
 
     private Map<String, Object> currentUser(Authentication authentication) {

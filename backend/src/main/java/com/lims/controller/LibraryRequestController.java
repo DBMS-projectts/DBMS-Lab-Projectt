@@ -30,9 +30,11 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Request &amp; Feedback: students and teachers request a new book or report
- * a library issue; staff review them in Request Management. Separate from
- * Student Reports ({@link StudentReportController}), which is unchanged.
+ * Book Requests: students and teachers request a new book; staff review
+ * them in Book Request Management. Library problems go to Problem
+ * Reports ({@link StudentReportController}); historical ISSUE rows stay
+ * readable/decidable by id for history, but are never listed here and
+ * new ISSUE submissions are refused with guidance.
  *
  * <p>Four distinct statuses everywhere, never combined: PENDING, APPROVED,
  * REJECTED_BY_ADMIN (staff rejected it, public reason required) and
@@ -106,8 +108,12 @@ public class LibraryRequestController {
             throw badRequest("Request details are required");
         }
         String type = clean(request.type()).toUpperCase();
-        if (!type.equals("BOOK") && !type.equals("ISSUE")) {
-            throw badRequest("Type must be BOOK (new book request) or ISSUE (library issue)");
+        if (type.equals("ISSUE")) {
+            throw badRequest("Library problems are handled in Problem "
+                + "Report — please submit it there instead");
+        }
+        if (!type.equals("BOOK")) {
+            throw badRequest("Type must be BOOK (new book request)");
         }
         String title = requireLength("Title", request.title(), 3, 200);
         String description = requireLength(
@@ -208,7 +214,7 @@ public class LibraryRequestController {
             Authentication authentication) {
         Map<String, Object> user = currentUser(authentication);
         StringBuilder sql = new StringBuilder(LIST_SQL)
-            .append(" WHERE r.user_id = ?");
+            .append(" WHERE r.user_id = ? AND r.request_type = 'BOOK'");
         List<Object> args = new ArrayList<>(List.of(user.get("user_id")));
         appendStatusFilter(sql, args, status);
         sql.append(" ORDER BY r.created_at DESC, r.request_id DESC");
@@ -274,16 +280,13 @@ public class LibraryRequestController {
             @RequestParam(required = false) String to,
             Authentication authentication) {
         requireStaff(authentication);
-        StringBuilder sql = new StringBuilder(LIST_SQL).append(" WHERE 1 = 1");
+        StringBuilder sql = new StringBuilder(LIST_SQL).append(" WHERE r.request_type = 'BOOK'");
         List<Object> args = new ArrayList<>();
         appendStatusFilter(sql, args, status);
-        if (type != null && !type.isBlank()) {
-            String cleanType = type.strip().toUpperCase();
-            if (!cleanType.equals("BOOK") && !cleanType.equals("ISSUE")) {
-                throw badRequest("Type must be BOOK or ISSUE");
-            }
-            sql.append(" AND r.request_type = ?");
-            args.add(cleanType);
+        if (type != null && !type.isBlank()
+                && !type.strip().equalsIgnoreCase("BOOK")) {
+            throw badRequest("Book Request Management lists BOOK "
+                + "requests only; historical issues are in Problem Reports");
         }
         if (role != null && !role.isBlank()) {
             sql.append(" AND UPPER(ro.role_name) = ?");
@@ -323,7 +326,7 @@ public class LibraryRequestController {
         Map<String, Object> counts = new LinkedHashMap<>();
         STATUSES.forEach(s -> counts.put(s, 0L));
         jdbc.queryForList("""
-            SELECT status, COUNT(*) AS total FROM library_requests GROUP BY status
+            SELECT status, COUNT(*) AS total FROM library_requests WHERE request_type = 'BOOK' GROUP BY status
             """).forEach(row -> counts.put(String.valueOf(row.get("status")),
                 ((Number) row.get("total")).longValue()));
         return counts;

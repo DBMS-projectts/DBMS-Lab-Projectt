@@ -164,10 +164,10 @@ async function loadNotifications(me) {
       title: "Borrow request pending", sub: (r.memberName || "Member") + " · " + (r.bookTitle || "") }));
     (reports || []).filter(r => (r.status || r.reportStatus) === "NEW").forEach(r => items.push({
       id: "rep-" + (r.id ?? r.reportId), href: "#/reports",
-      title: "New student report", sub: r.subject || r.title || "" }));
+      title: "New problem report", sub: r.subject || r.title || "" }));
     (libraryRequests || []).forEach(r => items.push({
       id: "libreq-" + r.id, href: "#/requests",
-      title: r.type === "BOOK" ? "New book request" : "New library issue",
+      title: "New book request",
       sub: (r.requesterName || "Member") + " · " + (r.title || "") }));
   } else {
     const [requests, loans, fines, libraryRequests, reports] = await Promise.all([
@@ -185,19 +185,21 @@ async function loadNotifications(me) {
         href: "#/loans", title: "Book due soon", sub: (l.bookTitle || "") + " · due " + (l.dueDate || "") });
     });
     (libraryRequests || []).forEach(r => {
-      const label = { PENDING: "Request submitted — waiting for admin review",
-        APPROVED: "Request approved",
-        REJECTED_BY_ADMIN: "Request rejected by admin",
-        AUTO_REJECTED: "Request automatically rejected" }[r.status];
+      const label = { PENDING: "Book request submitted — waiting for admin review",
+        APPROVED: "Book request approved",
+        REJECTED_BY_ADMIN: "Book request rejected by admin",
+        AUTO_REJECTED: "Book request automatically rejected" }[r.status];
       if (label) items.push({ id: "mylibreq-" + r.id + "-" + r.status,
         href: "#/requests", title: label,
         sub: (r.title || "") + (r.rejectionReason
           ? " · " + r.rejectionReason : "") });
     });
-    (reports || []).filter(r => r.status === "REJECTED").forEach(r => items.push({
-      id: "myreport-" + r.id + "-REJECTED", href: "#/report",
-      title: r.rejectionReason === "Community Guidelines"
-        ? "Report automatically rejected" : "Report rejected by admin",
+    (reports || []).filter(r => ["READ", "RESOLVED", "REJECTED"].includes(r.status)).forEach(r => items.push({
+      id: "myreport-" + r.id + "-" + r.status, href: "#/report",
+      title: r.status === "READ" ? "Problem report under review"
+        : r.status === "RESOLVED" ? "Problem report resolved"
+        : r.rejectionReason === "Community Guidelines"
+          ? "Problem report automatically rejected" : "Problem report rejected by admin",
       sub: (r.subject || "") + (r.rejectionReason
         ? " · " + r.rejectionReason : "") }));
     (fines || []).filter(f => ["UNPAID", "PARTIALLY_PAID"].includes(f.fineStatus || f.status))
