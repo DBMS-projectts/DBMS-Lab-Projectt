@@ -229,6 +229,53 @@ class LibraryRequestControllerTest {
     }
 
     @Test
+    void adminSearchFiltersByTitleAuthorNameAndEmail() {
+        asUser("admin@iiuc.ac.bd", "ROLE_ADMIN");
+        StringBuilder capturedSql = new StringBuilder();
+        java.util.concurrent.atomic.AtomicReference<Object[]> capturedArgs =
+            new java.util.concurrent.atomic.AtomicReference<>();
+        when(jdbc.queryForList(anyString(), any(Object[].class)))
+            .thenAnswer(invocation -> {
+                capturedSql.append(invocation.getArgument(0, String.class));
+                capturedArgs.set(invocation.getArgument(1));
+                return List.of(Map.of("id", 3L, "title", "TEST - Refactoring",
+                    "status", "PENDING"));
+            });
+
+        List<Map<String, Object>> result = controller().adminList(
+            null, null, null, "Refactoring", null, null, authentication);
+
+        assertEquals(1, result.size());
+        String sql = capturedSql.toString();
+        // Search must actually filter server-side on every searchable
+        // field, with the '!' LIKE escape used across the codebase.
+        org.junit.jupiter.api.Assertions.assertTrue(sql.contains("r.title LIKE ? ESCAPE '!'"));
+        org.junit.jupiter.api.Assertions.assertTrue(sql.contains("d.author LIKE ? ESCAPE '!'"));
+        org.junit.jupiter.api.Assertions.assertTrue(sql.contains("u.full_name LIKE ? ESCAPE '!'"));
+        org.junit.jupiter.api.Assertions.assertTrue(sql.contains("u.email LIKE ? ESCAPE '!'"));
+        assertEquals(5, capturedArgs.get().length);
+        for (Object arg : capturedArgs.get()) {
+            assertEquals("%Refactoring%", arg);
+        }
+    }
+
+    @Test
+    void adminSearchEscapesLikeWildcards() {
+        asUser("admin@iiuc.ac.bd", "ROLE_ADMIN");
+        java.util.concurrent.atomic.AtomicReference<Object[]> capturedArgs =
+            new java.util.concurrent.atomic.AtomicReference<>();
+        when(jdbc.queryForList(anyString(), any(Object[].class)))
+            .thenAnswer(invocation -> {
+                capturedArgs.set(invocation.getArgument(1));
+                return List.of();
+            });
+
+        controller().adminList("", "", "", "100%_x", "", "", authentication);
+
+        assertEquals("%100!%!_x%", capturedArgs.get()[0]);
+    }
+
+    @Test
     void memberHistoryHidesInternalNoteAndStaffNames() {
         asUser("student@ugrad.iiuc.ac.bd", "ROLE_STUDENT");
         when(jdbc.queryForList(contains("WHERE r.request_id"), any(Object[].class)))
