@@ -48,6 +48,12 @@ function syncCollectionFromHash() {
   if (nextCollection !== collection) {
     collection = nextCollection;
     activeCategory = "All";
+    /* A search typed against one collection must not filter the other:
+       switching to e-Resources with a catalogue query still in the box
+       opened it at 0 results. Start each collection unfiltered. */
+    const searchInput = $("search-input");
+    if (searchInput) searchInput.value = "";
+    clearAdvanced();
     changed = true;
   }
   if (collection === "eresources") {
@@ -76,6 +82,23 @@ function syncCollectionHeading() {
   if (booksLabel) setText(booksLabel, e ? "e-Resources in catalogue" : "Books in catalogue");
   const copiesLabel = $("home-stat-copies-label");
   if (copiesLabel) setText(copiesLabel, e ? "Available online" : "Copies available now");
+  /* Numbers must follow the labels immediately too: relabelling first
+     left the physical 1,002 / 2,064 sitting under e-Resource labels
+     until the async stats landed. Show this collection's cached
+     numbers at once, or a loading placeholder — never the other
+     collection's counts under this collection's labels. */
+  const cached = statsCache.get(collection);
+  if (cached) {
+    applyHeroStats(collection, cached);
+  } else {
+    setText($("hero-stats"), "");
+    ["home-stat-books", "home-stat-copies"].forEach(id => {
+      const node = $(id);
+      if (!node) return;
+      setText(node, "Loading\u2026");
+      node.classList.add("stat-loading");
+    });
+  }
 }
 
 function isEresource(book) {
@@ -227,6 +250,13 @@ async function renderHeroStats() {
     }
   }
   if (wanted !== collection) return;
+  applyHeroStats(wanted, stats);
+}
+
+/* Paint hero + stats-bar numbers for one collection. Called with the
+   cached stats the moment the collection switches, and again when the
+   fresh stats arrive, so labels and numbers always share a scope. */
+function applyHeroStats(wanted, stats) {
   const total = Number(stats.total_books ?? stats.totalBooks ?? 0);
   const available = Number(stats.available_copies ?? stats.availableCopies ?? 0);
   let text = wanted === "eresources"

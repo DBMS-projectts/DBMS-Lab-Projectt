@@ -58,6 +58,10 @@
   transition: opacity .45s var(--ease-out), transform .45s var(--ease-out);
 }
 .reveal.revealed { opacity: 1; transform: none; }
+/* Not-found must end fully visible even if a reveal class ever lands on
+   it: it renders inside a hidden view, where the scroll-reveal
+   intersection may never fire. */
+#view-not-found .catalogue { opacity: 1; transform: none; }
 
 /* Quiet ambient graphic in the catalogue hero. */
 .hero { position: relative; isolation: isolate; }
