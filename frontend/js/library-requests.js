@@ -156,8 +156,9 @@ export async function refreshMyRequests() {
     body.replaceChildren();
     $("my-requests-empty").hidden = requests.length > 0;
     body.closest(".table-scroll").hidden = requests.length === 0;
-    requests.forEach(request => {
+    requests.forEach((request, index) => {
       const row = el("tr");
+      row.style.setProperty("--row-delay", Math.min(index, 12) * 35 + "ms");
       row.append(el("td", null, "#" + request.id),
         el("td", "req-title", request.title),
         el("td", null, typeLabel(request)),
@@ -315,8 +316,9 @@ async function loadRequestManagement() {
     body.replaceChildren();
     $("req-admin-empty").hidden = requests.length > 0;
     body.closest(".table-scroll").hidden = requests.length === 0;
-    requests.forEach(request => {
+    requests.forEach((request, index) => {
       const row = el("tr");
+      row.style.setProperty("--row-delay", Math.min(index, 12) * 35 + "ms");
       const fromCell = el("td", "report-from");
       fromCell.append(el("strong", null, request.requesterName || "–"),
         el("span", "report-from-email",
