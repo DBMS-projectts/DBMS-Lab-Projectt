@@ -13,7 +13,13 @@
         if (e.isIntersecting) { e.target.classList.add('revealed'); io.unobserve(e.target); }
       });
     }, { threshold: 0.06 });
-    revealEls.forEach(function (el) { el.classList.add('reveal'); io.observe(el); });
+    revealEls.forEach(function (el) {
+      /* The not-found section starts inside a display:none view, so it
+         can sit at opacity 0 waiting for an intersection that already
+         happened off-screen. It must simply be visible when routed to. */
+      if (el.closest('#view-not-found')) return;
+      el.classList.add('reveal'); io.observe(el);
+    });
   }
 
 
