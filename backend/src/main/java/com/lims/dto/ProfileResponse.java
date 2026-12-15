@@ -11,6 +11,7 @@ public record ProfileResponse(
     String memberType,
     String membershipStatus,
     String semester,
+    String address,
     String avatarData
 ) {
 }
