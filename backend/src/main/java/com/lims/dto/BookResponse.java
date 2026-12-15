@@ -59,7 +59,7 @@ public record BookResponse(
             URI uri = URI.create(download);
             String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase(Locale.ROOT);
             String query = uri.getQuery() == null ? "" : uri.getQuery().toLowerCase(Locale.ROOT);
-            if (path.matches(".*\\.(pdf|epub|mobi|azw3|txt|rtf|doc|docx|odt|xls|xlsx|ppt|pptx|csv|zip)$")) return true;
+            if (path.matches(".*\\.(pdf|epub3?(\\.images)?|mobi|azw3|txt|rtf|doc|docx|odt|xls|xlsx|ppt|pptx|csv|zip)$")) return true;
             if (path.contains("/download/") || path.contains("/downloads/")
                     || path.contains("/fulltext/") || path.contains("/full-text/")
                     || path.contains("/bitstream/") || path.contains("/doi/pdf/")
