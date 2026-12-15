@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/layout.css?v=20261215-reqfix2">
-  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/components.css?v=20261215-azfix">
   <link rel="stylesheet" href="css/ai-chat.css">
   <link rel="stylesheet" href="css/motion.css?v=20261215-nostar">
   <link rel="stylesheet" href="css/home.css">
@@ -220,6 +220,17 @@
   <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="false"></div>
 
   <main id="main" class="container">
+    <div id="view-not-found" class="view view-off">
+      <section class="catalogue" aria-labelledby="not-found-title">
+        <div class="empty-state">
+          <h2 id="not-found-title">Page not found</h2>
+          <p>The page you asked for does not exist. Check the link, or go back to the catalogue.</p>
+          <a href="#/catalogue" class="btn btn-secondary">Book catalogue</a>
+          <a href="#/eresources" class="btn btn-secondary">e-Resources</a>
+        </div>
+      </section>
+    </div>
+
     <div id="view-catalogue" class="view">
       <section class="hero">
         <img class="hero-photo" src="assets/library-photo.svg" width="1440" height="810" alt="" aria-hidden="true" decoding="async">
@@ -810,7 +821,7 @@
     <div class="site-footer-base"><span>Library Information Management System · University DBMS Project</span><span>Read · Learn · Grow</span></div>
   </footer>
   <script src="js/runtime-config.js"></script>
-  <script type="module" src="js/main.js"></script>
+  <script type="module" src="js/main.js?v=20261215-azfix"></script>
   <script src="js/motion.js?v=20261215-nostar" defer></script>
   <script src="js/more-motion.js" defer></script>
   <script src="js/hero-slideshow.js" defer></script>

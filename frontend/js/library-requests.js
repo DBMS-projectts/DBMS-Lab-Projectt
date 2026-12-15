@@ -440,8 +440,12 @@ export function resetLibraryRequestViews() {
   $("book-request-form")?.reset();
   $("issue-request-form")?.reset();
   ["library-request-message", "my-requests-message", "req-admin-message",
-   "req-admin-decision-message", "req-admin-stats"].forEach(id =>
-    setText($(id), ""));
+   "req-admin-decision-message", "req-admin-stats"].forEach(id => {
+    /* The decision message node is rebuilt by the admin detail render
+       and may not exist at logout time; never throw during sign-out. */
+    const node = $(id);
+    if (node) setText(node, "");
+  });
   ["my-request-detail", "req-admin-detail", "req-admin-decision"].forEach(id => {
     const node = $(id);
     if (node) { node.hidden = true; node.replaceChildren(); }
