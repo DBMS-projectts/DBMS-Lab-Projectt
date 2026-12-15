@@ -242,6 +242,7 @@
 .copy-busy { color: var(--warn); font-weight: 700; }
 .tag { display: inline-block; background: var(--surface-tag); color: var(--tag-text); padding: 5px 8px; border-radius: 5px; font-size: var(--fs-xs); margin-bottom: 12px; }
 .load-more { display: block; margin: 22px auto 0; }
+.resource-unavailable { color: var(--text-faint); font-size: var(--fs-xs); font-style: italic; }
 
 /* ---- stats ------------------------------------------------------------ */
 .stat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }

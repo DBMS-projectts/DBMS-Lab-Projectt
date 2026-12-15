@@ -258,3 +258,10 @@ html[data-theme] .topbar { background: var(--header-bg); }
 @media (prefers-reduced-motion: reduce) {
   .home-stat strong.stat-loading { animation: none; }
 }
+
+/* Short viewports: keep the fixed Ask Library AI launcher clear of
+   table ACTION columns — smaller launcher, room to scroll past it. */
+@media (max-height: 600px) {
+  body > .ai-fab { padding: 10px 14px; font-size: 13px; }
+  .container { padding-bottom: 110px; }
+}
