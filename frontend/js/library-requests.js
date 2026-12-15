@@ -5,7 +5,7 @@
    Separate from Student Reports, which is unchanged. */
 import { api } from "./api.js";
 import { state, isStaff } from "./state.js";
-import { $, actionButton, confirmAction, el, setText, withBusy } from "./ui.js";
+import { $, actionButton, confirmAction, el, setText, showAutoRejectPopup, withBusy } from "./ui.js";
 
 export const REQUEST_STATUS_LABELS = {
   PENDING: "Waiting for admin review",
@@ -97,11 +97,18 @@ async function renderDetail(container, request, staff) {
   }
   container.append(facts);
 
-  if (request.rejectionReason) {
+  if (request.rejectionReason || request.rejectionMessage) {
     const reason = el("p", "req-rejection-reason");
     reason.append(el("strong", null, "Rejection reason: "),
-      document.createTextNode(request.rejectionReason));
+      document.createTextNode(request.rejectionReason || "Rejected"));
     container.append(reason);
+    if (request.rejectionMessage
+        && request.rejectionMessage !== request.rejectionReason) {
+      const message = el("p", "req-rejection-message");
+      message.append(el("strong", null, "Message: "),
+        document.createTextNode(request.rejectionMessage));
+      container.append(message);
+    }
   }
 
   container.append(el("h4", null, "History"));
@@ -131,7 +138,7 @@ async function renderDetail(container, request, staff) {
   } catch (error) {
     timeline.append(el("li", null, "History could not be loaded: " + error.message));
   }
-  container.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  container.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
 }
 
 /* ------------------------------------------------------------------ */
@@ -167,6 +174,10 @@ export async function refreshMyRequests() {
       status.append(statusBadge(request.status));
       if (request.rejectionReason) {
         status.append(el("span", "req-reason-inline", request.rejectionReason));
+      }
+      if (request.rejectionMessage
+          && request.rejectionMessage !== request.rejectionReason) {
+        status.append(el("span", "req-reason-inline", request.rejectionMessage));
       }
       const actions = el("td", "req-actions");
       actions.append(actionButton("View", () => {
@@ -205,13 +216,20 @@ function wireMemberForm(formId, buildPayload, successMessage) {
           method: "POST", body: JSON.stringify(buildPayload(data))
         });
         form.reset();
+        const autoRejected = created.status === "AUTO_REJECTED";
         setText($("library-request-message"),
-          created.status === "AUTO_REJECTED"
-            ? created.rejectionReason
+          autoRejected
+            ? (created.rejectionMessage || created.rejectionReason)
             : successMessage);
         mySelectedId = created.id;
         if ($("my-requests-filter")) $("my-requests-filter").value = "";
         await refreshMyRequests();
+        if (autoRejected) {
+          showAutoRejectPopup(
+            created.rejectionMessage || created.rejectionReason,
+            "Request #" + created.id + " was saved as Automatically Rejected. "
+              + "You can see it in My Requests below.");
+        }
       } catch (error) {
         setText($("library-request-message"),
           "Request could not be submitted: " + error.message);
@@ -346,6 +364,60 @@ async function loadRequestManagement() {
   }
 }
 
+function rejectionTemplate(preset, request) {
+  const name = request?.requesterName || "there";
+  const title = request?.title || "your request";
+  const opening = "Dear " + name + ", your request \"" + title
+    + "\" could not be approved";
+  const body = {
+    "Duplicate request": " because a similar request is already being processed. Please wait for the earlier request to be decided.",
+    "Book already available": " because this book is already available in the library catalogue. Please search the catalogue and borrow or reserve it.",
+    "Insufficient information": " because some required information is incomplete. Please submit a new request with full details.",
+    "Outside library scope": " because it is outside the scope of the library service. Please contact the library desk if you need guidance.",
+    "Not feasible at this time": " because it is not feasible at this time. You may submit the request again later.",
+    "Invalid request": " because the request is not valid for library action. Please check the details and submit a new request if needed.",
+    "Other": ". Please contact the library desk for more information."
+  }[preset] || ".";
+  return opening + body + " Thank you for using the IIUC Library.";
+}
+
+let rejectDirty = false;
+let rejectAiSeq = 0;
+
+async function loadRejectAiSuggestion(force) {
+  const preset = $("req-reject-preset")?.value;
+  if (!preset || !adminSelected) return;
+  const seq = ++rejectAiSeq;
+  const target = adminSelected;
+  const regenerate = $("req-reject-ai-regenerate");
+  if (regenerate) regenerate.disabled = true;
+  setText($("req-reject-ai-status"), "AI suggestion loading\u2026");
+  try {
+    const result = await api(
+      "/requests/" + target.id + "/rejection-message-suggestion", {
+        method: "POST", body: JSON.stringify({ preset }) });
+    if (seq !== rejectAiSeq || adminSelected !== target) return;
+    if (result?.message && (force || !rejectDirty)) {
+      $("req-reject-explanation").value = result.message;
+      rejectDirty = false;
+      setText($("req-reject-ai-status"), result.source === "AI"
+        ? "AI suggestion \u2014 you can edit it before rejecting."
+        : "Template message \u2014 AI unavailable right now. You can edit it.");
+    } else {
+      setText($("req-reject-ai-status"),
+        "AI suggestion ready \u2014 your edited message was kept.");
+    }
+  } catch (_) {
+    if (seq !== rejectAiSeq || adminSelected !== target) return;
+    setText($("req-reject-ai-status"),
+      "AI unavailable \u2014 template message kept. You can edit it.");
+  } finally {
+    if (seq === rejectAiSeq && adminSelected === target && regenerate) {
+      regenerate.disabled = !$("req-reject-preset")?.value;
+    }
+  }
+}
+
 async function selectAdminRequest(request) {
   adminSelected = request;
   await renderDetail($("req-admin-detail"), request, true);
@@ -357,6 +429,12 @@ async function selectAdminRequest(request) {
     $("req-reject-preset").value = ""; // admin must actively choose
     $("req-reject-explanation").value = "";
     $("req-internal-note").value = "";
+    rejectDirty = false;
+    rejectAiSeq++;
+    setText($("req-reject-ai-status"), "");
+    if ($("req-reject-ai-regenerate")) {
+      $("req-reject-ai-regenerate").disabled = true;
+    }
     setText($("req-admin-decision-message"), "");
   }
 }
@@ -370,24 +448,24 @@ async function decide(action) {
     payload = { internalNote };
   } else {
     const preset = $("req-reject-preset").value;
-    const explanation = $("req-reject-explanation").value.trim();
+    const message = $("req-reject-explanation").value.trim();
     if (!REJECT_PRESETS.includes(preset)) {
       setText($("req-admin-decision-message"),
         "Please select a rejection reason — the requester will see it.");
       $("req-reject-preset").focus();
       return;
     }
-    if (preset === "Other" && !explanation) {
+    if (!message) {
       setText($("req-admin-decision-message"),
-        "Please write the rejection reason — the requester will see it.");
+        "Please write the rejection message — the requester will see it.");
       $("req-reject-explanation").focus();
       return;
     }
-    payload = { preset, explanation, internalNote };
+    payload = { preset, message, internalNote };
   }
   const confirmed = await confirmAction(action === "approve"
     ? "Approve request #" + id + "? The requester will see it as Approved."
-    : "Reject request #" + id + "? The requester will see your rejection reason.",
+    : "Reject request #" + id + "? The requester will see your rejection reason and message.",
     action === "approve" ? "primary" : "danger");
   if (!confirmed) return;
   try {
@@ -418,6 +496,20 @@ function initAdminRequests() {
   $("req-admin-refresh")?.addEventListener("click", refreshRequestManagement);
   $("req-approve-button")?.addEventListener("click", () => decide("approve"));
   $("req-reject-button")?.addEventListener("click", () => decide("reject"));
+  $("req-reject-preset")?.addEventListener("change", () => {
+    const preset = $("req-reject-preset").value;
+    if (preset && adminSelected) {
+      $("req-reject-explanation").value =
+        rejectionTemplate(preset, adminSelected);
+      rejectDirty = false;
+      loadRejectAiSuggestion(false);
+    }
+  });
+  $("req-reject-explanation")?.addEventListener("input", () => {
+    rejectDirty = true;
+  });
+  $("req-reject-ai-regenerate")?.addEventListener("click",
+    () => loadRejectAiSuggestion(true));
 }
 
 export function initLibraryRequests() {
@@ -436,6 +528,8 @@ export function resetLibraryRequestViews() {
   adminSelected = null;
   myRequestsSeq++;
   adminListSeq++;
+  rejectAiSeq++;
+  rejectDirty = false;
   adminLoadQueued = false;
   $("book-request-form")?.reset();
   $("issue-request-form")?.reset();

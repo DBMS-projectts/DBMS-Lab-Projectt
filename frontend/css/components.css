@@ -345,6 +345,11 @@
 .report-status-not-solved { background: rgba(255, 179, 189, .14); color: var(--danger); }
 .report-status-read { background: rgba(245, 184, 75, .14); color: var(--warn); }
 .report-status-solved { background: rgba(101, 214, 160, .14); color: var(--ok); }
+.report-status-rejected { background: rgba(255, 179, 189, .18); color: var(--danger); border: 1px solid rgba(255, 179, 189, .35); }
+.report-rejection { display: block; max-width: 320px; }
+.auto-reject-dialog { max-width: min(520px, calc(100vw - 32px)); border-top: 6px solid var(--danger); }
+.auto-reject-dialog h2 { color: var(--danger); }
+.auto-reject-tracking { color: var(--text-muted); }
 .report-actions { min-width: 170px; }
 .report-actions .btn { margin: 0 6px 6px 0; }
 

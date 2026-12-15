@@ -145,6 +145,28 @@ export function confirmAction(message, variant = "danger") {
   });
 }
 
+/* Prominent popup when moderation auto-rejects a submission for
+   abusive/violent language. A toast/banner is too easy to miss: the
+   sender must clearly see that the message violated the Community
+   Guidelines and that it was saved as automatically rejected. */
+let autoRejectWired = false;
+export function showAutoRejectPopup(message, tracking) {
+  const dialog = $("auto-reject-dialog");
+  if (!dialog) return;
+  setText($("auto-reject-message"), message
+    || "Your message was automatically rejected because it contains "
+      + "abusive or violent language, which violates the library "
+      + "Community Guidelines. Please submit a new message in polite language.");
+  setText($("auto-reject-tracking"), tracking || "");
+  if (!autoRejectWired) {
+    autoRejectWired = true;
+    $("auto-reject-ok")?.addEventListener("click", () => closeDialog(dialog));
+    // Native <dialog> Escape fires "cancel" and closes; nothing to undo.
+  }
+  openDialog(dialog);
+  $("auto-reject-ok")?.focus();
+}
+
 export function downloadBlob(blob, filename) {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
