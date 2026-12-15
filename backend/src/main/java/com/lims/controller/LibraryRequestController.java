@@ -282,9 +282,9 @@ public class LibraryRequestController {
         }
         if (q != null && !q.isBlank()) {
             String like = "%" + escapeLike(q.strip()) + "%";
-            // ESCAPE '!' (not '\'): in a Java text block '\\' collapses to
-            // a single backslash, so MySQL saw ESCAPE '\' — an unterminated
-            // string and a SQL syntax error on every admin search.
+            // ESCAPE '!' matches BookRepository convention; backslash
+            // escaping through Java text block + MySQL string parsing is
+            // fragile and admin search failed live with a database error.
             sql.append("""
                  AND (r.title LIKE ? ESCAPE '!' OR r.description LIKE ? ESCAPE '!'
                       OR u.full_name LIKE ? ESCAPE '!' OR u.email LIKE ? ESCAPE '!'
