@@ -114,6 +114,28 @@ class QaBookAccessTest {
         assertNull(controller.getBook(7L).book().downloadUrl());
     }
 
+    @Test
+    void journalPortalIsAccessLinkNotDownload() {
+        String portal = "https://www.cambridge.org/core/journals";
+        BookResponse journal = new BookResponse(647L, "IIUC-J009",
+            "Cambridge University Press — Journals", "IIUC Subscription", 2026,
+            34L, "e-Journals", null, "Cambridge University Press", List.of(),
+            null, 1, 1, portal, portal);
+        assertTrue(journal.contentAvailable());
+        assertFalse(journal.downloadAvailable(),
+            "portal landing page downloads nothing");
+        assertFalse(BookResponse.isDirectDownloadUrl(portal,
+            "https://www.cambridge.org/core/journals/some-journal"));
+        assertTrue(BookResponse.isDirectDownloadUrl("https://example.test/read",
+            "https://example.test/files/frankenstein.epub"));
+        assertTrue(BookResponse.isDirectDownloadUrl("https://example.test/read",
+            "https://example.test/doi/pdf/10.1000/xyz"));
+        assertTrue(BookResponse.isDirectDownloadUrl(
+            "https://www.gutenberg.org/ebooks/84",
+            "https://www.gutenberg.org/ebooks/84.epub3.images"),
+            "Project Gutenberg EPUB download stays");
+    }
+
     private BookCopy copy(String status, String condition) {
         Book book = new Book();
         book.setId(3L);

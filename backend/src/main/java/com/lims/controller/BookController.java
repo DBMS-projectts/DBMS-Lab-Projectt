@@ -81,7 +81,7 @@ public class BookController {
         if (book.contentUrl() != null && !book.contentUrl().isBlank()) {
             links.put("contentUrl", book.contentUrl());
         }
-        if (book.downloadUrl() != null && !book.downloadUrl().isBlank()) {
+        if (BookResponse.isDirectDownloadUrl(book.contentUrl(), book.downloadUrl())) {
             links.put("downloadUrl", book.downloadUrl());
         }
         return links;
