@@ -287,6 +287,54 @@ class MemberServiceTest {
     }
 
     @Test
+    void deletePermanentlyRemovesMemberAndLoginWhenNoHistory() {
+        Member member = existingMember(55L);
+        when(members.findById(55L)).thenReturn(Optional.of(member));
+        when(jdbc.queryForObject(contains("student_import_batches"), eq(Long.class),
+            any(), any(), any(), any(), any(), any(), any(), any(),
+            any(), any(), any(), any(), any(), any())).thenReturn(0L);
+
+        service.deletePermanently(55L, "admin@iiuc.ac.bd");
+
+        verify(members).delete(member);
+        verify(users).delete(member.getUser());
+    }
+
+    @Test
+    void deletePermanentlyBlockedByHistory() {
+        Member member = existingMember(55L);
+        when(members.findById(55L)).thenReturn(Optional.of(member));
+        when(jdbc.queryForObject(contains("student_import_batches"), eq(Long.class),
+            any(), any(), any(), any(), any(), any(), any(), any(),
+            any(), any(), any(), any(), any(), any())).thenReturn(3L);
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+            () -> service.deletePermanently(55L, "admin@iiuc.ac.bd"));
+
+        assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
+        assertTrue(ex.getReason().contains("Deactivate"));
+        verify(members, never()).delete(any(Member.class));
+        verify(users, never()).delete(any(User.class));
+    }
+
+    @Test
+    void lifecycleBlockedForOwnAndStaffAccounts() {
+        Member member = existingMember(55L);
+        when(members.findById(55L)).thenReturn(Optional.of(member));
+        ResponseStatusException own = assertThrows(ResponseStatusException.class,
+            () -> service.deletePermanently(55L, "member@x.com"));
+        assertEquals(HttpStatus.CONFLICT, own.getStatusCode());
+
+        Role admin = new Role();
+        admin.setName("ADMIN");
+        member.getUser().setRole(admin);
+        ResponseStatusException staff = assertThrows(ResponseStatusException.class,
+            () -> service.deactivate(55L, "other@iiuc.ac.bd"));
+        assertEquals(HttpStatus.CONFLICT, staff.getStatusCode());
+        verify(members, never()).delete(any(Member.class));
+    }
+
+    @Test
     void importCsvRejectsEmptyFile() {
         MockMultipartFile file = new MockMultipartFile(
             "file", "empty.csv", "text/csv", new byte[0]);
