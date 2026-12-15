@@ -140,7 +140,10 @@ class QaBorrowRequestTest {
         Object[][] args = new Object[1][];
         when(jdbc.update(anyString(), any(Object[].class))).thenAnswer(invocation -> {
             sql[0] = invocation.getArgument(0);
-            args[0] = invocation.getArgument(1);
+            // JdbcTemplate.update(String, Object...) spreads varargs, so the
+            // bound values are arguments 1..n, not a single Object[] argument.
+            args[0] = java.util.Arrays.copyOfRange(invocation.getArguments(), 1,
+                invocation.getArguments().length);
             return 1;
         });
         var staff = new UsernamePasswordAuthenticationToken("admin@iiuc.ac.bd", null, List.of());
