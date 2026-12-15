@@ -36,7 +36,18 @@ class ModerationServiceTest {
     @Test
     void mildRudenessGoesToAdminQueueNotAutoReject() {
         assertFalse(moderation.check("Stupid system",
-            "This damn catalogue is useless, shala").flagged());
+            "This damn catalogue is useless").flagged());
+    }
+
+    @Test
+    void clearProfanityAndGaliAreAutoRejected() {
+        // Live-test regression: "bullshit" reached PENDING instead of
+        // AUTO_REJECTED because shit/bullshit were missing from the list.
+        assertTrue(moderation.check("TEST auto reject check",
+            "this is bullshit service").flagged());
+        assertTrue(moderation.check("shit", "bad service").flagged());
+        assertTrue(moderation.check("shala harami", "book nai keno").flagged());
+        assertTrue(moderation.check("শালা হারামি", "বই নাই কেন").flagged());
     }
 
     @Test

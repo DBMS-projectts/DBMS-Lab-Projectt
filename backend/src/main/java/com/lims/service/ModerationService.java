@@ -161,23 +161,28 @@ public class ModerationService {
     }
 
     /* ------------------------------------------------------------------ */
-    /* Strong abuse terms. Mild insults (stupid, idiot, damn, shala,       */
-    /* গাধা, "bal") are intentionally absent: they go to the admin queue   */
-    /* as PENDING instead of being auto-rejected.                          */
+    /* Strong abuse terms. Mild insults (stupid, idiot, damn, গাধা) are   */
+    /* intentionally absent: they go to the admin queue as PENDING        */
+    /* instead of being auto-rejected. Clear gali / profanity (shit,      */
+    /* bullshit, shala, harami, ...) IS auto-rejected, per library rule.  */
     /* ------------------------------------------------------------------ */
 
     private static final Set<String> STRONG_ABUSE = Set.of(
         // English
-        "fuck", "fucking", "fucker", "motherfucker", "bitch", "bastard",
-        "asshole", "cunt", "whore", "slut", "dickhead", "pussy",
-        "nigger", "nigga", "faggot", "retard",
+        "fuck", "fucking", "fucked", "fucker", "fuckoff", "motherfucker",
+        "motherfucking", "shit", "bullshit", "shitty", "bitch", "bitches",
+        "bastard", "bastards", "asshole", "assholes", "arsehole", "cunt",
+        "cunts", "whore", "whores", "slut", "sluts", "dick", "dickhead",
+        "pussy", "prick", "wanker", "nigger", "nigga", "faggot", "retard",
         // Banglish (Roman Bengali)
         "khanki", "khankir", "magi", "magir", "chudi", "chudir", "choda",
-        "chodar", "baler", "haramjada", "haramzadi", "kuttar", "shuorer",
-        "shuyorer", "beshya", "randi",
+        "chodar", "chodna", "baler", "haramjada", "haramzadi", "harami",
+        "shala", "kutta", "kuttar", "shuor", "shuorer", "shuyorer",
+        "beshya", "randi",
         // Bangla script
         "খানকি", "খানকির", "মাগী", "মাগির", "চুদি", "চুদির", "চোদা",
-        "হারামজাদা", "হারামজাদি", "কুত্তার", "শুয়োরের", "বেশ্যা", "রান্ডি");
+        "চোদনা", "হারামজাদা", "হারামজাদি", "হারামি", "শালা", "কুত্তা",
+        "কুত্তার", "শুয়োর", "শুয়োরের", "বেশ্যা", "রান্ডি");
 
     /** STRONG_ABUSE with repeated letters fully collapsed, matching how
      *  submitted tokens are compared ("asshole" and "assshole" both

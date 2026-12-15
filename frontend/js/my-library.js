@@ -195,7 +195,7 @@ async function refreshMyLibrary() {
     ]));
     fillMemberTable("my-requests-body", "requests-empty", requestRows || [], request => {
       const row = textRow([request.bookTitle || ("Book #" + request.bookId),
-        orDash(request.requestedAt), request.status]);
+        formatDay(request.requestedAt), request.status]);
       const cell = document.createElement("td");
       if (request.status === "PENDING") cell.append(actionButton("Cancel", () => cancelBorrowRequest(request.id)));
       row.append(cell); return row;
@@ -203,7 +203,7 @@ async function refreshMyLibrary() {
     fillMemberTable("my-reservations-body", "reservations-empty", reservations, reservation => {
       const row = textRow([
         reservation.bookTitle || ("Book #" + reservation.bookId),
-        orDash(reservation.reservationDate), reservation.status
+        formatDay(reservation.reservationDate), reservation.status
       ]);
       const cell = document.createElement("td");
       if (reservation.status === "PENDING") {

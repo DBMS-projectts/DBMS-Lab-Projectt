@@ -151,6 +151,18 @@ footer { text-align: center; border-top: 1px solid var(--line); padding: 25px; c
 @media (max-width: 1180px) {
   .topbar { padding: 0 16px; gap: 10px; }
   .brand small { display: none; }
+  /* Signed-in nav (8 items) + theme/bell/chip overflowed at ~1104px and
+     items overlapped. Nav now shrinks and scrolls horizontally instead
+     of colliding with the brand or the topbar side. */
+  .brand { flex: none; }
+  .app-nav {
+    overflow-x: auto; overflow-y: hidden; justify-content: flex-start;
+    scrollbar-width: none;
+  }
+  .app-nav::-webkit-scrollbar { display: none; }
+  .app-nav .nav-dropdown { position: static; }
+  .app-nav .nav-submenu { position: fixed; top: 66px; left: 16px; }
+  .topbar-side { gap: 8px; flex: none; }
   .app-nav a { font-size: 12px; padding: 7px 7px; }
   .user-chip { max-width: 160px; }
 }

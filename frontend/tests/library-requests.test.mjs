@@ -27,3 +27,18 @@ test("four statuses stay distinct in UI code", () => {
   assert.doesNotMatch(js, /sparkle|twinkle|btn-stars/i);
   assert.doesNotMatch(read("../css/library-requests.css"), /sparkle|twinkle/i);
 });
+
+test("live-test bug regressions stay fixed", () => {
+  const html = read("../index.html");
+  const js = read("../js/library-requests.js");
+  // B2: My Requests tbody id must not duplicate the borrow-requests id.
+  assert.equal(html.match(/id="my-requests-body"/g).length, 1);
+  assert.ok(html.includes('id="my-library-requests-body"'));
+  assert.ok(js.includes('$("my-library-requests-body")'));
+  // B7: no preselected rejection reason; approve confirm is primary.
+  assert.ok(html.includes('<option value="" selected>Select a reason</option>'));
+  assert.match(js, /"primary"/);
+  // B5: logout reset is wired.
+  assert.match(js, /resetLibraryRequestViews/);
+  assert.match(read("../js/main.js"), /resetLibraryRequestViews/);
+});

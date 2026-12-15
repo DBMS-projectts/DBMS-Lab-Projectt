@@ -3,9 +3,10 @@
 import { initAiChat } from "./ai-chat.js";
 import { initAuth } from "./auth.js";
 import { initBookAdmin, refreshBookAdmin } from "./book-admin.js";
-import { initCatalogue, loadBooks } from "./catalogue.js";
+import { initCatalogue, loadBooks, resetCatalogueSearch } from "./catalogue.js";
 import { initCirculation, refreshCirculation } from "./circulation.js";
-import { initLibraryRequests, refreshLibraryRequestViews } from "./library-requests.js";
+import { initLibraryRequests, refreshLibraryRequestViews, resetLibraryRequestViews } from "./library-requests.js";
+import { state } from "./state.js";
 import { initMyLibrary, refreshMyLibrary } from "./my-library.js";
 import { refreshDashboard } from "./dashboard.js";
 import { on } from "./events.js";
@@ -31,7 +32,10 @@ export async function start() {
   initStudentReports();
   initLibraryRequests();
   initAiChat();
-  on("auth:changed", refreshAll);
+  on("auth:changed", () => {
+    if (!state.me) { resetLibraryRequestViews(); resetCatalogueSearch(); }
+    refreshAll();
+  });
   on("catalogue:reload", loadBooks);
   await initAuth();          // emits auth:changed, which triggers the first refreshAll()
 }
