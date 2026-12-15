@@ -3,7 +3,7 @@
 -- ============================================================================
 -- Run this ONE file on a MySQL 8 server and the complete lims_db database
 -- is created: base schema, seed/demo data, views, stored procedures,
--- triggers and migrations 002-022 (014-016, 018 and 020 are folded into
+-- triggers and migrations 002-023 (014-016, 018, 020 and 023 are folded into
 -- the parts below; 019's BBA full form is already in the seeded
 -- departments; 021 borrow_requests is the final part), in order.
 --
@@ -52,6 +52,7 @@ CREATE TABLE users (
   password_hash VARCHAR(255) NOT NULL,
   phone VARCHAR(25),
   semester VARCHAR(30),
+  address VARCHAR(255),
   avatar_data MEDIUMTEXT,
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,

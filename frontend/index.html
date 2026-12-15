@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/layout.css?v=20261215-reqfix2">
-  <link rel="stylesheet" href="css/components.css?v=20261215-azpolish">
+  <link rel="stylesheet" href="css/components.css?v=20261215-profile">
   <link rel="stylesheet" href="css/ai-chat.css">
   <link rel="stylesheet" href="css/motion.css?v=20261215-azfix2">
   <link rel="stylesheet" href="css/home.css">
@@ -514,11 +514,13 @@
               <span id="profile-status" class="profile-badge profile-badge-status"></span>
             </div>
             <p class="profile-member-line">Library member ID <strong id="profile-member">—</strong></p>
+            <p class="profile-member-line" id="profile-address-line" hidden></p>
           </div>
           <div class="profile-photo-actions">
             <button id="profile-photo-button" type="button" class="btn btn-secondary btn-sm">Change photo</button>
             <button id="profile-photo-remove" type="button" class="btn btn-ghost btn-sm">Remove</button>
-            <input id="profile-photo-input" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+            <input id="profile-photo-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/avif,.heic,.heif" hidden>
+            <p class="profile-photo-hint">JPG, PNG or WEBP · up to 10 MB</p>
           </div>
         </div>
       </section>
@@ -546,6 +548,7 @@
             <label>Full name<input name="fullName" autocomplete="name" required maxlength="120" placeholder="Enter your full name"></label>
             <label>Phone number<input name="phone" type="tel" autocomplete="tel" maxlength="25" placeholder="e.g. 01XXXXXXXXX"></label>
             <label class="profile-semester-field">Semester / academic term<input name="semester" maxlength="30" placeholder="e.g. 4th semester · Fall 2026"></label>
+            <label class="profile-address-field">Address<textarea name="address" autocomplete="street-address" maxlength="255" rows="2" placeholder="Where you live — house/road, area, city"></textarea></label>
           </div>
           <div class="profile-form-footer">
             <p class="profile-form-note">Your university email and account role are managed by the library system.</p>
@@ -821,7 +824,7 @@
     <div class="site-footer-base"><span>Library Information Management System · University DBMS Project</span><span>Read · Learn · Grow</span></div>
   </footer>
   <script src="js/runtime-config.js"></script>
-  <script type="module" src="js/main.js?v=20261215-azfix2"></script>
+  <script type="module" src="js/main.js?v=20261215-profile"></script>
   <script src="js/motion.js?v=20261215-azfix2" defer></script>
   <script src="js/more-motion.js" defer></script>
   <script src="js/hero-slideshow.js" defer></script>

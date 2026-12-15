@@ -269,8 +269,15 @@ public class AuthController {
         user.setPhone(request.phone() == null ? null : request.phone().trim());
         user.setSemester(request.semester() == null || request.semester().isBlank()
             ? null : request.semester().trim());
+        user.setAddress(request.address() == null || request.address().isBlank()
+            ? null : request.address().trim());
         if (request.avatarData() != null) {
-            user.setAvatarData(request.avatarData().isBlank() ? null : request.avatarData());
+            String avatar = request.avatarData().trim();
+            if (!avatar.isEmpty() && !isSupportedAvatarDataUrl(avatar)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Profile photo must be a JPG, PNG or WEBP image");
+            }
+            user.setAvatarData(avatar.isEmpty() ? null : avatar);
         }
         user = users.save(user);
         Member member = members.findByUser(user).orElse(null);
@@ -307,7 +314,16 @@ public class AuthController {
             member == null ? null : member.getMemberType().getTypeName(),
             member == null ? null : member.getStatus(),
             user.getSemester(),
+            user.getAddress(),
             user.getAvatarData()
         );
+    }
+
+    /* The browser resizes the photo to a small JPEG data URL; only image
+       data URLs may be stored, never arbitrary text. */
+    private static boolean isSupportedAvatarDataUrl(String value) {
+        return value.startsWith("data:image/jpeg;base64,")
+            || value.startsWith("data:image/png;base64,")
+            || value.startsWith("data:image/webp;base64,");
     }
 }

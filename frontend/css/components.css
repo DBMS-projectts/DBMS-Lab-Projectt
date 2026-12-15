@@ -409,7 +409,8 @@
 .profile-badge-status { background: rgba(54, 190, 132, .10); color: var(--ok); }
 .profile-member-line { margin: 12px 0 0; color: var(--text-dim); font-size: var(--fs-xs); }
 .profile-member-line strong { color: var(--text); }
-.profile-photo-actions { display: flex; gap: 8px; flex-wrap: wrap; align-self: flex-end; }
+.profile-photo-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; align-self: flex-end; }
+.profile-photo-hint { flex-basis: 100%; margin: 0; color: var(--text-faint); font-size: 11px; }
 .btn-ghost { background: transparent; border: 1px solid var(--line-card); color: var(--text-soft); }
 .btn-ghost:hover { background: var(--surface-hover); color: var(--text); }
 .profile-activity { margin-top: 30px; }
@@ -426,8 +427,10 @@
 .profile-form { max-width: none; }
 .profile-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .profile-form-grid label { display: grid; gap: 7px; color: var(--text-muted); font-size: var(--fs-xs); font-weight: 700; }
-.profile-form-grid input { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line-input); border-radius: var(--radius); background: var(--surface-input); color: var(--text); }
+.profile-form-grid input, .profile-form-grid textarea { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line-input); border-radius: var(--radius); background: var(--surface-input); color: var(--text); font: inherit; }
+.profile-form-grid textarea { resize: vertical; }
 .profile-semester-field { grid-column: 1 / -1; max-width: calc(50% - 8px); }
+.profile-address-field { grid-column: 1 / -1; }
 .profile-form-footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 20px; padding-top: 17px; border-top: 1px solid var(--line); }
 .profile-form-note { margin: 0; color: var(--text-faint); font-size: var(--fs-xs); }
 #profile-message { margin-top: 12px; }
