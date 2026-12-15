@@ -138,13 +138,21 @@ async function renderDetail(container, request, staff) {
 /* Student / teacher: submit + My Requests                             */
 /* ------------------------------------------------------------------ */
 
+let myRequestsSeq = 0;
+let mySelectedId = null;
+
 export async function refreshMyRequests() {
   if (!state.me || isStaff()) return;
+  const seq = ++myRequestsSeq;
   const filter = $("my-requests-filter")?.value || "";
   try {
     const requests = await api("/requests/my"
       + (filter ? "?status=" + encodeURIComponent(filter) : ""));
-    const body = $("my-requests-body");
+    if (seq !== myRequestsSeq) return; // a newer refresh superseded this one
+    // NOTE: id is my-library-requests-body, NOT my-requests-body — that id
+    // already belongs to the borrow-requests table in Reservations, and a
+    // duplicate id made rows render into the hidden table (headers only).
+    const body = $("my-library-requests-body");
     body.replaceChildren();
     $("my-requests-empty").hidden = requests.length > 0;
     body.closest(".table-scroll").hidden = requests.length === 0;
@@ -160,13 +168,23 @@ export async function refreshMyRequests() {
         status.append(el("span", "req-reason-inline", request.rejectionReason));
       }
       const actions = el("td", "req-actions");
-      actions.append(actionButton("View", () =>
-        renderDetail($("my-request-detail"), request, false)));
+      actions.append(actionButton("View", () => {
+        mySelectedId = request.id;
+        renderDetail($("my-request-detail"), request, false);
+      }));
       row.append(status, actions);
       body.append(row);
     });
     setText($("my-requests-message"), "");
+    // Keep an open detail in sync with admin decisions on Refresh;
+    // close it if the request no longer matches the list.
+    if (mySelectedId != null) {
+      const fresh = requests.find(r => r.id === mySelectedId);
+      if (fresh) await renderDetail($("my-request-detail"), fresh, false);
+      else { mySelectedId = null; $("my-request-detail").hidden = true; }
+    }
   } catch (error) {
+    if (seq !== myRequestsSeq) return;
     setText($("my-requests-message"),
       "Could not load your requests: " + error.message
       + " If this keeps happening, the library team may need to finish "
@@ -190,8 +208,9 @@ function wireMemberForm(formId, buildPayload, successMessage) {
           created.status === "AUTO_REJECTED"
             ? created.rejectionReason
             : successMessage);
+        mySelectedId = created.id;
+        if ($("my-requests-filter")) $("my-requests-filter").value = "";
         await refreshMyRequests();
-        await renderDetail($("my-request-detail"), created, false);
       } catch (error) {
         setText($("library-request-message"),
           "Request could not be submitted: " + error.message);
@@ -211,8 +230,8 @@ function initMemberRequests() {
     $("book-request-form").hidden = !book;
     $("issue-request-form").hidden = book;
   };
-  bookTab.addEventListener("click", () => select("book"));
-  issueTab.addEventListener("click", () => select("issue"));
+  bookTab.addEventListener("click", () => { setText($("library-request-message"), ""); select("book"); });
+  issueTab.addEventListener("click", () => { setText($("library-request-message"), ""); select("issue"); });
   select("book");
 
   wireMemberForm("book-request-form", data => ({
@@ -236,9 +255,11 @@ function initMemberRequests() {
 /* ------------------------------------------------------------------ */
 
 let adminSelected = null;
+let adminListSeq = 0;
 
 export async function refreshRequestManagement() {
   if (!state.me || !isStaff()) return;
+  const seq = ++adminListSeq;
   const params = new URLSearchParams();
   const status = $("req-admin-status")?.value || "";
   const type = $("req-admin-type")?.value || "";
@@ -257,6 +278,7 @@ export async function refreshRequestManagement() {
       api("/requests" + (params.size ? "?" + params : "")),
       api("/requests/stats").catch(() => null)
     ]);
+    if (seq !== adminListSeq) return; // stale search/refresh response
     if (stats) {
       setText($("req-admin-stats"),
         (stats.PENDING || 0) + " waiting for review · "
@@ -287,6 +309,7 @@ export async function refreshRequestManagement() {
     });
     setText($("req-admin-message"), "");
   } catch (error) {
+    if (seq !== adminListSeq) return;
     setText($("req-admin-message"),
       "Could not load requests: " + error.message
       + " If this keeps happening, migration 022 may not have been run "
@@ -302,7 +325,7 @@ async function selectAdminRequest(request) {
   if (request.status === "PENDING") {
     setText($("req-admin-decision-title"),
       "Decide request #" + request.id + " — " + request.title);
-    $("req-reject-preset").value = REJECT_PRESETS[0];
+    $("req-reject-preset").value = ""; // admin must actively choose
     $("req-reject-explanation").value = "";
     $("req-internal-note").value = "";
     setText($("req-admin-decision-message"), "");
@@ -319,6 +342,12 @@ async function decide(action) {
   } else {
     const preset = $("req-reject-preset").value;
     const explanation = $("req-reject-explanation").value.trim();
+    if (!REJECT_PRESETS.includes(preset)) {
+      setText($("req-admin-decision-message"),
+        "Please select a rejection reason — the requester will see it.");
+      $("req-reject-preset").focus();
+      return;
+    }
     if (preset === "Other" && !explanation) {
       setText($("req-admin-decision-message"),
         "Please write the rejection reason — the requester will see it.");
@@ -329,13 +358,17 @@ async function decide(action) {
   }
   const confirmed = await confirmAction(action === "approve"
     ? "Approve request #" + id + "? The requester will see it as Approved."
-    : "Reject request #" + id + "? The requester will see your rejection reason.");
+    : "Reject request #" + id + "? The requester will see your rejection reason.",
+    action === "approve" ? "primary" : "danger");
   if (!confirmed) return;
   try {
     const updated = await api("/requests/" + id + "/" + action, {
       method: "PATCH", body: JSON.stringify(payload)
     });
     setText($("req-admin-decision-message"), "");
+    // Hide Decide immediately: the request is decided, its buttons must
+    // not stay enabled while the list refreshes.
+    $("req-admin-decision").hidden = true;
     await refreshRequestManagement();
     await selectAdminRequest(updated);
   } catch (error) {
@@ -365,4 +398,32 @@ export function initLibraryRequests() {
 
 export async function refreshLibraryRequestViews() {
   await Promise.allSettled([refreshMyRequests(), refreshRequestManagement()]);
+}
+
+/* Logout / account switch: no form text, banner, detail or selection from
+   the previous session may leak into the next one. */
+export function resetLibraryRequestViews() {
+  mySelectedId = null;
+  adminSelected = null;
+  myRequestsSeq++;
+  adminListSeq++;
+  $("book-request-form")?.reset();
+  $("issue-request-form")?.reset();
+  ["library-request-message", "my-requests-message", "req-admin-message",
+   "req-admin-decision-message", "req-admin-stats"].forEach(id =>
+    setText($(id), ""));
+  ["my-request-detail", "req-admin-detail", "req-admin-decision"].forEach(id => {
+    const node = $(id);
+    if (node) { node.hidden = true; node.replaceChildren(); }
+  });
+  const myBody = $("my-library-requests-body");
+  if (myBody) myBody.replaceChildren();
+  const adminBody = $("req-admin-body");
+  if (adminBody) adminBody.replaceChildren();
+  if ($("my-requests-filter")) $("my-requests-filter").value = "";
+  ["req-admin-status", "req-admin-type", "req-admin-role",
+   "req-admin-search", "req-admin-from", "req-admin-to"].forEach(id => {
+    if ($(id)) $(id).value = "";
+  });
+  $("request-tab-book")?.click();
 }

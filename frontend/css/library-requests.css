@@ -96,6 +96,19 @@
   margin-top: .8rem;
 }
 
+/* Polish: filter/refresh controls were full-width oversized; the first
+   form label sat clipped under the tab row. Scoped to request views. */
+#view-library-requests .form-grid,
+#view-request-management .form-grid { align-items: end; }
+#my-requests-refresh, #req-admin-refresh {
+  width: auto; justify-self: start; padding: 9px 18px;
+}
+#view-library-requests form.form-grid { margin-top: .9rem; }
+@media (max-height: 560px) {
+  /* Small-height screens: keep Ask Library AI clear of table actions. */
+  .ai-fab { bottom: 10px; right: 10px; padding: 10px 14px; font-size: 13px; }
+}
+
 @media (max-width: 640px) {
   .req-facts { grid-template-columns: 1fr; gap: .15rem; }
   .req-facts dd { margin-bottom: .45rem; }

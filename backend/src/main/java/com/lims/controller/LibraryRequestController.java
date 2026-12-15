@@ -282,10 +282,13 @@ public class LibraryRequestController {
         }
         if (q != null && !q.isBlank()) {
             String like = "%" + escapeLike(q.strip()) + "%";
+            // ESCAPE '!' matches BookRepository convention; backslash
+            // escaping through Java text block + MySQL string parsing is
+            // fragile and admin search failed live with a database error.
             sql.append("""
-                 AND (r.title LIKE ? ESCAPE '\\\\' OR r.description LIKE ? ESCAPE '\\\\'
-                      OR u.full_name LIKE ? ESCAPE '\\\\' OR u.email LIKE ? ESCAPE '\\\\'
-                      OR d.author LIKE ? ESCAPE '\\\\')""");
+                 AND (r.title LIKE ? ESCAPE '!' OR r.description LIKE ? ESCAPE '!'
+                      OR u.full_name LIKE ? ESCAPE '!' OR u.email LIKE ? ESCAPE '!'
+                      OR d.author LIKE ? ESCAPE '!')""");
             args.addAll(List.of(like, like, like, like, like));
         }
         if (from != null && !from.isBlank()) {
@@ -506,7 +509,7 @@ public class LibraryRequestController {
     }
 
     private static String escapeLike(String value) {
-        return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+        return value.replace("!", "!!").replace("%", "!%").replace("_", "!_");
     }
 
     private static ResponseStatusException badRequest(String message) {

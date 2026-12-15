@@ -119,10 +119,13 @@ export function showToast(message) {
 let confirmResolver = null;
 let confirmWired = false;
 
-export function confirmAction(message) {
+export function confirmAction(message, variant = "danger") {
   const dialog = $("confirm-dialog");
   if (!dialog) return Promise.resolve(window.confirm(message));
   setText($("confirm-message"), message);
+  // Positive confirmations (e.g. Approve) get the primary/emerald style;
+  // destructive ones keep the red danger style.
+  $("confirm-yes")?.classList.toggle("btn-danger-solid", variant !== "primary");
   if (!confirmWired) {
     confirmWired = true;
     const settle = value => {

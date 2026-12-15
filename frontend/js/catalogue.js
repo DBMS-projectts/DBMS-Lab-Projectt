@@ -750,6 +750,13 @@ async function deleteBook(book) {
   } catch (error) { setText($("message"), "Delete failed: " + error.message); }
 }
 
+/* Logout: don't carry the previous session's search/filter into the next. */
+export function resetCatalogueSearch() {
+  clearAdvanced();
+  if ($("search-input")) $("search-input").value = "";
+  activeCategory = "All";
+}
+
 export function initCatalogue() {
   $("book-dialog-close")?.addEventListener("click", () => closeDialog($("book-dialog")));
   window.addEventListener("hashchange", () => {

@@ -19,7 +19,7 @@
   <meta name="twitter:card" content="summary">
   <link rel="stylesheet" href="css/tokens.css">
   <link rel="stylesheet" href="css/base.css">
-  <link rel="stylesheet" href="css/layout.css?v=20261215-nostar">
+  <link rel="stylesheet" href="css/layout.css?v=20261215-reqfix">
   <link rel="stylesheet" href="css/components.css">
   <link rel="stylesheet" href="css/ai-chat.css">
   <link rel="stylesheet" href="css/motion.css?v=20261215-nostar">
@@ -31,7 +31,7 @@
   <link rel="stylesheet" href="css/more-motion.css">
   <link rel="stylesheet" href="css/hero-slideshow.css">
   <link rel="stylesheet" href="css/mobile-fix.css?v=20261215-nostar">
-  <link rel="stylesheet" href="css/library-requests.css">
+  <link rel="stylesheet" href="css/library-requests.css?v=20261215-reqfix">
   <script src="js/theme.js"></script>
 </head>
 <body>
@@ -472,7 +472,7 @@
           <button id="my-requests-refresh" type="button" class="btn btn-secondary">Refresh</button>
         </div>
         <p id="my-requests-message" class="message" role="status"></p>
-        <div class="table-scroll"><table class="data-table"><caption class="sr-only">Your book requests and issue reports</caption><thead><tr><th scope="col">ID</th><th scope="col">Title</th><th scope="col">Type</th><th scope="col">Submitted</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody id="my-requests-body"></tbody></table></div>
+        <div class="table-scroll"><table class="data-table"><caption class="sr-only">Your book requests and issue reports</caption><thead><tr><th scope="col">ID</th><th scope="col">Title</th><th scope="col">Type</th><th scope="col">Submitted</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody id="my-library-requests-body"></tbody></table></div>
         <p id="my-requests-empty" class="empty-line" hidden>You have not submitted any requests yet.</p>
         <div id="my-request-detail" class="req-detail" hidden></div>
       </section>
@@ -659,6 +659,7 @@
           <h3 id="req-admin-decision-title">Decide request</h3>
           <div class="form-grid">
             <label>Rejection reason (shown to the requester)<select id="req-reject-preset">
+              <option value="" selected>Select a reason</option>
               <option>Duplicate request</option>
               <option>Book already available</option>
               <option>Insufficient information</option>

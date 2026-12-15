@@ -56,7 +56,20 @@ function showAuthForm(name) {
   if (name === "forgot") $("forgot-form").hidden = false;
 }
 
+function resetLoginForm() {
+  $("login-form")?.reset();
+  const password = $("login-password");
+  if (password) password.type = "password";
+  const toggle = $("toggle-password");
+  if (toggle) { setText(toggle, "Show"); toggle.setAttribute("aria-pressed", "false"); }
+  if ($("caps-warning")) $("caps-warning").hidden = true;
+  setText($("auth-message"), "");
+}
+
 function selectPanel(key) {
+  // Switching panels clears credentials: a student email left on the
+  // Administrator tab caused confusing wrong-panel login failures.
+  if (selectedPanel && selectedPanel !== key) resetLoginForm();
   selectedPanel = key;
   rememberPanel(key);
   document.querySelectorAll(".auth-tab").forEach(tab => {
@@ -70,7 +83,10 @@ function selectPanel(key) {
 }
 
 function openAuthDialog() {
-  selectPanel(selectedPanel || storedPanel());
+  // Fresh dialog every time: Student panel default, no stale email,
+  // password hidden again.
+  resetLoginForm();
+  selectPanel("student");
   showAuthForm("login");
   openDialog($("auth-dialog"));
   $("login-form").elements.email?.focus();
@@ -115,6 +131,7 @@ function showLoggedIn(me) {
    (no backend table): ids of seen items in localStorage per account. */
 const NOTIFY_SEEN_KEY = "limsNotifySeen";
 let notifyItems = [];
+let notifySeq = 0;
 function seenIds(email) {
   try { return new Set(JSON.parse(window.localStorage.getItem(NOTIFY_SEEN_KEY + ":" + email) || "[]")); }
   catch (_) { return new Set(); }
@@ -124,6 +141,7 @@ function saveSeen(email, ids) {
   catch (_) { /* storage unavailable */ }
 }
 async function loadNotifications(me) {
+  const seq = ++notifySeq;
   const staff = ["ADMIN", "LIBRARIAN"].includes(String(me.role || "").toUpperCase());
   const items = [];
   const safe = async (path) => { try { return await api(path); } catch (_) { return []; } };
@@ -164,7 +182,10 @@ async function loadNotifications(me) {
       .forEach(f => items.push({ id: "fine-" + (f.fineId ?? f.id), href: "#/fines",
         title: "Fine unpaid", sub: (f.fineAmount ?? f.amount ?? "") + " BDT" }));
   }
-  notifyItems = items;
+  if (seq !== notifySeq || state.me?.email !== me.email) return;
+  // Badge and panel render from this one deduped list, so they can
+  // never disagree (badge 2 while panel said "No notifications").
+  notifyItems = [...new Map(items.map(i => [i.id, i])).values()];
   renderNotifications(me);
 }
 function renderNotifications(me) {
@@ -200,7 +221,11 @@ function showLoggedOut(message = "") {
   $("sign-in-button").hidden = false;
   $("user-box").hidden = true;
   $("notify-box").hidden = true;
-  $("login-form").reset();
+  $("notify-panel").hidden = true;
+  notifyItems = [];
+  notifySeq++;
+  resetLoginForm();
+  selectPanel("student");
   setText($("auth-message"), message);
   showAuthForm("login");
   emit("auth:changed");

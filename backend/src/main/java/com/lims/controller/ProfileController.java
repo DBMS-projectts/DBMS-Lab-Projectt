@@ -39,7 +39,7 @@ public class ProfileController {
     public ProfileStatsResponse profileStats(Authentication authentication) {
         User user = users.findByEmail(authentication.getName())
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Current user not found"));
-        Member member = members.findByUser(user).orElse(null);
+        Member member = members.findByUserId(user.getId()).orElse(null);
         if (member == null) {
             return new ProfileStatsResponse(0, 0, 0, 0, BigDecimal.ZERO);
         }
@@ -49,7 +49,10 @@ public class ProfileController {
             "SELECT COUNT(*) FROM borrowings WHERE member_id = ? AND return_date IS NULL", memberId);
         long returned = count(
             "SELECT COUNT(*) FROM borrowings WHERE member_id = ? AND return_date IS NOT NULL", memberId);
-        long reservations = count("SELECT COUNT(*) FROM reservations WHERE member_id = ?", memberId);
+        // Reservations placed plus borrow requests placed: both are the
+        // member's "waiting for a book" activity shown on the profile.
+        long reservations = count("SELECT COUNT(*) FROM reservations WHERE member_id = ?", memberId)
+            + count("SELECT COUNT(*) FROM borrow_requests WHERE member_id = ?", memberId);
         BigDecimal finesDue = jdbc.queryForObject(
             "SELECT COALESCE(SUM(fb.balance_due), 0) FROM vw_fine_balances fb "
                 + "JOIN borrowings b ON b.borrowing_id = fb.borrowing_id "
