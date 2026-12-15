@@ -1,5 +1,5 @@
-USE lims_db;
-
+-- Select the target database before running (no USE statement, so this
+-- also works against a hosted database with a different name).
 -- Migration 016: e-resource catalogue categories.
 -- Safe to apply to existing installations; fresh installs also receive
 -- these rows from database/seed.sql.

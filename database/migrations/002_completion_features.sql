@@ -1,5 +1,5 @@
-USE lims_db;
-
+-- Select the target database before running (no USE statement, so this
+-- also works against a hosted database with a different name).
 -- ============================================================
 -- Migration 002: completion features
 -- Run AFTER schema.sql, seed.sql, views.sql, procedures.sql,

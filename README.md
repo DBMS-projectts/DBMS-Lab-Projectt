@@ -15,6 +15,17 @@ A university DBMS project built with MySQL 8, Java 17, Spring Boot, and a respon
   directory, staged Excel/CSV import with preview and error reports,
   member linking and department analytics (see `docs/PATRON_MODULE.md`)
 - Borrowing: issue, renewal and return through transactional stored procedures
+- Borrow requests: members request an available book from the catalogue;
+  staff approve at the circulation desk (issuing through the Issue form)
+  or reject, with the request tracked in the member panel
+- Student reports: students submit a report (text or PDF/DOC/DOCX/TXT
+  attachment); staff triage it as Not solved / Read / Solved in the
+  single Reports inbox
+- Request & Feedback: students and teachers request a new book or report
+  a library issue and track it as Waiting for admin review / Approved /
+  Rejected by Admin (with the admin's reason) / Automatically Rejected
+  (abuse moderation); staff decide from Request Management with a full
+  append-only history
 - Reservations: create, list, cancel, queue positions, fulfilment, expiry
   and a ready-for-pickup list
 - Fines and payments: balance view, payment procedure, full/partial waivers
@@ -47,7 +58,7 @@ A university DBMS project built with MySQL 8, Java 17, Spring Boot, and a respon
 1. For a fresh database, run **`database/setup.sql`** (as root, in MySQL
    Workbench or with `mysql -u root -p < database/setup.sql`). It builds the
    complete `lims_db` in one file — schema, seed, views, stored procedures,
-   triggers and migrations 002-013 in order — and creates the `lims` app
+   triggers and migrations 002-022 in order — and creates the `lims` app
    user. Nothing else is needed; skip to step 2.
    - To run the scripts manually instead, use this order: `schema.sql`,
      `seed.sql`, `views.sql`, `procedures.sql`, `triggers.sql`, then
@@ -57,7 +68,22 @@ A university DBMS project built with MySQL 8, Java 17, Spring Boot, and a respon
      (`database/migrations/010_payment_waiver_reason.sql`), then `011`
      (`database/migrations/011_issue_renew_rule_enforcement.sql`), then `012`
      (`database/migrations/012_fine_payment_audit.sql`), then `013`
-     (`database/migrations/013_email_verifications.sql`).
+     (`database/migrations/013_email_verifications.sql`), `014`
+     (`database/migrations/014_add_book_resource_links.sql`), `015`
+     (`database/migrations/015_add_user_profile_fields.sql`), `016`
+     (`database/migrations/016_add_eresource_categories.sql`), `017`
+     (`database/migrations/017_reservation_queue_on_issue.sql`), `018`
+     (`database/migrations/018_student_reports.sql`), `019`
+     (`database/migrations/019_bba_full_form.sql`), `020`
+     (`database/migrations/020_book_cover_upload.sql`), `021`
+     (`database/migrations/021_borrow_requests.sql`) and `022`
+     (`database/migrations/022_library_requests.sql`).
+   - Migration files contain no `USE` statement (the 2026-12-15 cleanup
+     removed the hard-coded `USE lims_db;` from `001`-`005`, `011`-`013`,
+     `016` and `017`), so select the target database first, e.g.
+     `mysql -u root -p lims_db < database/migrations/022_library_requests.sql`.
+     This also lets a migration run against a differently named hosted
+     database.
    - Migration `001` is only for databases created from the older schema;
      do not run it on a fresh schema (its changes are already included).
    - `seed.sql` is repeatable and inserts reference data only (roles,
@@ -98,6 +124,9 @@ through the UI into `lims_db`.
 | `MAIL_PORT` | `587` | SMTP port |
 | `MAIL_USERNAME` / `MAIL_PASSWORD` | *(empty)* | SMTP credentials |
 | `MAIL_FROM` | `no-reply@lims.local` | Sender address for verification codes |
+| `RESEND_API_KEY` | *(empty)* | Resend HTTP API key for verification-code email (preferred where outbound SMTP is blocked); placeholder only, never commit a real key |
+| `BREVO_API_KEY` | *(empty)* | Brevo HTTP API key, used when `RESEND_API_KEY` is unset |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:5500,http://127.0.0.1:5500` | Comma-separated browser origins allowed to call the API (set to the deployed frontend origin in production) |
 | `LIMS_ADMIN_EMAIL` / `LIMS_ADMIN_PASSWORD` | *(empty)* | First-admin bootstrap at startup (unset after use) |
 | `DEMO_DB_URL` | local `lims_demo` URL | Database URL for the `demo` profile |
 | `SHOW_SQL` | `false` | Hibernate SQL logging |

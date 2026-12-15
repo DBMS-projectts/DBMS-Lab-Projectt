@@ -1,3 +1,5 @@
+-- Select the target database before running (no USE statement, so this
+-- also works against a hosted database with a different name).
 -- Migration 012: fine money-movement audit and safety.
 --
 -- 1. payments.received_by records WHICH staff member took a payment or
@@ -9,8 +11,6 @@
 -- (The matching row-lock fix lives in FineService.waiveFine, which now
 -- locks the fine row exactly like this procedure already did, so a pay
 -- and a waive can no longer settle the same fine twice.)
-
-USE lims_db;
 
 ALTER TABLE payments
   ADD COLUMN received_by BIGINT NULL AFTER waiver_reason,

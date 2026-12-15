@@ -1,5 +1,5 @@
-USE lims_db;
-
+-- Select the target database before running (no USE statement, so this
+-- also works against a hosted database with a different name).
 -- Add catalogue categories without duplicating existing rows.
 INSERT INTO categories (category_name, description)
 SELECT 'Software Engineering', 'Software design, development, testing and maintenance'
