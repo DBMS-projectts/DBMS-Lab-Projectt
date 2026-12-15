@@ -147,7 +147,7 @@ class MailServiceTest {
         HttpServer server = stubBrevo(201, apiKey, body);
         try {
             MailService service = new MailService(provider, "smtp.gmail.com",
-                "library@iiuc.ac.bd", "", "test-brevo-key", HttpClient.newHttpClient(),
+                "library@iiuc.ac.bd", "", "test-brevo-key", HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY).build(),
                 URI.create("http://127.0.0.1:1/emails"),
                 URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/v3/smtp/email"));
 
@@ -170,7 +170,7 @@ class MailServiceTest {
         HttpServer server = stubBrevo(401, new AtomicReference<>(), new AtomicReference<>());
         try {
             MailService service = new MailService(provider, "",
-                "library@iiuc.ac.bd", "", "bad-key", HttpClient.newHttpClient(),
+                "library@iiuc.ac.bd", "", "bad-key", HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY).build(),
                 URI.create("http://127.0.0.1:1/emails"),
                 URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/v3/smtp/email"));
 
@@ -198,7 +198,7 @@ class MailServiceTest {
         try {
             MailService service = new MailService(provider, "smtp.gmail.com",
                 "noreply@rakibulhasan.cv", "test-resend-key", "test-brevo-key",
-                HttpClient.newHttpClient(),
+                HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY).build(),
                 URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/emails"),
                 URI.create("http://127.0.0.1:1/v3/smtp/email"));
 
@@ -223,7 +223,7 @@ class MailServiceTest {
             new AtomicReference<>(), new AtomicReference<>());
         try {
             MailService service = new MailService(provider, "",
-                "noreply@rakibulhasan.cv", "bad-key", "", HttpClient.newHttpClient(),
+                "noreply@rakibulhasan.cv", "bad-key", "", HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY).build(),
                 URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/emails"),
                 URI.create("http://127.0.0.1:1/v3/smtp/email"));
 

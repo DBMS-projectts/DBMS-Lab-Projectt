@@ -70,7 +70,6 @@ class LibraryRequestControllerTest {
             list.add(Map.of("GENERATED_KEY", requestId));
             return 1;
         }).when(jdbc).update(any(PreparedStatementCreator.class), any(KeyHolder.class));
-        lenient().when(jdbc.update(anyString(), any(Object[].class))).thenReturn(1);
         when(jdbc.queryForList(contains("WHERE r.request_id"), any(Object[].class)))
             .thenReturn(List.of(detailRow));
     }
@@ -203,7 +202,6 @@ class LibraryRequestControllerTest {
         stubCurrentUser(1L);
         when(jdbc.update(contains("SET status = 'APPROVED'"),
             any(Object[].class))).thenReturn(1);
-        lenient().when(jdbc.update(anyString(), any(Object[].class))).thenReturn(1);
         when(jdbc.queryForList(contains("WHERE r.request_id"), any(Object[].class)))
             .thenReturn(List.of(Map.of("id", 11L, "status", "APPROVED")));
 
@@ -237,7 +235,7 @@ class LibraryRequestControllerTest {
         when(jdbc.queryForList(anyString(), any(Object[].class)))
             .thenAnswer(invocation -> {
                 capturedSql.append(invocation.getArgument(0, String.class));
-                capturedArgs.set(invocation.getArgument(1));
+                capturedArgs.set(java.util.Arrays.copyOfRange(invocation.getArguments(), 1, invocation.getArguments().length));
                 return List.of(Map.of("id", 3L, "title", "TEST - Refactoring",
                     "status", "PENDING"));
             });
@@ -270,7 +268,7 @@ class LibraryRequestControllerTest {
             new java.util.concurrent.atomic.AtomicReference<>();
         when(jdbc.queryForList(anyString(), any(Object[].class)))
             .thenAnswer(invocation -> {
-                capturedArgs.set(invocation.getArgument(1));
+                capturedArgs.set(java.util.Arrays.copyOfRange(invocation.getArguments(), 1, invocation.getArguments().length));
                 return List.of();
             });
 
