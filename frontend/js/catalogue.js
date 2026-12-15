@@ -28,6 +28,45 @@ let loadSeq = 0;
    buttons) after sign-out, however slowly the API answers. */
 let authEpoch = 0;
 
+/* Cold-start cache: Render's free backend sleeps after ~15 idle minutes
+   and can take ~60s to wake. The last successful catalogue page, hero
+   stats and category names are kept in localStorage so a returning
+   visitor sees real books instantly (marked "updating") instead of an
+   endless Loading screen, while fresh data loads behind them.
+   E-resource URLs are never cached: guests must not get them, and a
+   signed-in link must not linger on a shared browser. */
+const CACHE_PREFIX = "lims.catalogueCache.v1.";
+function cacheRead(key) {
+  try {
+    const raw = localStorage.getItem(CACHE_PREFIX + key);
+    if (!raw) return null;
+    const value = JSON.parse(raw);
+    return value && typeof value === "object" ? value : null;
+  } catch (_) { return null; }
+}
+function cacheWrite(key, value) {
+  try {
+    localStorage.setItem(CACHE_PREFIX + key,
+      JSON.stringify({ ...value, savedAt: Date.now() }));
+  } catch (_) { /* storage full/blocked: cache is best-effort only */ }
+}
+function sanitizedBook(book) {
+  if (!book || typeof book !== "object") return book;
+  const { contentUrl, downloadUrl, ...safe } = book;
+  return safe;
+}
+/* Retry budget for a waking backend: 15s + 2s + 20s + 3s + 20s = 60s,
+   then a clear error + Retry button (never infinite Loading).
+   Tests shrink this via __LIMS_COLD_START_TIMING__. */
+function coldStartTiming() {
+  const override = globalThis.__LIMS_COLD_START_TIMING__;
+  if (override && Array.isArray(override.timeouts) && override.timeouts.length) {
+    return { timeouts: override.timeouts, backoffs: override.backoffs || [] };
+  }
+  return { timeouts: [15000, 20000, 20000], backoffs: [2000, 3000] };
+}
+const sleepMs = ms => new Promise(resolve => setTimeout(resolve, ms));
+
 /* Two separate collections, mirroring the library menu: the Catalogue
    holds physical books only; e-Resources is its own section (route
    #/eresources, optionally #/eresources/<type>) holding the e-Books,
@@ -87,8 +126,9 @@ function syncCollectionHeading() {
      until the async stats landed. Show this collection's cached
      numbers at once, or a loading placeholder — never the other
      collection's counts under this collection's labels. */
-  const cached = statsCache.get(collection);
+  const cached = statsCache.get(collection) || cacheRead("stats." + collection);
   if (cached) {
+    statsCache.set(collection, cached);
     applyHeroStats(collection, cached);
   } else {
     setText($("hero-stats"), "");
@@ -123,13 +163,23 @@ function availabilityOf(book) {
   return null;
 }
 
-async function loadCategoryNames() {
-  if (categoryNames) return categoryNames;
+function cachedCategoryNames() {
+  const cached = cacheRead("categories");
+  return Array.isArray(cached?.names) ? cached.names.filter(Boolean) : null;
+}
+
+async function loadCategoryNames(timeoutMs) {
+  if (categoryNames?.length) return categoryNames;
   try {
-    const rows = await api("/public/categories");
+    const rows = await api("/public/categories", timeoutMs ? { timeoutMs } : {});
     categoryNames = (Array.isArray(rows) ? rows : [])
       .map(row => row.category_name || row.name).filter(Boolean);
-  } catch (_) { categoryNames = []; }
+    if (categoryNames.length) cacheWrite("categories", { names: categoryNames });
+  } catch (_) {
+    /* Do not poison the cache with [] on a cold-start timeout: show the
+       saved chips if we have them, and let the next load retry. */
+    categoryNames = cachedCategoryNames() || [];
+  }
   return categoryNames;
 }
 
@@ -201,7 +251,12 @@ function renderChips() {
     : [...POPULAR_CATEGORIES.filter(name => physical.includes(name)),
        ...physical.filter(name => !POPULAR_CATEGORIES.includes(name))];
   const all = ["All", ...ordered];
-  if (!all.includes(activeCategory)) activeCategory = "All";
+  if (!all.includes(activeCategory)) {
+    /* Categories may simply not have loaded yet (cold start): keep the
+       chosen chip visible instead of silently resetting it to All. */
+    if (names.length) activeCategory = "All";
+    else all.push(activeCategory);
+  }
   all.forEach(name => {
     const chip = el("button", "chip" + (name === activeCategory ? " active" : ""), name);
     chip.type = "button";
@@ -235,22 +290,44 @@ function renderChips() {
   } else syncChipBar();
 }
 
+const statsLoading = new Set();
 async function renderHeroStats() {
   const wanted = collection;
-  let stats = statsCache.get(wanted);
-  if (!stats) {
-    try {
-      stats = await api("/public/catalogue-stats?collection=" + wanted);
-      statsCache.set(wanted, stats);
-    } catch (_) {
-      /* Backend may be waking from free-tier sleep: retry once. */
-      await new Promise(r => setTimeout(r, 5000));
-      try { stats = await api("/public/catalogue-stats?collection=" + wanted); statsCache.set(wanted, stats); }
-      catch (_) { return; }
-    }
+  /* Instant paint from the last visit, then refresh behind it. */
+  let stats = statsCache.get(wanted) || cacheRead("stats." + wanted);
+  if (stats) {
+    statsCache.set(wanted, stats);
+    if (wanted === collection) applyHeroStats(wanted, stats);
   }
-  if (wanted !== collection) return;
-  applyHeroStats(wanted, stats);
+  if (statsLoading.has(wanted)) return;
+  statsLoading.add(wanted);
+  try {
+    const { timeouts, backoffs } = coldStartTiming();
+    for (let attempt = 0; attempt < timeouts.length; attempt++) {
+      try {
+        const fresh = await api("/public/catalogue-stats?collection=" + wanted,
+          { timeoutMs: timeouts[attempt] });
+        statsCache.set(wanted, fresh);
+        cacheWrite("stats." + wanted, fresh);
+        if (wanted === collection) applyHeroStats(wanted, fresh);
+        return;
+      } catch (_) {
+        if (attempt < timeouts.length - 1) await sleepMs(backoffs[attempt] ?? 2000);
+      }
+    }
+    if (!stats && wanted === collection) {
+      /* No saved totals and the server did not wake: say so plainly
+         instead of leaving "Loading…" on the stats bar forever. */
+      setText($("home-stat-books"), "\u2014");
+      setText($("home-stat-copies"), "\u2014");
+      $("home-stat-books")?.classList.remove("stat-loading");
+      $("home-stat-copies")?.classList.remove("stat-loading");
+      setText($("hero-stats"),
+        "Catalogue totals are unavailable right now \u2014 the library server may still be waking up.");
+    }
+  } finally {
+    statsLoading.delete(wanted);
+  }
 }
 
 /* Paint hero + stats-bar numbers for one collection. Called with the
@@ -663,13 +740,19 @@ function catalogueParams(page) {
   return params;
 }
 
-async function fetchPage(page) {
+async function fetchPage(page, timeoutMs) {
   const base = hasToken() ? "/books/search" : "/public/books/search";
+  const requestOptions = timeoutMs ? { timeoutMs } : {};
   try {
-    const result = await api(base + "?" + catalogueParams(page).toString());
+    const result = await api(base + "?" + catalogueParams(page).toString(), requestOptions);
     if (!result || !Array.isArray(result.content)) throw new Error("Unexpected API response");
     return result;
   } catch (error) {
+    /* A timeout/network failure means the backend is still waking:
+       retrying the heavy full-list fallback would only hang again.
+       The fallback is for a real HTTP error (or unexpected payload
+       shape) from the search endpoint. */
+    if (error.code === "TIMEOUT" || error instanceof TypeError) throw error;
     // Fallback: the plain list endpoint returns an array. Slice the
     // requested page client-side so the catalogue still shows books
     // if the paged search endpoint is failing.
@@ -677,7 +760,7 @@ async function fetchPage(page) {
     params.delete("page"); params.delete("size");
     params.delete("collection"); params.delete("categoryName"); params.delete("sort");
     const listBase = hasToken() ? "/books" : "/public/books";
-    const all = await api(listBase + "?" + params.toString());
+    const all = await api(listBase + "?" + params.toString(), requestOptions);
     if (!Array.isArray(all)) throw error;
     const filtered = all.filter(book => {
       const name = (book.categoryName || "").toLowerCase();
@@ -690,49 +773,105 @@ async function fetchPage(page) {
   }
 }
 
-export async function loadBooks(attempt = 0) {
+export async function loadBooks() {
   const seq = ++loadSeq;
   const epoch = authEpoch;
-  setText($("message"), "Loading catalogue\u2026");
-  setText($("result-count"), "\u2026");
-  showSkeletons();
-  try {
-    syncCollectionFromHash();
-    syncCollectionHeading();
-    updateAdvancedVisibility();
-    const [result] = await Promise.all([fetchPage(0), loadCategoryNames()]);
-    if (seq !== loadSeq || epoch !== authEpoch) return; /* superseded, or auth changed mid-load */
-    books = result.content;
-    totalBooks = Number(result.totalElements ?? books.length);
+  syncCollectionFromHash();
+  syncCollectionHeading();
+  updateAdvancedVisibility();
+  const paramsKey = catalogueParams(0).toString();
+  const cacheKey = (hasToken() ? "member." : "guest.") + paramsKey;
+  const cached = cacheRead(cacheKey);
+  const hasCachedBooks = Array.isArray(cached?.books) && cached.books.length > 0;
+  const retryButton = $("catalogue-retry");
+  if (retryButton) retryButton.hidden = true;
+
+  if (hasCachedBooks) {
+    /* Instant real books from the last visit; fresh data replaces them. */
+    books = cached.books.map(sanitizedBook);
+    totalBooks = Number(cached.totalBooks ?? books.length);
     nextPage = 1;
-    syncCollectionFromHash();
-    updateAdvancedVisibility();
+    if (!categoryNames?.length) categoryNames = cachedCategoryNames() || [];
     renderAdvancedSummary();
     renderChips();
-    renderHeroStats();
     renderBooks();
-  } catch (error) {
-    if (seq !== loadSeq || epoch !== authEpoch) return;
-    console.error("Catalogue load failed:", error);
-    books = [];
-    totalBooks = 0;
-    $("book-list").replaceChildren();
-    $("catalogue-more").hidden = true;
-    $("catalogue-empty").hidden = true;
-    if (attempt < 2) {
-      /* Render free tier cold start can take ~50s: keep retrying
-         with a friendly message instead of a dead "Failed to fetch". */
-      setText($("result-count"), "Waking server…");
-      setText($("message"), "The library server is waking up — retrying automatically…");
-      showSkeletons();
-      await new Promise(r => setTimeout(r, 6000));
-      if (seq === loadSeq && epoch === authEpoch) return loadBooks(attempt + 1);
-      return;
+    setText($("message"), "Showing saved catalogue \u2014 updating from the library server\u2026");
+    renderHeroStats();
+  } else {
+    setText($("result-count"), "Waking server\u2026");
+    showSkeletons();
+    renderHeroStats();
+  }
+
+  const startedAt = Date.now();
+  const wakingMessage = () => {
+    const seconds = Math.floor((Date.now() - startedAt) / 1000);
+    return hasCachedBooks
+      ? "Showing saved catalogue \u2014 the library server is waking up, retrying automatically\u2026"
+      : "The library server is waking up \u2014 this can take up to about 60 seconds"
+        + (seconds >= 3 ? " (" + seconds + "s)" : "") + "\u2026";
+  };
+  if (!hasCachedBooks) setText($("message"), wakingMessage());
+  const ticker = setInterval(() => {
+    if (seq === loadSeq && epoch === authEpoch) setText($("message"), wakingMessage());
+  }, 1000);
+
+  const { timeouts, backoffs } = coldStartTiming();
+  try {
+    for (let attempt = 0; attempt < timeouts.length; attempt++) {
+      try {
+        const [result] = await Promise.all([
+          fetchPage(0, timeouts[attempt]),
+          loadCategoryNames(Math.min(timeouts[attempt], 15000))
+        ]);
+        if (seq !== loadSeq || epoch !== authEpoch) return; /* superseded, or auth changed mid-load */
+        books = result.content;
+        totalBooks = Number(result.totalElements ?? books.length);
+        nextPage = 1;
+        cacheWrite(cacheKey, {
+          books: books.map(sanitizedBook), totalBooks
+        });
+        syncCollectionFromHash();
+        syncCollectionHeading();
+        updateAdvancedVisibility();
+        renderAdvancedSummary();
+        renderChips();
+        renderHeroStats();
+        renderBooks();
+        return;
+      } catch (error) {
+        if (seq !== loadSeq || epoch !== authEpoch) return;
+        console.error("Catalogue load attempt " + (attempt + 1) + " failed:", error);
+        if (attempt < timeouts.length - 1) {
+          setText($("message"), wakingMessage());
+          if (!hasCachedBooks) setText($("result-count"), "Waking server\u2026");
+          await sleepMs(backoffs[attempt] ?? 2000);
+          if (seq !== loadSeq || epoch !== authEpoch) return;
+        }
+      }
     }
-    setText($("result-count"), "Unavailable");
-    setText($("message"), "Could not load catalogue. Check your connection and try again.");
-    const retry = $("catalogue-retry");
-    if (retry) { retry.hidden = false; retry.onclick = () => { retry.hidden = true; loadBooks(); }; }
+    /* Budget spent (~60s): stop, explain, offer Retry. Saved books, if
+       any, stay on screen instead of being wiped to an empty grid. */
+    if (hasCachedBooks) {
+      renderBooks();
+      setText($("message"),
+        "Showing saved catalogue \u2014 could not update yet. The library server may still be waking up; please retry in a moment.");
+    } else {
+      books = [];
+      totalBooks = 0;
+      $("book-list").replaceChildren();
+      $("catalogue-more").hidden = true;
+      $("catalogue-empty").hidden = true;
+      setText($("result-count"), "Unavailable");
+      setText($("message"),
+        "Could not load the catalogue after about 60 seconds. The library server may still be waking up \u2014 please retry.");
+    }
+    if (retryButton) {
+      retryButton.hidden = false;
+      retryButton.onclick = () => { retryButton.hidden = true; loadBooks(); };
+    }
+  } finally {
+    clearInterval(ticker);
   }
 }
 
@@ -743,7 +882,7 @@ async function loadMoreBooks() {
   loadingMore = true;
   renderBooks();
   try {
-    const result = await fetchPage(nextPage);
+    const result = await fetchPage(nextPage, 30000);
     if (seq !== loadSeq || epoch !== authEpoch) return;
     const seen = new Set(books.map(book => book.id));
     books = books.concat(result.content.filter(book => !seen.has(book.id)));

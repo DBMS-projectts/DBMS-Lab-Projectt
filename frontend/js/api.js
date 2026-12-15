@@ -44,11 +44,45 @@ function checkExpired(response) {
 }
 
 async function request(path, options = {}, { json = true } = {}) {
+  /* timeoutMs is opt-in (catalogue cold-start retries): a hung request
+     must reject so callers can retry instead of showing Loading forever.
+     Uploads/AI calls pass no timeout and keep their old behaviour. */
+  const { timeoutMs, signal: externalSignal, ...fetchOptions } = options;
   const headers = { ...authHeader(), ...(options.headers || {}) };
   if (json && options.body !== undefined && !headers["Content-Type"]) {
     headers["Content-Type"] = "application/json";
   }
-  const response = await fetch(API_BASE + path, { ...options, headers });
+  let controller = null;
+  let timer = null;
+  let signal = externalSignal;
+  if (timeoutMs && typeof AbortController === "function") {
+    controller = new AbortController();
+    signal = controller.signal;
+    if (externalSignal) {
+      if (externalSignal.aborted) controller.abort();
+      else externalSignal.addEventListener?.("abort", () => controller.abort(), { once: true });
+    }
+  }
+  const fetchPromise = fetch(API_BASE + path, { ...fetchOptions, headers, signal });
+  let response;
+  try {
+    if (timeoutMs) {
+      response = await Promise.race([
+        fetchPromise,
+        new Promise((_, reject) => {
+          timer = setTimeout(() => {
+            controller?.abort();
+            reject(new ApiError("Request timed out after "
+              + Math.round(timeoutMs / 1000) + " seconds", 0, "TIMEOUT"));
+          }, timeoutMs);
+        })
+      ]);
+    } else {
+      response = await fetchPromise;
+    }
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
   if (!response.ok) {
     checkExpired(response);
     throw await errorFrom(response);
