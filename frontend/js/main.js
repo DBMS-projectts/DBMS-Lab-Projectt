@@ -1,7 +1,7 @@
 /* Entry point: wire modules together. Pages never import each other; they react
    to "auth:changed" and "catalogue:reload" events. */
 import { initAiChat } from "./ai-chat.js";
-import { initAuth } from "./auth.js?v=20261217-refresh";
+import { initAuth } from "./auth.js?v=20261217-refresh2";
 import { initBookAdmin, refreshBookAdmin } from "./book-admin.js?v=20261217-dataadd";
 import { initCatalogue, loadBooks, resetCatalogueSearch } from "./catalogue.js?v=20261217-dataadd";
 import { initCirculation, refreshCirculation } from "./circulation.js";
@@ -13,12 +13,29 @@ import { on } from "./events.js";
 import { initPatron, refreshPatron } from "./patron/index.js?v=20261217-dataadd";
 import { initProfile } from "./profile.js";
 import { initRouter } from "./router.js";
-import { initStudentReports, refreshStudentReportViews } from "./student-reports.js?v=20261217-refresh";
+import { initStudentReports, refreshStudentReportViews } from "./student-reports.js?v=20261217-refresh2";
 import { $ } from "./ui.js";
 
 
 async function refreshAll() {
-  await Promise.allSettled([loadBooks(), refreshBookAdmin(), refreshDashboard(), refreshPatron(), refreshMyLibrary(), refreshCirculation(), refreshStudentReportViews(), refreshLibraryRequestViews()]);
+  /* Route-first: firing all eight refreshes at once queued the visible
+     page behind catalogue/dashboard/patron calls on a cold backend
+     (small DB pool), so Problem Report data took 15-45s. Refresh the
+     current route first; the rest follow without blocking it. */
+  const route = window.location.hash;
+  const first = route.startsWith("#/report") || route.startsWith("#/reports")
+    ? refreshStudentReportViews()
+    : route.startsWith("#/requests") ? refreshLibraryRequestViews()
+    : route.startsWith("#/loans") || route.startsWith("#/reservations")
+      || route.startsWith("#/fines") ? refreshMyLibrary()
+    : loadBooks();
+  first.catch(() => {});
+  const rest = () => Promise.allSettled([loadBooks(), refreshBookAdmin(),
+    refreshDashboard(), refreshPatron(), refreshMyLibrary(),
+    refreshCirculation(), refreshStudentReportViews(),
+    refreshLibraryRequestViews()]);
+  if (typeof requestIdleCallback === "function") requestIdleCallback(rest, { timeout: 3000 });
+  else setTimeout(rest, 0);
 }
 
 export async function start() {

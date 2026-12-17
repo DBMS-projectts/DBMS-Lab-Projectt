@@ -24,3 +24,20 @@ test("problem reports paint instantly: cache first, skeleton fallback", () => {
   assert.match(reports, /skeletonRows\("student-reports-body", 8\)/);
   assert.match(read("css/refresh.css"), /\.skeleton-bar/);
 });
+
+test("refresh regression: cached rows paint at init, route first, auth bounded", () => {
+  const reports = read("js/student-reports.js");
+  assert.match(reports, /localStorage\.setItem\(REPORTS_CACHE_KEY/,
+    "cache must survive refresh (localStorage, not sessionStorage)");
+  assert.match(reports, /paintCachedReports\(\)/);
+  assert.match(reports, /initStudentReports\(\) \{\s+paintCachedReports\(\)/,
+    "cached rows render synchronously at init, before /auth/me");
+  const main = read("js/main.js");
+  assert.match(main, /Route-first/);
+  assert.match(main, /requestIdleCallback/);
+  const auth = read("js/auth.js");
+  assert.match(auth, /api\("\/auth\/me", \{ timeoutMs: 20000 \}\)/,
+    "startup must not hang unbounded on a cold backend");
+  assert.match(auth, /error\?\.status === 401/,
+    "only a real 401 ends the cached session");
+});

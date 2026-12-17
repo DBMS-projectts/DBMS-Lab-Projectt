@@ -638,11 +638,24 @@ export async function initAuth() {
     const cached = cachedMe();
     if (cached?.email) showLoggedIn(cached);
     try {
-      const me = await api("/auth/me");
+      /* Bounded wait: an unbounded /auth/me on a cold backend hung
+         startup >100s with blank route content. On timeout/network
+         error keep the cached session and retry in background; only
+         a real 401 ends the session. */
+      const me = await api("/auth/me", { timeoutMs: 20000 });
       if (!cached || cached.email !== me.email || cached.role !== me.role
           || cached.fullName !== me.fullName) showLoggedIn(me);
       return;
-    } catch (_) { clearToken(); }
+    } catch (error) {
+      if (error?.status === 401) { clearToken(); }
+      else if (cached?.email) {
+        setTimeout(() => api("/auth/me", { timeoutMs: 60000 })
+          .then(me => { if (me.email !== cached.email
+              || me.role !== cached.role) showLoggedIn(me); })
+          .catch(() => {}), 5000);
+        return;
+      } else { clearToken(); }
+    }
   }
   showLoggedOut();
 }
