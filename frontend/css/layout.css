@@ -148,6 +148,31 @@ footer { text-align: center; border-top: 1px solid var(--line); padding: 25px; c
   .app-nav { gap: 2px; }
   .app-nav a { padding: 8px 9px; }
 }
+/* Signed-in nav has 8 items (staff labels are long: "Book Request
+   Management", "Problem Reports"). Between ~1180px and ~1520px the
+   one-row header cannot fit brand + nav + theme/bell/chip, and the
+   centred nav overflowed sideways over the theme selector
+   ("Students" pill under "Emerald"). Wrap the nav to its own
+   full-width second row in that range too. Guest nav (2 items)
+   keeps the single row: :has() scopes this to 8-item navs. */
+@media (max-width: 1520px) {
+  .topbar:has(.app-nav > :nth-child(8)) {
+    min-height: 104px; height: auto; flex-wrap: wrap;
+    gap: 4px 12px; padding: 10px 16px 8px;
+  }
+  .topbar:has(.app-nav > :nth-child(8)) .brand { order: 1; flex: none; }
+  .topbar:has(.app-nav > :nth-child(8)) .brand small { display: none; }
+  .topbar:has(.app-nav > :nth-child(8)) .topbar-side { order: 2; margin-left: auto; gap: 8px; flex: none; }
+  .topbar:has(.app-nav > :nth-child(8)) .app-nav {
+    order: 3; flex-basis: 100%; flex-wrap: wrap;
+    justify-content: flex-start; overflow: visible;
+    padding: 2px 0 5px;
+  }
+  .topbar:has(.app-nav > :nth-child(8)) .app-nav .nav-dropdown { position: static; }
+  .topbar:has(.app-nav > :nth-child(8)) .app-nav .nav-submenu { position: fixed; top: 102px; left: 16px; }
+  .topbar:has(.app-nav > :nth-child(8)) .app-nav a { font-size: 12px; padding: 7px 8px; }
+  .topbar:has(.app-nav > :nth-child(8)) .user-chip { max-width: 200px; }
+}
 @media (max-width: 1180px) {
   /* Signed-in nav (8 items) + theme/bell/chip does not fit one row at
      ~1104px: it overlapped, then clipped behind horizontal scroll
