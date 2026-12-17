@@ -103,16 +103,36 @@ function reportBodyCell(report) {
 }
 
 const REPORTS_CACHE_KEY = "limsReportsCache";
+/* localStorage, not sessionStorage: the cache must survive a refresh
+   even when the tab/session was restored, or the first paint after
+   reload has no rows to show while the backend wakes (15-45s). */
 function cacheReports(kind, reports) {
-  try { window.sessionStorage.setItem(REPORTS_CACHE_KEY + ":" + kind + ":"
+  try { window.localStorage.setItem(REPORTS_CACHE_KEY + ":" + kind + ":"
     + state.me.email, JSON.stringify(reports)); } catch (_) {}
 }
-function cachedReports(kind) {
+function cachedReports(kind, email = state.me?.email) {
+  if (!email) return null;
   try {
-    const value = JSON.parse(window.sessionStorage.getItem(
-      REPORTS_CACHE_KEY + ":" + kind + ":" + state.me.email) || "null");
+    const value = JSON.parse(window.localStorage.getItem(
+      REPORTS_CACHE_KEY + ":" + kind + ":" + email) || "null");
     return Array.isArray(value) ? value : null;
   } catch (_) { return null; }
+}
+/* Paint cached rows (or skeleton) synchronously at init, before
+   /auth/me resolves: waiting for auth:changed left the Problem
+   Report content blank for the whole cold-start (>100s observed). */
+export function paintCachedReports() {
+  let email = state.me?.email;
+  if (!email) {
+    try { email = JSON.parse(window.sessionStorage.getItem("limsMe")
+      || "null")?.email; } catch (_) {}
+  }
+  const my = cachedReports("my", email);
+  if (my) renderMyReports(my);
+  else skeletonRows("my-reports-body", 5);
+  const admin = cachedReports("admin", email);
+  if (admin) renderStudentReports(admin, "");
+  else skeletonRows("student-reports-body", 8);
 }
 function skeletonRows(bodyId, columns) {
   const body = $(bodyId);
@@ -154,7 +174,7 @@ export async function refreshMyReports() {
   if (cached) renderMyReports(cached);
   else skeletonRows("my-reports-body", 5);
   try {
-    const reports = await api("/reports/student/my");
+    const reports = await api("/reports/student/my", { timeoutMs: 60000 });
     cacheReports("my", reports);
     renderMyReports(reports);
   } catch (error) {
@@ -206,7 +226,7 @@ export async function refreshStudentReports() {
     if (category) params.set("category", category);
     if (q) params.set("q", q);
     const all = await api("/reports/student"
-      + (params.size ? "?" + params : ""));
+      + (params.size ? "?" + params : ""), { timeoutMs: 60000 });
     if (seq !== studentReportsSeq) return;
     if (!category && !q) cacheReports("admin", all);
     renderStudentReports(all, filter);
@@ -415,6 +435,7 @@ async function setStatus(id, status, button) {
 }
 
 export function initStudentReports() {
+  paintCachedReports();
   const form = $("student-report-form");
   form.addEventListener("submit", event => {
     event.preventDefault();
