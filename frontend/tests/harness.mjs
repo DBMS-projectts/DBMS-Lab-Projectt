@@ -43,6 +43,8 @@ export const basic = (email, password) => "Basic " + Buffer.from(email + ":" + p
 
 export function fillAndSubmitLogin(document, email, password) {
   const form = document.getElementById("login-form");
+  form.elements.email.readOnly = false;
+  form.elements.password.readOnly = false;
   form.elements.email.value = email;
   form.elements.password.value = password;
   form.requestSubmit();
