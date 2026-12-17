@@ -65,6 +65,12 @@ function showAuthForm(name) {
 
 function resetLoginForm() {
   $("login-form")?.reset();
+  /* Fresh empty fields every open: clear any browser-autofilled value and
+     keep the inputs readonly until the user actually interacts, so a
+     saved-login autofill cannot prefill the email on dialog open. */
+  for (const input of [$("login-email"), $("login-password")]) {
+    if (input) { input.value = ""; input.readOnly = true; }
+  }
   const password = $("login-password");
   if (password) password.type = "password";
   const toggle = $("toggle-password");
@@ -87,8 +93,7 @@ function selectPanel(key) {
   });
   const emailInput = $("login-form")?.elements.email;
   if (emailInput) {
-    emailInput.placeholder = key === "teacher" ? "name@iiuc.ac.bd"
-      : key === "admin" ? "name@iiuc.ac.bd" : "c251040@ugrad.iiuc.ac.bd";
+    emailInput.placeholder = key === "student" ? "Your student email" : "Your IIUC email";
   }
   if (!$("register-form").hidden || !$("forgot-form").hidden) showAuthForm("login");
   else $("auth-links").hidden = key === "admin";
@@ -101,7 +106,9 @@ function openAuthDialog() {
   selectPanel("student");
   showAuthForm("login");
   openDialog($("auth-dialog"));
-  $("login-form").elements.email?.focus();
+  /* No auto-focus: focusing triggers saved-login autofill in some
+     browsers. Clear once more after paint in case autofill raced us. */
+  window.requestAnimationFrame?.(() => { if ($("login-email")?.readOnly) resetLoginForm(); });
 }
 
 /* --- Create-account stepper: 1 your details -> 2 verify email. ----------
@@ -516,6 +523,11 @@ export async function initAuth() {
     if (authBackdropPress && event.target === event.currentTarget) closeDialog($("auth-dialog"));
     authBackdropPress = false;
   });
+  for (const input of [$("login-email"), $("login-password")]) {
+    const unlock = () => { input.readOnly = false; };
+    input?.addEventListener("pointerdown", unlock);
+    input?.addEventListener("keydown", unlock);
+  }
   $("login-form").addEventListener("submit", event => { event.preventDefault(); withBusy(event.currentTarget, () => submitLogin(event)); });
   $("show-register").addEventListener("click", () => showAuthForm("register"));
   $("show-forgot").addEventListener("click", () => showAuthForm("forgot"));
@@ -534,7 +546,9 @@ export async function initAuth() {
   $("register-exists-signin").addEventListener("click", () => {
     closeDialog($("register-exists-dialog"));
     showAuthForm("login");
+    $("login-form").elements.email.readOnly = false;
     $("login-form").elements.email.value = registerExistsEmail;
+    $("login-form").elements.password.readOnly = false;
     $("login-form").elements.password?.focus();
   });
   $("register-exists-reset").addEventListener("click", () => {
