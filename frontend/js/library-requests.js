@@ -162,7 +162,10 @@ export async function refreshMyRequests() {
       }
       if (request.rejectionMessage
           && request.rejectionMessage !== request.rejectionReason) {
-        status.append(el("span", "req-reason-inline", request.rejectionMessage));
+        const details = el("details", "rejection-details");
+        details.append(el("summary", null, "Rejection message"),
+          el("p", null, request.rejectionMessage));
+        status.append(details);
       }
       const actions = el("td", "req-actions");
       actions.append(actionButton("View", () => {

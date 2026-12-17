@@ -51,3 +51,12 @@ test("rejection textarea readable, General filter, password masked", () => {
 test("dashboard books label states e-resources scope", () => {
   assert.match(read("../js/dashboard.js"), /Books \(incl\. e-resources\)/);
 });
+
+test("problem reports table columns are not squeezed", () => {
+  const css = read("../css/library-requests.css");
+  assert.match(css, /#view-student-reports \.reports-table \{[^}]*table-layout: fixed; min-width: 1180px/);
+  assert.match(css, /td:nth-child\(7\) \{ width: 240px/);
+  assert.match(css, /\.report-from-email \{ word-break: break-all/);
+  assert.match(read("../js/student-reports.js"), /rejection-details/);
+  assert.match(read("../js/library-requests.js"), /rejection-details/);
+});

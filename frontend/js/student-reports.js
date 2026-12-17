@@ -69,7 +69,12 @@ function rejectionCell(report) {
   }
   if (report.rejectionMessage
       && report.rejectionMessage !== report.rejectionReason) {
-    wrap.append(el("span", "req-reason-inline", report.rejectionMessage));
+    /* Long message collapsed: the full text in the narrow status
+       column made rows hugely tall. Reason + date stay visible. */
+    const details = el("details", "rejection-details");
+    details.append(el("summary", null, "Rejection message"),
+      el("p", null, report.rejectionMessage));
+    wrap.append(details);
   }
   if (report.rejectedAt) {
     wrap.append(el("span", "req-reason-inline",
