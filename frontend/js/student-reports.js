@@ -102,10 +102,36 @@ function reportBodyCell(report) {
   return cell;
 }
 
-export async function refreshMyReports() {
-  if (!state.me || isStaff()) return;
+const REPORTS_CACHE_KEY = "limsReportsCache";
+function cacheReports(kind, reports) {
+  try { window.sessionStorage.setItem(REPORTS_CACHE_KEY + ":" + kind + ":"
+    + state.me.email, JSON.stringify(reports)); } catch (_) {}
+}
+function cachedReports(kind) {
   try {
-    const reports = await api("/reports/student/my");
+    const value = JSON.parse(window.sessionStorage.getItem(
+      REPORTS_CACHE_KEY + ":" + kind + ":" + state.me.email) || "null");
+    return Array.isArray(value) ? value : null;
+  } catch (_) { return null; }
+}
+function skeletonRows(bodyId, columns) {
+  const body = $(bodyId);
+  if (!body || body.children.length) return;
+  body.closest(".table-scroll").hidden = false;
+  body.closest(".table-scroll")?.setAttribute("aria-busy", "true");
+  for (let i = 0; i < 4; i++) {
+    const row = el("tr", "skeleton-row");
+    row.setAttribute("aria-hidden", "true");
+    for (let c = 0; c < columns; c++) {
+      const cell = el("td");
+      cell.append(el("span", "skeleton-bar"));
+      row.append(cell);
+    }
+    body.append(row);
+  }
+}
+
+function renderMyReports(reports) {
     const body = $("my-reports-body");
     body.replaceChildren();
     $("my-reports-empty").hidden = reports.length > 0;
@@ -119,7 +145,20 @@ export async function refreshMyReports() {
       row.append(attachmentCell(report), status);
       body.append(row);
     });
+    body.closest(".table-scroll")?.removeAttribute("aria-busy");
+}
+
+export async function refreshMyReports() {
+  if (!state.me || isStaff()) return;
+  const cached = cachedReports("my");
+  if (cached) renderMyReports(cached);
+  else skeletonRows("my-reports-body", 5);
+  try {
+    const reports = await api("/reports/student/my");
+    cacheReports("my", reports);
+    renderMyReports(reports);
   } catch (error) {
+    if (cached) return;
     setText($("student-report-message"),
       "Could not load your problem reports: " + error.message
       + " If this keeps happening, the library team may need to finish "
@@ -149,21 +188,39 @@ let studentReportsSeq = 0;
 export async function refreshStudentReports() {
   if (!state.me || !isStaff()) return;
   const seq = ++studentReportsSeq;
-  /* Show loading immediately and drop stale responses: filters used
-     to leave old rows up with no indicator while requests raced. */
-  setText($("student-reports-message"), "Loading problem reports…");
-  $("student-reports-body")?.closest(".table-scroll")
-    ?.setAttribute("aria-busy", "true");
   const filter = $("student-reports-filter").value;
   const category = $("student-reports-category")?.value || "";
   const q = $("student-reports-search")?.value.trim() || "";
-  try {
+  /* Show loading immediately and drop stale responses: filters used
+     to leave old rows up with no indicator while requests raced. */
+  /* Instant paint on refresh: last known rows, or skeleton rows —
+     never a blank table for the 10-30s the fetch can take. */
+  const cachedAll = (!filter && !category && !q) ? cachedReports("admin") : null;
+  if (cachedAll) renderStudentReports(cachedAll, filter);
+  else if (!$("student-reports-body")?.children.length) skeletonRows("student-reports-body", 8);
+  setText($("student-reports-message"), cachedAll ? "Updating…" : "Loading problem reports…");
+  $("student-reports-body")?.closest(".table-scroll")
+    ?.setAttribute("aria-busy", "true");
+    try {
     const params = new URLSearchParams();
     if (category) params.set("category", category);
     if (q) params.set("q", q);
     const all = await api("/reports/student"
       + (params.size ? "?" + params : ""));
     if (seq !== studentReportsSeq) return;
+    if (!category && !q) cacheReports("admin", all);
+    renderStudentReports(all, filter);
+    setText($("student-reports-message"), "");
+  } catch (error) {
+    if (seq !== studentReportsSeq) return;
+    $("student-reports-body")?.closest(".table-scroll")
+      ?.removeAttribute("aria-busy");
+    if (!cachedAll) { $("student-reports-body")?.replaceChildren();
+      setText($("student-reports-message"), "Could not load problem reports: " + error.message); }
+  }
+}
+
+function renderStudentReports(all, filter) {
     const count = status => all.filter(report => report.status === status).length;
     setText($("student-reports-counts"),
       count("NEW") + " submitted · " + count("READ") + " under review · "
@@ -204,14 +261,7 @@ export async function refreshStudentReports() {
       row.append(actions);
       body.append(row);
     });
-    setText($("student-reports-message"), "");
     body.closest(".table-scroll")?.removeAttribute("aria-busy");
-  } catch (error) {
-    if (seq !== studentReportsSeq) return;
-    $("student-reports-body")?.closest(".table-scroll")
-      ?.removeAttribute("aria-busy");
-    setText($("student-reports-message"), "Could not load problem reports: " + error.message);
-  }
 }
 
 function reportRejectionTemplate(reason, report) {

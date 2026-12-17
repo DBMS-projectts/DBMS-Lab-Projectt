@@ -1,0 +1,11 @@
+/* Refresh-delay fixes: no guest flash while the session restores,
+   skeleton rows while Problem Reports load. */
+html[data-auth="restoring"] #sign-in-button { visibility: hidden; }
+.skeleton-row td { padding: 0.85rem 0.75rem; }
+.skeleton-bar {
+  display: block; height: 0.9rem; border-radius: 0.45rem;
+  background: linear-gradient(90deg, rgba(127,127,127,.18) 25%, rgba(127,127,127,.38) 50%, rgba(127,127,127,.18) 75%);
+  background-size: 200% 100%; animation: skeleton-shimmer 1.2s infinite;
+}
+@keyframes skeleton-shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .skeleton-bar { animation: none; } }
