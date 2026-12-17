@@ -381,6 +381,11 @@ export function initStudentReports() {
       return;
     }
     if (!file || !file.size) data.delete("file");
+    /* Set category explicitly from the select: relying on FormData
+       alone saved General even when e.g. Website bugs was chosen. */
+    const category = form.elements.category?.value || "";
+    if (category) data.set("category", category);
+    else data.delete("category");
     withBusy(form, async () => {
       try {
         const created = await apiUpload("/reports/student", data);
@@ -390,7 +395,9 @@ export function initStudentReports() {
         setText($("student-report-message"), autoRejected
           ? (created.rejectionMessage || "Report automatically rejected.")
           : "Problem report submitted. The library team will review it.");
-        await refreshMyReports();
+        /* Do not await the list refresh inside withBusy: a slow
+           refresh kept the submit button disabled (stuck). */
+        refreshMyReports().catch(() => {});
         if (autoRejected) {
           showAutoRejectPopup(created.rejectionMessage,
             "Problem report #" + created.id + " was saved as Rejected. "

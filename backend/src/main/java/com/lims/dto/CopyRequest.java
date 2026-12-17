@@ -7,6 +7,11 @@ import jakarta.validation.constraints.Size;
 public record CopyRequest(
     @NotNull Long bookId,
     @NotBlank @Size(max = 50) String accessionNumber,
-    String conditionStatus
+    String conditionStatus,
+    @Size(max = 100) String shelfLocation
 ) {
+    public CopyRequest(Long bookId, String accessionNumber,
+                       String conditionStatus) {
+        this(bookId, accessionNumber, conditionStatus, null);
+    }
 }

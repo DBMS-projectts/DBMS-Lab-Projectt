@@ -160,7 +160,7 @@ class StudentReportControllerTest {
                 "rejectionReason", "Community Guidelines",
                 "rejectionMessage", StudentReportController.AUTO_REJECT_MESSAGE)));
 
-        var response = controller().submit("Fix it", "I will kill you, bastard",
+        var response = controller().submit("Fix it", null, "I will kill you, bastard",
             null, authentication);
         assertEquals("REJECTED", response.getBody().get("status"));
         assertEquals("Community Guidelines", response.getBody().get("rejectionReason"));

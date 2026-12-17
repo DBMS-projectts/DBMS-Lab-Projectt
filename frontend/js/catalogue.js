@@ -1000,6 +1000,19 @@ async function deleteBook(book) {
   try {
     await api("/books/" + encodeURIComponent(book.id), { method: "DELETE" });
     showToast("Book deleted.");
+    /* Drop the card + counts immediately and clear saved catalogue/
+       stats, otherwise the deleted book and old totals came back
+       from the cold-start cache. */
+    books = books.filter(b => b.id !== book.id);
+    totalBooks = Math.max(0, totalBooks - 1);
+    statsCache.clear();
+    try {
+      Object.keys(localStorage)
+        .filter(key => key.startsWith(CACHE_PREFIX))
+        .forEach(key => localStorage.removeItem(key));
+    } catch (_) { /* cache is best-effort */ }
+    renderBooks();
+    renderHeroStats();
     await loadBooks();
   } catch (error) { setText($("message"), "Delete failed: " + error.message); }
 }

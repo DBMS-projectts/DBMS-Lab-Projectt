@@ -134,6 +134,29 @@ async function submitBook(event) {
   await withBusy(form, async () => {
     try {
       const created = await api("/books", { method: "POST", body: JSON.stringify(payload) });
+      /* A book with 0 copies cannot be borrowed or issued: create the
+         copies the admin asked for (default 1) right away. */
+      let copyNote = "";
+      const copyCount = Math.min(100, Math.max(1,
+        Number(text("copyCount")) || 1));
+      const prefix = (text("accessionPrefix") || payload.isbn)
+        .replace(/\s+/g, "-").slice(0, 40);
+      const shelfLocation = text("shelfLocation") || null;
+      let copiesMade = 0;
+      for (let i = 1; i <= copyCount; i++) {
+        try {
+          await api("/copies", { method: "POST", body: JSON.stringify({
+            bookId: created.id,
+            accessionNumber: prefix + "-" + i,
+            conditionStatus: "GOOD", shelfLocation }) });
+          copiesMade++;
+        } catch (error) {
+          copyNote = " Copy " + i + " failed: " + error.message;
+          break;
+        }
+      }
+      if (copiesMade) copyNote = " " + copiesMade
+        + (copiesMade === 1 ? " copy" : " copies") + " added." + copyNote;
       let coverNote = "";
       if (coverFile && created && created.id) {
         try {
@@ -148,7 +171,7 @@ async function submitBook(event) {
       $("author-search").value = "";
       renderAuthorList();
       updateAuthorStatus();
-      setText($("form-message"), "Book added successfully." + coverNote);
+      setText($("form-message"), "Book added successfully." + copyNote + coverNote);
       showToast("Book added successfully.");
       emit("catalogue:reload");
     } catch (error) { setText($("form-message"), "Could not save book: " + error.message); }

@@ -188,6 +188,18 @@ function fillAdmissionFromId() {
 
 export function initStudents() {
   $("student-filter-form").addEventListener("submit", event => { event.preventDefault(); loadStudents(0); });
+  /* Live search/filter: typing or changing a filter used to do
+     nothing until Search was clicked, so search looked broken. */
+  const filterForm = $("student-filter-form");
+  let filterTimer = null;
+  const queueFilter = () => {
+    clearTimeout(filterTimer);
+    filterTimer = setTimeout(() => loadStudents(0), 400);
+  };
+  filterForm.elements.q?.addEventListener("input", queueFilter);
+  filterForm.elements.batch?.addEventListener("input", queueFilter);
+  filterForm.elements.session?.addEventListener("input", queueFilter);
+  filterForm.elements.departmentId?.addEventListener("change", queueFilter);
   $("student-prev").addEventListener("click", () => { if (pageNumber > 0) loadStudents(pageNumber - 1); });
   $("student-next").addEventListener("click", () => { if (pageNumber + 1 < totalPages) loadStudents(pageNumber + 1); });
   document.querySelectorAll("[data-student-sort]").forEach(button => {
