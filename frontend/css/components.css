@@ -97,9 +97,12 @@
 
 .confirm-actions { display: flex; gap: 10px; justify-content: end; margin-top: 18px; }
 /* Borrow-request rejection dialog: reason select + generated message. */
-#reject-dialog label { display: grid; gap: 7px; margin-top: 14px; color: var(--text-muted); font-size: var(--fs-xs); font-weight: 700; }
-#reject-dialog select, #reject-dialog textarea { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line-input); border-radius: var(--radius); background: var(--surface-input); color: var(--text); font: inherit; font-weight: 400; }
-#reject-dialog textarea { resize: vertical; }
+#reject-dialog label, #report-reject-dialog label { display: grid; gap: 7px; margin-top: 14px; color: var(--text-muted); font-size: var(--fs-xs); font-weight: 700; }
+#reject-dialog select, #reject-dialog textarea, #report-reject-dialog select, #report-reject-dialog textarea { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line-input); border-radius: var(--radius); background: var(--surface-input); color: var(--text); font: inherit; font-weight: 400; box-sizing: border-box; }
+/* The AI/template message must be readable and editable, not a tiny
+   strip: give both rejection textareas real height. */
+#reject-dialog textarea, #report-reject-dialog textarea { resize: vertical; min-height: 140px; line-height: 1.5; }
+#req-reject-explanation { min-height: 120px; line-height: 1.5; resize: vertical; }
 .btn-danger-solid { background: var(--danger-line); color: var(--text); }
 .reject-ai-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
 #reject-ai-status { color: var(--text-muted); font-size: var(--fs-xs); }

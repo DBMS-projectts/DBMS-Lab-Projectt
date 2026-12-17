@@ -230,3 +230,54 @@
   #view-student-report form.form-grid:hover,
   #view-request-management .req-decision:hover { transform: none; }
 }
+
+/* Problem Reports / Book Requests table columns (2026-12-17 screenshot):
+   STATUS was squeezed narrow, the rejection message wrapped into a
+   tall column, FROM email broke badly and rows grew huge. Fixed
+   layout with real column widths; table scrolls sideways on small
+   screens instead of crushing columns. */
+#view-student-reports .reports-table {
+  table-layout: fixed; min-width: 1180px; width: 100%;
+}
+#view-student-reports .reports-table th,
+#view-student-reports .reports-table td {
+  vertical-align: top; overflow-wrap: anywhere; word-break: break-word;
+}
+#view-student-reports .reports-table th:nth-child(1),
+#view-student-reports .reports-table td:nth-child(1) { width: 190px; }
+#view-student-reports .reports-table th:nth-child(2),
+#view-student-reports .reports-table td:nth-child(2) { width: 160px; }
+#view-student-reports .reports-table th:nth-child(3),
+#view-student-reports .reports-table td:nth-child(3) { width: 120px; }
+#view-student-reports .reports-table th:nth-child(4),
+#view-student-reports .reports-table td:nth-child(4) { width: 240px; }
+#view-student-reports .reports-table th:nth-child(5),
+#view-student-reports .reports-table td:nth-child(5) { width: 130px; }
+#view-student-reports .reports-table th:nth-child(6),
+#view-student-reports .reports-table td:nth-child(6) { width: 120px; }
+#view-student-reports .reports-table th:nth-child(7),
+#view-student-reports .reports-table td:nth-child(7) { width: 240px; }
+#view-student-reports .reports-table th:nth-child(8),
+#view-student-reports .reports-table td:nth-child(8) { width: 170px; }
+.report-from-email { word-break: break-all; line-height: 1.35; }
+.report-rejection { max-width: none; }
+.rejection-details { margin-top: 6px; font-size: var(--fs-xs, .78rem); }
+.rejection-details summary { cursor: pointer; color: var(--accent-text); font-weight: 700; }
+.rejection-details p {
+  margin: 6px 0 0; color: var(--text-muted);
+  overflow-wrap: anywhere; line-height: 1.45; white-space: pre-wrap;
+}
+/* Member My problem reports: status column gets room too. */
+.my-reports-table th:nth-child(5), .my-reports-table td:nth-child(5) {
+  min-width: 230px; vertical-align: top;
+}
+/* Book Request Management + My Book Requests: same squeeze check. */
+#view-request-management .data-table { min-width: 980px; }
+#view-request-management .data-table td:nth-child(2) { min-width: 190px; }
+#view-request-management .data-table td:nth-child(6) { min-width: 190px; vertical-align: top; }
+#view-request-management .req-actions { white-space: normal; min-width: 170px; }
+#my-library-requests-body td:nth-child(5) { min-width: 230px; vertical-align: top; }
+#my-requests-body td:nth-child(3) {
+  min-width: 220px; max-width: 340px;
+  overflow-wrap: anywhere; vertical-align: top;
+}

@@ -74,8 +74,26 @@ export function currentRoute() {
    current role may not open still falls back to that role's home. */
 const KNOWN_ROUTES = [...new Set([...MEMBER_ROUTES, ...STAFF_ROUTES])];
 
+let lastGuestGateAt = 0;
+
 export function applyRoute() {
   let route = currentRoute();
+  /* Guest deep link to a member/staff page (e.g. #/loans) used to
+     silently land on the catalogue home with no explanation. Send
+     them to the catalogue AND open Sign in, so the gate is clear. */
+  if (route && KNOWN_ROUTES.includes(route)
+      && !state.me && !hasToken()
+      && route !== "catalogue" && route !== "eresources") {
+    const now = Date.now();
+    if (now - lastGuestGateAt > 1000) {
+      lastGuestGateAt = now;
+      setTimeout(() => $("sign-in-button")?.click(), 0);
+    }
+    if (window.location.hash !== "#/catalogue") {
+      window.location.hash = "#/catalogue";
+    }
+    route = "catalogue";
+  }
   if (route && !KNOWN_ROUTES.includes(route)) route = "not-found";
   else if (!allowedRoutes().includes(route)) route = defaultRoute();
   const on = new Set(routeViews(route));
