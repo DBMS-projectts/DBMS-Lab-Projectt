@@ -212,7 +212,9 @@ function wireMemberForm(formId, buildPayload, successMessage) {
             : successMessage);
         mySelectedId = created.id;
         if ($("my-requests-filter")) $("my-requests-filter").value = "";
-        await refreshMyRequests();
+        /* Not awaited: a slow list refresh inside withBusy left the
+           submit button disabled forever (stuck). */
+        refreshMyRequests().catch(() => {});
         if (autoRejected) {
           showAutoRejectPopup(
             created.rejectionMessage || created.rejectionReason,

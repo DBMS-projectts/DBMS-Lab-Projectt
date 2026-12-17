@@ -6,6 +6,7 @@ public record CopyResponse(
     String bookTitle,
     String accessionNumber,
     String copyStatus,
-    String conditionStatus
+    String conditionStatus,
+    String shelfLocation
 ) {
 }

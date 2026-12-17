@@ -23,15 +23,20 @@ public class BookCopy {
     @Column(name = "condition_status", nullable = false, length = 20)
     private String conditionStatus = "GOOD";
 
+    @Column(name = "shelf_location", length = 100)
+    private String shelfLocation;
+
     public Long getId() { return id; }
     public Book getBook() { return book; }
     public String getAccessionNumber() { return accessionNumber; }
     public String getCopyStatus() { return copyStatus; }
     public String getConditionStatus() { return conditionStatus; }
+    public String getShelfLocation() { return shelfLocation; }
 
     public void setId(Long id) { this.id = id; }
     public void setBook(Book book) { this.book = book; }
     public void setAccessionNumber(String accessionNumber) { this.accessionNumber = accessionNumber; }
     public void setCopyStatus(String copyStatus) { this.copyStatus = copyStatus; }
     public void setConditionStatus(String conditionStatus) { this.conditionStatus = conditionStatus; }
+    public void setShelfLocation(String shelfLocation) { this.shelfLocation = shelfLocation; }
 }

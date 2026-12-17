@@ -129,6 +129,7 @@ CREATE TABLE book_copies (
   accession_number VARCHAR(50) NOT NULL UNIQUE,
   copy_status VARCHAR(20) NOT NULL DEFAULT 'AVAILABLE',
   condition_status VARCHAR(20) NOT NULL DEFAULT 'GOOD',
+  shelf_location VARCHAR(100) NULL,
   CONSTRAINT fk_copies_book FOREIGN KEY (book_id) REFERENCES books(book_id),
   CONSTRAINT chk_copy_status CHECK (copy_status IN ('AVAILABLE','BORROWED','DAMAGED','LOST')),
   CONSTRAINT chk_copy_condition CHECK (condition_status IN ('GOOD','FAIR','DAMAGED'))

@@ -7,10 +7,10 @@ const read = p => readFileSync(new URL(p, import.meta.url), "utf8");
 
 test("changed modules are cache-busted so live gets the confirmation", () => {
   const html = read("../index.html");
-  assert.match(html, /js\/main\.js\?v=20261217-retest/);
+  assert.match(html, /js\/main\.js\?v=20261217-dataadd/);
   const main = read("../js/main.js");
-  assert.match(main, /catalogue\.js\?v=20261217-retest/);
-  assert.match(main, /library-requests\.js\?v=20261217-retest/);
+  assert.match(main, /catalogue\.js\?v=20261217-dataadd/);
+  assert.match(main, /library-requests\.js\?v=20261217-dataadd/);
   assert.match(main, /my-library\.js\?v=20261217-retest/);
   const catalogue = read("../js/catalogue.js");
   const fn = catalogue.slice(catalogue.indexOf("async function requestBorrow"));
@@ -52,5 +52,5 @@ test("problem report reopen shows progress and result", () => {
   assert.match(js, /actionButton\("Reopen", event => setStatus\(report\.id, "NEW", event\.currentTarget\)\)/);
   assert.match(js, /Report reopened \(Submitted\)/);
   assert.match(js, /Could not update report:/);
-  assert.match(read("../js/main.js"), /student-reports\.js\?v=20261217-retest/);
+  assert.match(read("../js/main.js"), /student-reports\.js\?v=20261217-dataadd/);
 });
