@@ -176,7 +176,7 @@ public class ModerationService {
         "pussy", "prick", "wanker", "nigger", "nigga", "faggot", "retard",
         // Banglish (Roman Bengali)
         "khanki", "khankir", "magi", "magir", "chudi", "chudir", "choda",
-        "chodar", "chodna", "baler", "haramjada", "haramzadi", "harami",
+        "chodar", "chodna", "chudna", "sala", "heda", "baler", "haramjada", "haramzadi", "harami",
         "shala", "kutta", "kuttar", "shuor", "shuorer", "shuyorer",
         "beshya", "randi",
         // Bangla script
