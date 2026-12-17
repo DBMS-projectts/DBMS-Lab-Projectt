@@ -419,6 +419,9 @@
             </div>
             <label>…or cover image URL<input name="coverImageUrl" type="url" maxlength="500" placeholder="https://…"></label>
           </div>
+          <label>Number of copies<input name="copyCount" type="number" min="1" max="100" value="1" required></label>
+          <label>Accession prefix (optional)<input name="accessionPrefix" maxlength="40" placeholder="e.g. IIUC-CSE (copies become IIUC-CSE-1, -2…)"></label>
+          <label>Shelf / location (optional)<input name="shelfLocation" maxlength="100" placeholder="e.g. Shelf 3, CSE section"></label>
           <label>Resource / record URL<input name="contentUrl" type="url" maxlength="500" placeholder="https://doi.org/… or repository record URL"></label>
           <label>Direct full-text / download URL (optional)<input name="downloadUrl" type="url" maxlength="500" placeholder="https://…/full-text.pdf"></label>
           <button type="submit" class="btn">Save book</button>
@@ -925,7 +928,7 @@
     <div class="site-footer-base"><span>Library Information Management System · University DBMS Project</span><span>Read · Learn · Grow</span></div>
   </footer>
   <script src="js/runtime-config.js"></script>
-  <script type="module" src="js/main.js?v=20261217-retest"></script>
+  <script type="module" src="js/main.js?v=20261217-dataadd"></script>
   <script src="js/motion.js?v=20261215-azfix2" defer></script>
   <script src="js/more-motion.js" defer></script>
   <script src="js/hero-slideshow.js" defer></script>
