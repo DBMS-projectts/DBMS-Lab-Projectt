@@ -130,20 +130,31 @@
 
 /* Page entrance: sections rise in with a stagger, like the hero. */
 #view-library-requests:not(.view-off) > *,
-#view-request-management:not(.view-off) > * {
+#view-request-management:not(.view-off) > *,
+#view-student-report:not(.view-off) > *,
+#view-student-reports:not(.view-off) > * {
   animation: rise-in .5s var(--ease-out, cubic-bezier(.22,1,.36,1)) both;
 }
 #view-library-requests > *:nth-child(2),
-#view-request-management > *:nth-child(2) { animation-delay: .05s; }
+#view-request-management > *:nth-child(2),
+#view-student-report > *:nth-child(2),
+#view-student-reports > *:nth-child(2) { animation-delay: .05s; }
 #view-library-requests > *:nth-child(3),
-#view-request-management > *:nth-child(3) { animation-delay: .1s; }
+#view-request-management > *:nth-child(3),
+#view-student-report > *:nth-child(3),
+#view-student-reports > *:nth-child(3) { animation-delay: .1s; }
 #view-library-requests > *:nth-child(4),
-#view-request-management > *:nth-child(4) { animation-delay: .15s; }
+#view-request-management > *:nth-child(4),
+#view-student-report > *:nth-child(4),
+#view-student-reports > *:nth-child(4) { animation-delay: .15s; }
 #view-library-requests > *:nth-child(n+5),
-#view-request-management > *:nth-child(n+5) { animation-delay: .2s; }
+#view-request-management > *:nth-child(n+5),
+#view-student-report > *:nth-child(n+5),
+#view-student-reports > *:nth-child(n+5) { animation-delay: .2s; }
 
 /* Form cards: same card surface + hover lift as desk/info cards. */
 #view-library-requests form.form-grid,
+#view-student-report form.form-grid,
 #view-request-management .req-decision {
   padding: 1.1rem 1.2rem;
   border: 1px solid var(--line-card);
@@ -154,6 +165,7 @@
     border-color .2s ease;
 }
 #view-library-requests form.form-grid:hover,
+#view-student-report form.form-grid:hover,
 #view-request-management .req-decision:hover {
   transform: translateY(-2px);
   border-color: var(--line-action);
@@ -167,7 +179,8 @@
   box-shadow .16s ease, color .16s ease, border-color .16s ease; }
 
 /* Table rows stagger in like circulation desk rows. */
-#my-library-requests-body tr, #req-admin-body tr {
+#my-library-requests-body tr, #req-admin-body tr,
+#my-reports-body tr, #student-reports-body tr {
   animation: desk-row-in .25s var(--ease-out, ease) both;
   animation-delay: var(--row-delay, 0s);
 }
@@ -178,7 +191,7 @@
   60% { transform: scale(1.06); opacity: 1; }
   100% { transform: scale(1); }
 }
-.req-status { animation: req-badge-in .35s var(--ease-out, ease) both; }
+.req-status, .report-status { animation: req-badge-in .35s var(--ease-out, ease) both; }
 .req-detail:not([hidden]), .req-decision:not([hidden]) {
   animation: rise-in .35s var(--ease-out, ease) both;
 }
@@ -192,6 +205,7 @@
 /* Buttons: primary submit/approve get the shared emerald gradient face;
    3D lip, glow ring, light sweep and press come from motion/polish. */
 #view-library-requests form .btn[type="submit"],
+#view-student-report form .btn[type="submit"],
 #req-approve-button {
   background: var(--grad-primary, linear-gradient(120deg, #0a5c46, #087f5b 45%, #0e7490));
   color: var(--accent-ink, #fff);
@@ -204,11 +218,15 @@
 
 @media (prefers-reduced-motion: reduce) {
   #view-library-requests > *, #view-request-management > *,
-  #view-library-requests form.form-grid, .req-status, .req-detail,
+  #view-student-report > *, #view-student-reports > *,
+  #view-library-requests form.form-grid, #view-student-report form.form-grid,
+  .req-status, .report-status, .req-detail,
   .req-decision, .req-timeline-item, #req-admin-stats,
-  #my-library-requests-body tr, #req-admin-body tr {
+  #my-library-requests-body tr, #req-admin-body tr,
+  #my-reports-body tr, #student-reports-body tr {
     animation: none !important;
   }
   #view-library-requests form.form-grid:hover,
+  #view-student-report form.form-grid:hover,
   #view-request-management .req-decision:hover { transform: none; }
 }
