@@ -51,6 +51,16 @@ class ModerationServiceTest {
     }
 
     @Test
+    void liveProblemReportGaliIsAutoRejected() {
+        // Live regression 2026-12-16: these Problem Reports reached
+        // Submitted instead of auto-rejected (sala/heda were missing).
+        assertTrue(moderation.check("To the librarian",
+            "Hey you chodna fucking book i dont need here heda sala kutta").flagged());
+        assertTrue(moderation.check("Fuck you nabir", "Fuck you nabir").flagged());
+        assertTrue(moderation.check("sala", "heda").flagged());
+    }
+
+    @Test
     void englishAbuseIsAutoRejected() {
         ModerationService.Result result =
             moderation.check("Fuck this library", "you bastard librarian");
