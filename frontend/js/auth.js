@@ -128,8 +128,20 @@ function setRegisterStep(step) {
   });
 }
 
+const ME_CACHE_KEY = "limsMe";
+function cacheMe(me) {
+  try { window.sessionStorage.setItem(ME_CACHE_KEY, JSON.stringify(
+    { fullName: me.fullName, email: me.email, role: me.role })); } catch (_) {}
+}
+function cachedMe() {
+  try { return JSON.parse(window.sessionStorage.getItem(ME_CACHE_KEY) || "null"); }
+  catch (_) { return null; }
+}
+
 function showLoggedIn(me) {
   state.me = me;
+  cacheMe(me);
+  document.documentElement.dataset.auth = "in";
   closeDialog($("auth-dialog"));
   $("sign-in-button").hidden = true;
   $("user-box").hidden = false;
@@ -159,8 +171,20 @@ function saveSeen(email, ids) {
   try { window.localStorage.setItem(NOTIFY_SEEN_KEY + ":" + email, JSON.stringify([...ids].slice(-200))); }
   catch (_) { /* storage unavailable */ }
 }
+const NOTIFY_CACHE_KEY = "limsNotifyCache";
 async function loadNotifications(me) {
   const seq = ++notifySeq;
+  /* Paint the bell from the last known list instantly; the fetch
+     below replaces it. Refresh used to leave the badge blank for
+     as long as the slowest of 3-5 notification requests took. */
+  try {
+    const cached = JSON.parse(window.localStorage.getItem(
+      NOTIFY_CACHE_KEY + ":" + me.email) || "null");
+    if (Array.isArray(cached) && cached.length) {
+      notifyItems = cached;
+      renderNotifications(me);
+    }
+  } catch (_) { /* no cache yet */ }
   const staff = ["ADMIN", "LIBRARIAN"].includes(String(me.role || "").toUpperCase());
   const items = [];
   const safe = async (path) => { try { return await api(path); } catch (_) { return []; } };
@@ -217,6 +241,8 @@ async function loadNotifications(me) {
   // Badge and panel render from this one deduped list, so they can
   // never disagree (badge 2 while panel said "No notifications").
   notifyItems = [...new Map(items.map(i => [i.id, i])).values()];
+  try { window.localStorage.setItem(NOTIFY_CACHE_KEY + ":" + me.email,
+    JSON.stringify(notifyItems.slice(0, 50))); } catch (_) {}
   renderNotifications(me);
 }
 function renderNotifications(me) {
@@ -250,6 +276,8 @@ function renderNotifications(me) {
 
 function showLoggedOut(message = "") {
   state.me = null;
+  try { window.sessionStorage.removeItem(ME_CACHE_KEY); } catch (_) {}
+  document.documentElement.dataset.auth = "out";
   /* Staff-only catalogue controls go away in the same tick as sign-out,
      not after the async refresh: a guest must never see the Add-a-book
      form left over from an admin session. */
@@ -604,8 +632,17 @@ export async function initAuth() {
 
   // Restore a session that survived a page reload (sessionStorage), or start as a guest.
   if (hasToken()) {
-    try { showLoggedIn(await api("/auth/me")); return; }
-    catch (_) { clearToken(); }
+    /* Paint the signed-in header (name, bell) from cache immediately,
+       then verify with /auth/me in the background. Waiting for the
+       network first flashed the guest "Sign in" header on refresh. */
+    const cached = cachedMe();
+    if (cached?.email) showLoggedIn(cached);
+    try {
+      const me = await api("/auth/me");
+      if (!cached || cached.email !== me.email || cached.role !== me.role
+          || cached.fullName !== me.fullName) showLoggedIn(me);
+      return;
+    } catch (_) { clearToken(); }
   }
   showLoggedOut();
 }
