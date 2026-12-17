@@ -91,5 +91,5 @@ test("standalone create member: TEACHER payload, no student link, list refresh, 
   // Teacher sign-in tab placeholder
   document.querySelector('.auth-tab[data-panel="teacher"]').click();
   assert.equal(document.getElementById("login-form").elements.email.placeholder,
-    "name@iiuc.ac.bd");
+    "Your IIUC email");
 });
