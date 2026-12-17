@@ -73,3 +73,16 @@ test("round-2: admin load serialized, header nav wraps, no migration hint", () =
   assert.doesNotMatch(block.slice(0, block.indexOf("@media (max-width: 600px)")),
     /overflow-x: auto/);
 });
+
+test("Book Requests + Problem Report share motion, reduced-motion safe", () => {
+  const css = read("../css/library-requests.css");
+  for (const sel of ["#view-library-requests:not(.view-off) > *",
+      "#view-student-report:not(.view-off) > *",
+      "#view-student-reports:not(.view-off) > *",
+      "#view-student-report form.form-grid:hover",
+      "#my-reports-body tr", "#student-reports-body tr",
+      ".report-status"])
+    assert.ok(css.includes(sel), sel);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*#view-student-report > \*/);
+  assert.doesNotMatch(css, /sparkle|twinkle|btn-stars/i);
+});
