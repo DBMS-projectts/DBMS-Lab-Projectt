@@ -251,15 +251,27 @@
 #view-student-reports .reports-table th:nth-child(3),
 #view-student-reports .reports-table td:nth-child(3) { width: 9%; }
 #view-student-reports .reports-table th:nth-child(4),
-#view-student-reports .reports-table td:nth-child(4) { width: 17%; }
+#view-student-reports .reports-table td:nth-child(4) { width: 14%; }
 #view-student-reports .reports-table th:nth-child(5),
-#view-student-reports .reports-table td:nth-child(5) { width: 9%; }
+#view-student-reports .reports-table td:nth-child(5) { width: 14%; }
 #view-student-reports .reports-table th:nth-child(6),
 #view-student-reports .reports-table td:nth-child(6) { width: 11%; }
 #view-student-reports .reports-table th:nth-child(7),
-#view-student-reports .reports-table td:nth-child(7) { width: 17%; }
+#view-student-reports .reports-table td:nth-child(7) { width: 15%; }
 #view-student-reports .reports-table th:nth-child(8),
 #view-student-reports .reports-table td:nth-child(8) { width: 12%; }
+/* Attachment chip must truncate inside its column, never spill over
+   the Submitted time column (2026-12-17 screenshot). */
+#view-student-reports .reports-table td.report-attachment {
+  min-width: 0; overflow: hidden;
+}
+#view-student-reports .reports-table .attachment-chip {
+  display: block; max-width: 100%; box-sizing: border-box;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+#view-student-reports .reports-table td.report-submitted {
+  white-space: nowrap; overflow: hidden;
+}
 #view-student-reports .reports-table td:nth-child(8) .btn {
   max-width: 100%; white-space: normal; overflow-wrap: anywhere;
 }
