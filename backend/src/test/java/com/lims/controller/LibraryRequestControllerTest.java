@@ -254,7 +254,7 @@ class LibraryRequestControllerTest {
         org.junit.jupiter.api.Assertions.assertTrue(sql.contains("u.email LIKE ? ESCAPE '!'"));
         // Regression: text-block append stripped the leading space,
         // generating "WHERE 1 = 1AND (...)" -> MySQL BadSqlGrammar.
-        org.junit.jupiter.api.Assertions.assertTrue(sql.contains("WHERE 1 = 1 AND ("));
+        org.junit.jupiter.api.Assertions.assertTrue(sql.contains("WHERE r.request_type = 'BOOK' AND ("));
         assertFalse(sql.contains("1AND"));
         assertEquals(5, capturedArgs.get().length);
         for (Object arg : capturedArgs.get()) {
@@ -292,8 +292,8 @@ class LibraryRequestControllerTest {
             "2026-12-01", "2026-12-15", authentication);
 
         String sql = capturedSql.toString();
-        org.junit.jupiter.api.Assertions.assertTrue(sql.contains("WHERE 1 = 1 AND r.status = ?"));
-        org.junit.jupiter.api.Assertions.assertTrue(sql.contains(" AND r.request_type = ?"));
+        org.junit.jupiter.api.Assertions.assertTrue(sql.contains("WHERE r.request_type = 'BOOK' AND r.status = ?"));
+        org.junit.jupiter.api.Assertions.assertFalse(sql.contains(" AND r.request_type = ?"));
         org.junit.jupiter.api.Assertions.assertTrue(sql.contains(" AND UPPER(ro.role_name) = ?"));
         org.junit.jupiter.api.Assertions.assertTrue(sql.contains(" AND (r.title LIKE ?"));
         org.junit.jupiter.api.Assertions.assertTrue(sql.contains(" AND r.created_at >= ?"));
