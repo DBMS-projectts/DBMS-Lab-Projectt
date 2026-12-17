@@ -220,7 +220,11 @@ public class StudentReportController {
         }
         String cleanCategory = category == null || category.isBlank() ? null
             : category.strip().toUpperCase();
-        if (cleanCategory != null && !CATEGORIES.contains(cleanCategory)) {
+        /* GENERAL is the label for reports submitted without a
+           category (stored as NULL), so it is a filter value only,
+           never a stored category. */
+        if (cleanCategory != null && !CATEGORIES.contains(cleanCategory)
+                && !"GENERAL".equals(cleanCategory)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                 "Choose a valid problem category");
         }
@@ -231,7 +235,10 @@ public class StudentReportController {
         return sorted(all.stream()
             .filter(r -> cleanStatus == null || cleanStatus.equals(r.get("status")))
             .filter(r -> cleanCategory == null
-                || cleanCategory.equals(r.get("category")))
+                || ("GENERAL".equals(cleanCategory)
+                    ? r.get("category") == null
+                        || String.valueOf(r.get("category")).isBlank()
+                    : cleanCategory.equals(r.get("category"))))
             .filter(r -> needle.isEmpty() || contains(r, needle))
             .toList());
     }

@@ -953,7 +953,16 @@ async function withBusy(button, label, work) {
 
 async function requestBorrow(book, button) {
   if (!borrowGuard()) return false;
-  return withBusy(button, "Sending request…", async () => {
+  if (button?.disabled) return false;
+  /* One click used to send the request immediately, so an accidental
+     click (or a double click) created a real pending request with no
+     chance to back out. Confirm first, then keep the button disabled
+     after success so the same book cannot be requested twice. */
+  const confirmed = await confirmAction(
+    "Request to borrow \"" + (book.title || "this book")
+    + "\"? Staff will review it at the desk.", "primary");
+  if (!confirmed) return false;
+  const sent = await withBusy(button, "Sending request…", async () => {
     try {
       await api("/borrow-requests", { method: "POST", body: JSON.stringify({ bookId: book.id }) });
       showToast("Borrow request sent for \"" + (book.title || "this book") + "\". Staff will approve it at the desk.");
@@ -965,6 +974,8 @@ async function requestBorrow(book, button) {
       return false;
     }
   });
+  if (sent && button) { button.disabled = true; button.textContent = "Request sent"; }
+  return sent;
 }
 
 async function reserveBook(book, button) {

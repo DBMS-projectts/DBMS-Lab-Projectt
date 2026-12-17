@@ -216,7 +216,10 @@ async function refreshMyLibrary() {
       const row = textRow([request.bookTitle || ("Book #" + request.bookId),
         formatDay(request.requestedAt), rejected]);
       const cell = document.createElement("td");
-      if (request.status === "PENDING") cell.append(actionButton("Cancel", () => cancelBorrowRequest(request.id)));
+      if (request.status === "PENDING") {
+        const cancel = actionButton("Cancel", () => cancelBorrowRequest(request.id, cancel));
+        cell.append(cancel);
+      }
       row.append(cell); return row;
     });
     fillMemberTable("my-reservations-body", "reservations-empty", reservations, reservation => {
@@ -226,7 +229,8 @@ async function refreshMyLibrary() {
       ]);
       const cell = document.createElement("td");
       if (reservation.status === "PENDING") {
-        cell.append(actionButton("Cancel", () => cancelReservation(reservation.id)));
+        const cancel = actionButton("Cancel", () => cancelReservation(reservation.id, cancel));
+        cell.append(cancel);
       }
       row.append(cell);
       return row;
@@ -253,20 +257,36 @@ async function renewMyLoan(id) {
   } catch (error) { setText($("my-library-message"), "Renew failed: " + error.message); }
 }
 
-async function cancelBorrowRequest(id) {
-  try {
-    await api("/borrow-requests/" + id + "/cancel", { method: "POST" });
-    showToast("Borrow request cancelled.");
-    await refreshMyLibrary();
-  } catch (error) { setText($("my-library-message"), "Cancel failed: " + error.message); }
+/* Update the row in place as soon as the server confirms, so it
+   never sits at PENDING until a slow full refresh/reload finishes. */
+function markRowCancelled(button) {
+  const row = button?.closest("tr");
+  if (row?.cells?.[2]) row.cells[2].textContent = "CANCELLED";
+  button?.remove();
 }
 
-async function cancelReservation(id) {
+async function cancelBorrowRequest(id, button) {
+  if (button) button.disabled = true;
+  try {
+    await api("/borrow-requests/" + id + "/cancel", { method: "POST" });
+    markRowCancelled(button);
+    showToast("Borrow request cancelled.");
+    await refreshMyLibrary();
+  } catch (error) {
+    if (button) button.disabled = false;
+    setText($("my-library-message"), "Cancel failed: " + error.message);
+  }
+}
+
+async function cancelReservation(id, button) {
+  if (button) button.disabled = true;
   try {
     await api("/reservations/" + id + "/cancel", { method: "POST" });
+    markRowCancelled(button);
     showToast("Reservation cancelled.");
     await refreshMyLibrary();
   } catch (error) {
+    if (button) button.disabled = false;
     setText($("my-library-message"), "Cancel failed: " + error.message);
   }
 }

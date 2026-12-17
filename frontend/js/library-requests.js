@@ -134,6 +134,9 @@ export async function refreshMyRequests() {
   if (!state.me || isStaff()) return;
   const seq = ++myRequestsSeq;
   const filter = $("my-requests-filter")?.value || "";
+  setText($("my-requests-message"), "Loading requests…");
+  $("my-library-requests-body")?.closest(".table-scroll")
+    ?.setAttribute("aria-busy", "true");
   try {
     const requests = await api("/requests/my"
       + (filter ? "?status=" + encodeURIComponent(filter) : ""));
@@ -170,6 +173,7 @@ export async function refreshMyRequests() {
       body.append(row);
     });
     setText($("my-requests-message"), "");
+    body.closest(".table-scroll")?.removeAttribute("aria-busy");
     // Keep an open detail in sync with admin decisions on Refresh;
     // close it if the request no longer matches the list.
     if (mySelectedId != null) {
@@ -251,6 +255,10 @@ export async function refreshRequestManagement() {
      calls while loading just queue one rerun with the latest inputs. */
   if (adminLoadInFlight) { adminLoadQueued = true; return; }
   adminLoadInFlight = true;
+  /* Filters used to leave stale rows on screen with no sign anything
+     was loading, so a slow filter looked broken. Say so immediately. */
+  setText($("req-admin-message"), "Loading requests…");
+  $("req-admin-body")?.closest(".table-scroll")?.setAttribute("aria-busy", "true");
   const refreshButton = $("req-admin-refresh");
   if (refreshButton) refreshButton.disabled = true;
   try {
@@ -306,6 +314,22 @@ async function loadRequestManagement() {
       statusCell.append(statusBadge(request.status));
       const actions = el("td", "req-actions");
       actions.append(actionButton("View", () => selectAdminRequest(request)));
+      if (request.status === "PENDING") {
+        /* Waiting requests must be decidable from the list itself,
+           not only from a decision panel below the fold. */
+        const approve = actionButton("Approve", async () => {
+          await selectAdminRequest(request);
+          $("req-admin-decision")?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+          $("req-approve-button")?.focus();
+        });
+        const reject = actionButton("Reject", async () => {
+          await selectAdminRequest(request);
+          $("req-admin-decision")?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+          $("req-reject-preset")?.focus();
+        });
+        reject.classList.add("btn-danger");
+        actions.append(approve, reject);
+      }
       row.append(el("td", null, "#" + request.id), fromCell,
         el("td", "req-title", request.title),
         el("td", null, typeLabel(request)),
@@ -314,11 +338,13 @@ async function loadRequestManagement() {
       body.append(row);
     });
     setText($("req-admin-message"), "");
+    body.closest(".table-scroll")?.removeAttribute("aria-busy");
   } catch (error) {
     if (seq !== adminListSeq) return;
     // No migration hint here: migration 022 is applied, and this
     // generic database error also fires for transient pool/timeout
     // failures, so blaming the migration misleads the admin.
+    $("req-admin-body")?.closest(".table-scroll")?.removeAttribute("aria-busy");
     setText($("req-admin-message"),
       "Could not load requests: " + error.message
       + " Please wait a few seconds and press Refresh.");
@@ -381,7 +407,6 @@ async function loadRejectAiSuggestion(force) {
 
 async function selectAdminRequest(request) {
   adminSelected = request;
-  await renderDetail($("req-admin-detail"), request, true);
   const panel = $("req-admin-decision");
   panel.hidden = request.status !== "PENDING";
   if (request.status === "PENDING") {
@@ -398,6 +423,9 @@ async function selectAdminRequest(request) {
     }
     setText($("req-admin-decision-message"), "");
   }
+  /* Detail/history loads after the decision controls are visible:
+     a slow history request must never hide Approve/Reject. */
+  await renderDetail($("req-admin-detail"), request, true);
 }
 
 async function decide(action) {

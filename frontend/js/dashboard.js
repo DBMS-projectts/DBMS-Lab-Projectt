@@ -4,7 +4,11 @@ import { isStaff } from "./state.js";
 import { $, el } from "./ui.js";
 
 const STAT_LABELS = [
-  ["totalBooks", "Books"],
+  /* Dashboard totalBooks counts every row in books (physical +
+     e-resources, e.g. 1,222); the public catalogue hero counts
+     physical only (1,002). Label the scope so they do not look
+     like a mismatch. */
+  ["totalBooks", "Books (incl. e-resources)"],
   ["totalCopies", "Copies"],
   ["availableCopies", "Available copies"],
   ["borrowedCopies", "Borrowed copies"],

@@ -212,6 +212,26 @@ class StudentReportControllerTest {
     }
 
     @Test
+    void inboxGeneralCategoryMatchesReportsWithoutCategory() {
+        Map<String, Object> general = new java.util.LinkedHashMap<>();
+        general.put("id", 1L); general.put("status", "NEW");
+        general.put("category", null); general.put("subject", "General one");
+        general.put("createdAt", "2026-12-17 00:00:00");
+        Map<String, Object> borrowing = new java.util.LinkedHashMap<>(general);
+        borrowing.put("id", 2L); borrowing.put("category", "BORROWING");
+        borrowing.put("subject", "Borrowing one");
+        when(jdbc.queryForList(contains("FROM student_reports")))
+            .thenReturn(List.of(general, borrowing));
+        when(jdbc.queryForList(contains("FROM library_requests")))
+            .thenReturn(List.of());
+
+        var result = controller().inbox(null, "GENERAL", null);
+
+        assertEquals(1, result.size());
+        assertEquals("General one", result.get(0).get("subject"));
+    }
+
+    @Test
     void safeFilenameStripsPaths() {
         assertEquals("report.pdf",
             StudentReportController.safeFilename("../../etc/report.pdf"));

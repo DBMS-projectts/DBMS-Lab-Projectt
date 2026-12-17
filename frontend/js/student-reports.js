@@ -139,8 +139,16 @@ function subjectCell(report) {
   return cell;
 }
 
+let studentReportsSeq = 0;
+
 export async function refreshStudentReports() {
   if (!state.me || !isStaff()) return;
+  const seq = ++studentReportsSeq;
+  /* Show loading immediately and drop stale responses: filters used
+     to leave old rows up with no indicator while requests raced. */
+  setText($("student-reports-message"), "Loading problem reports…");
+  $("student-reports-body")?.closest(".table-scroll")
+    ?.setAttribute("aria-busy", "true");
   const filter = $("student-reports-filter").value;
   const category = $("student-reports-category")?.value || "";
   const q = $("student-reports-search")?.value.trim() || "";
@@ -150,6 +158,7 @@ export async function refreshStudentReports() {
     if (q) params.set("q", q);
     const all = await api("/reports/student"
       + (params.size ? "?" + params : ""));
+    if (seq !== studentReportsSeq) return;
     const count = status => all.filter(report => report.status === status).length;
     setText($("student-reports-counts"),
       count("NEW") + " submitted · " + count("READ") + " under review · "
@@ -191,7 +200,11 @@ export async function refreshStudentReports() {
       body.append(row);
     });
     setText($("student-reports-message"), "");
+    body.closest(".table-scroll")?.removeAttribute("aria-busy");
   } catch (error) {
+    if (seq !== studentReportsSeq) return;
+    $("student-reports-body")?.closest(".table-scroll")
+      ?.removeAttribute("aria-busy");
     setText($("student-reports-message"), "Could not load problem reports: " + error.message);
   }
 }
@@ -379,7 +392,10 @@ export function initStudentReports() {
   initReportRejectDialog();
   $("student-reports-filter").addEventListener("change", refreshStudentReports);
   $("student-reports-category")?.addEventListener("change", refreshStudentReports);
-  $("student-reports-search")?.addEventListener("input", refreshStudentReports);
+  $("student-reports-search")?.addEventListener("input", () => {
+    clearTimeout(initStudentReports._timer);
+    initStudentReports._timer = setTimeout(refreshStudentReports, 400);
+  });
   $("student-reports-refresh").addEventListener("click", refreshStudentReports);
 }
 
