@@ -4,7 +4,7 @@
    rejected with a reason. Library summaries sit below the inbox. */
 import { api, apiBlob, apiUpload } from "./api.js";
 import { state, isStaff } from "./state.js";
-import { $, actionButton, closeDialog, el, openDialog, setText, showAutoRejectPopup, textRow, withBusy } from "./ui.js";
+import { $, actionButton, closeDialog, el, openDialog, setText, showAutoRejectPopup, showToast, textRow, withBusy } from "./ui.js";
 
 export const PROBLEM_CATEGORY_LABELS = {
   BORROWING: "Borrowing", RETURN: "Return", RESERVATION: "Reservation",
@@ -191,15 +191,15 @@ export async function refreshStudentReports() {
       const actions = el("td", "report-actions");
       if (report.status === "NEW" || report.status === "READ") {
         if (report.status !== "READ" && !report.historical) {
-          actions.append(actionButton("Mark under review", () => setStatus(report.id, "READ")));
+          actions.append(actionButton("Mark under review", event => setStatus(report.id, "READ", event.currentTarget)));
         }
-        actions.append(actionButton("Resolve", () => setStatus(report.id, "RESOLVED")));
+        actions.append(actionButton("Resolve", event => setStatus(report.id, "RESOLVED", event.currentTarget)));
         const reject = actionButton("Reject", () => openReportRejectDialog(report));
         reject.classList.add("btn-danger");
         actions.append(reject);
       }
       if (report.status !== "NEW") {
-        actions.append(actionButton("Reopen", () => setStatus(report.id, "NEW")));
+        actions.append(actionButton("Reopen", event => setStatus(report.id, "NEW", event.currentTarget)));
       }
       row.append(actions);
       body.append(row);
@@ -343,13 +343,24 @@ function initReportRejectDialog() {
   });
 }
 
-async function setStatus(id, status) {
+async function setStatus(id, status, button) {
+  /* Reopen looked dead: no busy state, and a failure only wrote to
+     a message line that the next refresh overwrote. Show progress,
+     confirm with a toast, and keep failures visible. */
+  const label = button?.textContent;
+  if (button) { button.disabled = true; button.textContent = "Working\u2026"; }
   try {
     await api("/reports/student/" + id + "/status",
       { method: "PATCH", body: JSON.stringify({ status }) });
+    showToast(status === "NEW" ? "Report reopened (Submitted)."
+      : status === "RESOLVED" ? "Report resolved."
+      : "Report marked under review.");
     await refreshStudentReports();
   } catch (error) {
-    setText($("student-reports-message"), error.message);
+    if (button) { button.disabled = false; button.textContent = label; }
+    setText($("student-reports-message"),
+      "Could not update report: " + error.message);
+    showToast("Could not update report: " + error.message);
   }
 }
 

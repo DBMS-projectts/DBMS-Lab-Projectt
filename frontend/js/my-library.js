@@ -180,7 +180,12 @@ function selectLoanTab(which) {
   $("loans-panel-history").hidden = active;
 }
 
+let myLibrarySeq = 0;
+const cancelledBorrowIds = new Set();
+const cancelledReservationIds = new Set();
+
 async function refreshMyLibrary() {
+  const seq = ++myLibrarySeq;
   /* #my-library is the router wrapper for the member views; the router picks
      which child view (loans / reservations / fines) is on screen. */
   const section = $("my-library");
@@ -196,6 +201,7 @@ async function refreshMyLibrary() {
       setText($("my-library-message"),
         "Borrow requests could not be loaded: " + requestError.message);
     }
+    if (seq !== myLibrarySeq) return; // a newer refresh/cancel superseded this one
     const fines = normaliseFines(finesPayload);
     const reservations = (reservationRows || []).map(normaliseReservation);
     setText($("my-fine-total"), "Unpaid fines: " + fines.unpaidTotal + " BDT");
@@ -205,7 +211,8 @@ async function refreshMyLibrary() {
       fine.title || ("Fine #" + fine.fineId), fine.amount, orDash(fine.paidAmount),
       fine.status, orDash(fine.balanceDue)
     ]));
-    fillMemberTable("my-requests-body", "requests-empty", requestRows || [], request => {
+    fillMemberTable("my-requests-body", "requests-empty", (requestRows || []).map(request =>
+      cancelledBorrowIds.has(request.id) ? { ...request, status: "CANCELLED" } : request), request => {
       const rejected = request.status === "REJECTED"
         ? "REJECTED" + (request.rejectionReason
             ? " · " + (REJECTION_LABELS[request.rejectionReason] || request.rejectionReason) : "") +
@@ -222,7 +229,8 @@ async function refreshMyLibrary() {
       }
       row.append(cell); return row;
     });
-    fillMemberTable("my-reservations-body", "reservations-empty", reservations, reservation => {
+    fillMemberTable("my-reservations-body", "reservations-empty", reservations.map(reservation =>
+      cancelledReservationIds.has(reservation.id) ? { ...reservation, status: "CANCELLED" } : reservation), reservation => {
       const row = textRow([
         reservation.bookTitle || ("Book #" + reservation.bookId),
         formatDay(reservation.reservationDate), reservation.status
@@ -269,6 +277,8 @@ async function cancelBorrowRequest(id, button) {
   if (button) button.disabled = true;
   try {
     await api("/borrow-requests/" + id + "/cancel", { method: "POST" });
+    cancelledBorrowIds.add(id);
+    myLibrarySeq++; // drop any in-flight refresh still holding PENDING
     markRowCancelled(button);
     showToast("Borrow request cancelled.");
     await refreshMyLibrary();
@@ -282,6 +292,8 @@ async function cancelReservation(id, button) {
   if (button) button.disabled = true;
   try {
     await api("/reservations/" + id + "/cancel", { method: "POST" });
+    cancelledReservationIds.add(id);
+    myLibrarySeq++;
     markRowCancelled(button);
     showToast("Reservation cancelled.");
     await refreshMyLibrary();

@@ -22,5 +22,5 @@ test("existing 1180px and 600px header breakpoints stay", () => {
 });
 
 test("layout stylesheet cache-busted for the header fix", () => {
-  assert.match(html, /layout\.css\?v=20261217-header-overlap2/);
+  assert.match(html, /layout\.css\?v=20261217-retest/);
 });
