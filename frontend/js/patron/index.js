@@ -9,7 +9,7 @@ import { ensureDepartmentOptions, initDepartments, loadDepartments } from "./dep
 import { initImport, loadImportHistory } from "./import.js";
 import { initLinking, loadMemberTypes } from "./linking.js";
 import { applyPatronRoute, initMembers, loadMembers } from "./members.js";
-import { currentStudentPage, initStudents, loadStudents } from "./students.js";
+import { currentStudentPage, initStudents, loadStudents } from "./students.js?v=20261217-dataadd";
 
 export function initPatron() {
   initDepartments();

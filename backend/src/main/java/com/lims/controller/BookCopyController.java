@@ -76,6 +76,9 @@ public class BookCopyController {
         // procedure then refuses (the DAMAGED+AVAILABLE deadlock).
         copy.setCopyStatus("DAMAGED".equals(condition) ? "DAMAGED" : "AVAILABLE");
         copy.setConditionStatus(condition);
+        copy.setShelfLocation(request.shelfLocation() == null
+            || request.shelfLocation().isBlank()
+            ? null : request.shelfLocation().strip());
         return toResponse(copies.save(copy));
     }
 
@@ -147,7 +150,8 @@ public class BookCopyController {
             copy.getBook().getTitle(),
             copy.getAccessionNumber(),
             copy.getCopyStatus(),
-            copy.getConditionStatus()
+            copy.getConditionStatus(),
+            copy.getShelfLocation()
         );
     }
 }
