@@ -168,8 +168,10 @@ footer { text-align: center; border-top: 1px solid var(--line); padding: 25px; c
 .topbar:has(.app-nav > :nth-child(8)) .app-nav {
   order: 3; flex-basis: 100%; flex-wrap: wrap;
   justify-content: flex-start; overflow: visible;
+  max-width: 100%; box-sizing: border-box;
   padding: 2px 0 5px;
 }
+.topbar:has(.app-nav > :nth-child(8)) .app-nav > * { flex: 0 1 auto; min-width: 0; }
 .topbar:has(.app-nav > :nth-child(8)) .app-nav .nav-dropdown { position: static; }
 .topbar:has(.app-nav > :nth-child(8)) .app-nav .nav-submenu { position: fixed; top: 102px; left: 16px; }
 .topbar:has(.app-nav > :nth-child(8)) .app-nav a { font-size: 12px; padding: 7px 8px; }

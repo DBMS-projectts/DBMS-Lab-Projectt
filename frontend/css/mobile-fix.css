@@ -49,7 +49,8 @@ img, video, svg { max-width: 100%; }
   .topbar #sign-in-button { padding: 8px 12px; font-size: 13px; }
   .app-nav {
     order: 3; flex-basis: 100%; justify-content: flex-start;
-    overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+    flex-wrap: wrap; overflow: visible; max-width: 100%;
+    box-sizing: border-box;
   }
   .app-nav::-webkit-scrollbar { display: none; }
 

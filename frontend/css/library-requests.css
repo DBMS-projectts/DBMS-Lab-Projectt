@@ -276,10 +276,32 @@
   min-width: 230px; vertical-align: top;
 }
 /* Book Request Management + My Book Requests: same squeeze check. */
-#view-request-management .data-table { min-width: 980px; }
-#view-request-management .data-table td:nth-child(2) { min-width: 190px; }
-#view-request-management .data-table td:nth-child(6) { min-width: 190px; vertical-align: top; }
-#view-request-management .req-actions { white-space: normal; min-width: 170px; }
+#view-request-management .data-table {
+  table-layout: fixed; width: 100%; max-width: 100%; min-width: 0;
+}
+#view-request-management .data-table th,
+#view-request-management .data-table td {
+  box-sizing: border-box; vertical-align: top;
+  overflow-wrap: anywhere; word-break: break-word;
+}
+#view-request-management .data-table th:nth-child(1),
+#view-request-management .data-table td:nth-child(1) { width: 6%; }
+#view-request-management .data-table th:nth-child(2),
+#view-request-management .data-table td:nth-child(2) { width: 20%; }
+#view-request-management .data-table th:nth-child(3),
+#view-request-management .data-table td:nth-child(3) { width: 20%; }
+#view-request-management .data-table th:nth-child(4),
+#view-request-management .data-table td:nth-child(4) { width: 12%; }
+#view-request-management .data-table th:nth-child(5),
+#view-request-management .data-table td:nth-child(5) { width: 12%; }
+#view-request-management .data-table th:nth-child(6),
+#view-request-management .data-table td:nth-child(6) { width: 14%; }
+#view-request-management .data-table th:nth-child(7),
+#view-request-management .data-table td:nth-child(7) { width: 16%; }
+#view-request-management .req-actions { white-space: normal; }
+#view-request-management .req-actions .btn {
+  max-width: 100%; white-space: normal; overflow-wrap: anywhere;
+}
 #my-library-requests-body td:nth-child(5) { min-width: 230px; vertical-align: top; }
 #my-requests-body td:nth-child(3) {
   min-width: 220px; max-width: 340px;

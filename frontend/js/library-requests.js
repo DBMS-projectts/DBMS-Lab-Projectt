@@ -320,13 +320,13 @@ async function loadRequestManagement() {
       if (request.status === "PENDING") {
         /* Waiting requests must be decidable from the list itself,
            not only from a decision panel below the fold. */
-        const approve = actionButton("Approve", async () => {
-          await selectAdminRequest(request);
+        const approve = actionButton("Approve", () => {
+          selectAdminRequest(request);
           $("req-admin-decision")?.scrollIntoView?.({ behavior: "smooth", block: "center" });
           $("req-approve-button")?.focus();
         });
-        const reject = actionButton("Reject", async () => {
-          await selectAdminRequest(request);
+        const reject = actionButton("Reject", () => {
+          selectAdminRequest(request);
           $("req-admin-decision")?.scrollIntoView?.({ behavior: "smooth", block: "center" });
           $("req-reject-preset")?.focus();
         });
@@ -415,9 +415,9 @@ async function selectAdminRequest(request) {
   if (request.status === "PENDING") {
     setText($("req-admin-decision-title"),
       "Decide request #" + request.id + " — " + request.title);
-    $("req-reject-preset").value = ""; // admin must actively choose
-    $("req-reject-explanation").value = "";
-    $("req-internal-note").value = "";
+    if ($("req-reject-preset")) $("req-reject-preset").value = ""; // admin must actively choose
+    if ($("req-reject-explanation")) $("req-reject-explanation").value = "";
+    if ($("req-internal-note")) $("req-internal-note").value = "";
     rejectDirty = false;
     rejectAiSeq++;
     setText($("req-reject-ai-status"), "");
@@ -531,10 +531,21 @@ export function resetLibraryRequestViews() {
     const node = $(id);
     if (node) setText(node, "");
   });
-  ["my-request-detail", "req-admin-detail", "req-admin-decision"].forEach(id => {
+  ["my-request-detail", "req-admin-detail"].forEach(id => {
     const node = $(id);
     if (node) { node.hidden = true; node.replaceChildren(); }
   });
+  /* The decision panel is static form markup (preset/message/buttons),
+     not rendered content: wiping its children on sign-out destroyed
+     the Reject controls for the rest of the page session, so the
+     list Reject button threw on the missing preset and did nothing.
+     Hide it and clear its fields instead. */
+  const decision = $("req-admin-decision");
+  if (decision) {
+    decision.hidden = true;
+    ["req-reject-preset", "req-reject-explanation", "req-internal-note"]
+      .forEach(id => { const node = $(id); if (node) node.value = ""; });
+  }
   const myBody = $("my-library-requests-body");
   if (myBody) myBody.replaceChildren();
   const adminBody = $("req-admin-body");
