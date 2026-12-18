@@ -58,7 +58,7 @@ test("combined dept+session columns are labelled Dept / Session", () => {
 
 test("dept/session cache-bust", () => {
   assert.match(index, /mobile-fix\.css\?v=20261218-advancedsearch/);
-  assert.match(index, /main\.js\?v=20261218-deptsession/);
+  assert.match(index, /main\.js\?v=20261218-deptsession-loginpersist-stalecache-advancedsearch/);
   assert.match(main, /circulation\.js\?v=20261218-deptsession/);
   assert.match(main, /my-library\.js\?v=20261218-deptsession/);
 });
