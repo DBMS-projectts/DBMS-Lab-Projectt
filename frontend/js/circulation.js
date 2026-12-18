@@ -69,18 +69,38 @@ function derivedStudent(row) {
   const session = m[3] === "1" ? "Spring" : "Autumn";
   const year = 2000 + Number(m[2]);
   return { studentId: raw, departmentCode: dept, academicSession: session,
-    admissionYear: year, batch: dept ? dept + " " + session + " " + year : session + " " + year };
+    admissionYear: year, batch: session + " " + year };
 }
 function studentField(row, field) { return row[field] || derivedStudent(row)[field]; }
+/* Session shown once, department never repeated inside it: stored batch
+   text is often "CSE Spring 2025" (department already in its own column)
+   and can carry a wrong session, so the student ID wins when it parses
+   (C251035 = 2025, semester 1 = Spring; semester 3 = Autumn). Stored
+   text is only a fallback, cleaned of any leading department code. */
+function sessionLabel(row, stored) {
+  const d = derivedStudent(row);
+  if (d.academicSession && d.admissionYear)
+    return d.academicSession + " " + d.admissionYear;
+  const text = String(stored || row.batch || row.semester || "").trim();
+  const m = text.match(/(Spring|Autumn|Fall|Summer)\s+(\d{4})/i);
+  if (m) return m[1][0].toUpperCase() + m[1].slice(1).toLowerCase() + " " + m[2];
+  const dept = row.departmentCode || row.departmentName || d.departmentCode;
+  const cleaned = dept && text.toUpperCase().startsWith(String(dept).toUpperCase())
+    ? text.slice(String(dept).length).replace(/^[\s·\-–]+/, "").trim() : text;
+  if (cleaned && cleaned.toUpperCase() !== String(dept || "").toUpperCase())
+    return cleaned;
+  const session = row.academicSession || d.academicSession;
+  const year = row.admissionYear || d.admissionYear;
+  return session && year ? session + " " + year : (session || (year ? String(year) : null));
+}
 function deptCell(row) {
-  const d = derivedStudent(row); const parts = [row.departmentCode || row.departmentName || d.departmentCode, row.batch || d.batch].filter(Boolean);
-  return parts.length ? parts.join(" · ") : "—";
+  const d = derivedStudent(row);
+  const dept = row.departmentCode || row.departmentName || d.departmentCode;
+  const parts = [dept, sessionLabel(row)].filter(Boolean);
+  return parts.length ? parts.join("\n") : "—";
 }
 function batchSession(row) {
-  const d = derivedStudent(row);
-  const parts = [row.batch || d.batch, row.academicSession || d.academicSession,
-    (row.admissionYear || d.admissionYear) ? "Admitted " + (row.admissionYear || d.admissionYear) : null].filter(Boolean);
-  return parts.length ? parts.join(" · ") : "—";
+  return sessionLabel(row) || "—";
 }
 function contactCell(row) {
   const parts = [row.studentEmail || row.memberEmail, row.memberPhone].filter(Boolean);
@@ -589,8 +609,8 @@ function renderFines() {
     const derived = derivedStudent({ memberEmail, studentId });
     const department = fineField(fine, "departmentCode", "department_code") ||
       fineField(fine, "departmentName", "department_name") || derived.departmentCode;
-    const semester = fineField(fine, "semester") || fineField(fine, "batch") ||
-      derived.batch;
+    const semester = sessionLabel({ studentId, memberEmail, departmentCode: department },
+      fineField(fine, "semester") || fineField(fine, "batch"));
     const studentCell = el("td", "fine-student");
     if (studentId || memberEmail || department || semester) {
       if (studentId) studentCell.append(el("strong", "fine-student-id", studentId));

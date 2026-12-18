@@ -671,3 +671,14 @@ html[data-theme] .topbar #notify-button.notify-button:focus-visible {
 @media (max-width: 900px) {
   .my-fines-table { min-width: 640px !important; }
 }
+
+/* Department/session cell (2026-12-18): department on one line, session
+   (Spring 2025) below it, full year always visible — the old nowrap +
+   overflow-clip rule truncated "CSE · CSE Spring 2025" to "...202". */
+#desk-loans-body td:nth-child(3), #desk-returned-body td:nth-child(3),
+#desk-tracking-body td:nth-child(3) {
+  white-space: pre-line !important;
+  overflow-wrap: break-word !important;
+  word-break: normal !important;
+}
+.fines-table .fine-dept-sem { white-space: normal; overflow-wrap: break-word; }
