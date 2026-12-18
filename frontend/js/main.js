@@ -11,8 +11,8 @@ import { initMyLibrary, refreshMyLibrary } from "./my-library.js?v=20261218-refr
 import { refreshDashboard } from "./dashboard.js?v=20261218-refreshparallel";
 import { on } from "./events.js";
 import { initPatron, refreshPatron } from "./patron/index.js?v=20261217-dataadd";
-import { initProfile } from "./profile.js?v=20261218-dropdownavatar";
-import { initRouter } from "./router.js";
+import { initProfile } from "./profile.js?v=20261218-dropdownavatar-statusbadge";
+import { initRouter } from "./router.js?v=20261218-statusbadge";
 import { initStudentReports, refreshStudentReportViews } from "./student-reports.js?v=20261218-loginpersist-stalecache-reportdelete";
 import { $ } from "./ui.js";
 

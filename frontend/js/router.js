@@ -5,7 +5,7 @@
 import { on } from "./events.js";
 import { state, isStaff } from "./state.js";
 import { hasToken } from "./api.js?v=20261218-refreshswr";
-import { $, el, orDash, setText } from "./ui.js";
+import { $, el, setText } from "./ui.js";
 
 const MEMBER_ROUTES = ["catalogue", "eresources", "loans", "reservations", "fines", "report", "requests", "profile"];
 const STAFF_ROUTES = ["circulation", "catalogue", "eresources", "members", "fines", "reports", "studentreports", "requests", "students", "profile"];
@@ -139,7 +139,12 @@ function fillProfile() {
   setText($("profile-name"), state.me.fullName || "");
   setText($("profile-email"), state.me.email || "");
   setText($("profile-role"), state.me.role || "");
-  setText($("profile-member"), state.me.memberId != null ? String(state.me.memberId) : orDash(null));
+  /* Admin/staff may have no member record — hide the member ID line
+     instead of showing "Library member ID —". */
+  const memberLine = $("profile-member-line");
+  const hasMemberId = state.me.memberId != null;
+  if (memberLine) memberLine.hidden = !hasMemberId;
+  setText($("profile-member"), hasMemberId ? String(state.me.memberId) : "");
 }
 
 export function initRouter() {
