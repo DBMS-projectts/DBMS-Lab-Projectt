@@ -13,7 +13,9 @@ import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -491,6 +493,40 @@ public class StudentReportController {
                 "Only a submitted or under-review report can be rejected");
         }
         return detail(id);
+    }
+
+    /* Staff-only permanent delete (e.g. abusive reports that must not
+       stay visible). Historical ISSUE rows live in library_requests
+       with negative ids here; delete history/details first so the
+       delete is FK-safe even where CASCADE is absent. */
+    @DeleteMapping("/{id}")
+    @Transactional
+    public Map<String, Object> delete(@PathVariable long id,
+                                      Authentication authentication) {
+        requireStaff(authentication);
+        detail(id); // 404 when missing
+        if (id < 0) {
+            jdbc.update("DELETE FROM library_request_history WHERE request_id = ?",
+                -id);
+            jdbc.update("DELETE FROM library_book_request_details WHERE request_id = ?",
+                -id);
+            int deleted = jdbc.update("""
+                DELETE FROM library_requests
+                WHERE request_id = ? AND request_type = 'ISSUE'
+                """, -id);
+            if (deleted == 0) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+                    "Report not found");
+            }
+        } else {
+            int deleted = jdbc.update(
+                "DELETE FROM student_reports WHERE report_id = ?", id);
+            if (deleted == 0) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+                    "Report not found");
+            }
+        }
+        return Map.of("deleted", true, "id", id);
     }
 
     /* AI-predicted rejection message: template in the UI first, then
