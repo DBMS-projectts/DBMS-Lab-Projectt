@@ -335,6 +335,12 @@ async function loadRequestManagement() {
         reject.classList.add("btn-danger");
         actions.append(approve, reject);
       }
+      /* Staff Delete on every row (all statuses): permanently removes
+         the book request from the database, like Problem Reports. */
+      const deleteButton = actionButton("Delete",
+        event => deleteBookRequest(request, event.currentTarget));
+      deleteButton.classList.add("btn-danger");
+      actions.append(deleteButton);
       row.append(el("td", null, "#" + request.id), fromCell,
         el("td", "req-title", request.title),
         el("td", null, typeLabel(request)),
@@ -483,6 +489,50 @@ async function decide(action) {
     showToast("Could not " + action + " request #" + id + ": "
       + error.message);
     if (error.status === 409) await refreshRequestManagement();
+  }
+}
+
+/* Drop bell-cache entries for the deleted request so a stale
+   notification cannot resurrect it on the next paint. */
+function purgeDeletedBookRequest(id) {
+  const email = state.me?.email;
+  if (!email) return;
+  try {
+    const key = "limsNotifyCache:" + email;
+    const items = JSON.parse(window.localStorage.getItem(key) || "null");
+    if (Array.isArray(items)) {
+      window.localStorage.setItem(key, JSON.stringify(items.filter(item =>
+        item.id !== "libreq-" + id
+        && !String(item.id).startsWith("mylibreq-" + id + "-"))));
+    }
+  } catch (_) { /* storage unavailable */ }
+}
+
+async function deleteBookRequest(request, button) {
+  const confirmed = await confirmAction(
+    "Permanently delete the book request \"" + (request.title || "Book request")
+    + "\" from " + (request.requesterName || "this member")
+    + "? This cannot be undone.");
+  if (!confirmed) return;
+  const label = button?.textContent;
+  if (button) { button.disabled = true; button.textContent = "Deleting\u2026"; }
+  try {
+    await api("/requests/" + request.id, { method: "DELETE" });
+    purgeDeletedBookRequest(request.id);
+    if (adminSelected?.id === request.id) {
+      adminSelected = null;
+      const detail = $("req-admin-detail");
+      if (detail) { detail.hidden = true; detail.replaceChildren(); }
+      const decision = $("req-admin-decision");
+      if (decision) decision.hidden = true;
+    }
+    showToast("Book request deleted.");
+    await refreshRequestManagement();
+  } catch (error) {
+    if (button) { button.disabled = false; button.textContent = label; }
+    setText($("req-admin-message"),
+      "Could not delete book request: " + error.message);
+    showToast("Could not delete book request: " + error.message);
   }
 }
 

@@ -182,6 +182,50 @@ class LibraryRequestControllerTest {
             () -> controller().reject(11L,
                 new LibraryRequestController.RejectRequest("Invalid request", null, null, null),
                 authentication)).getStatusCode());
+        assertEquals(HttpStatus.FORBIDDEN, assertThrows(ResponseStatusException.class,
+            () -> controller().delete(11L, authentication)).getStatusCode());
+    }
+
+    @Test
+    void staffDeleteBookRequestRemovesHistoryDetailsAndRow() {
+        asUser("librarian@iiuc.ac.bd", "ROLE_LIBRARIAN");
+        when(jdbc.queryForList(contains("WHERE r.request_id"), any(Object[].class)))
+            .thenReturn(List.of(Map.of("id", 11L, "type", "BOOK",
+                "status", "REJECTED_BY_ADMIN")));
+        java.util.List<String> deletes = new java.util.ArrayList<>();
+        when(jdbc.update(contains("DELETE FROM"), any(Object[].class)))
+            .thenAnswer(invocation -> {
+                deletes.add(invocation.getArgument(0, String.class));
+                return 1;
+            });
+
+        Map<String, Object> result = controller().delete(11L, authentication);
+
+        assertEquals(true, result.get("deleted"));
+        assertEquals(3, deletes.size());
+        org.junit.jupiter.api.Assertions.assertTrue(
+            deletes.get(0).contains("library_request_history"));
+        org.junit.jupiter.api.Assertions.assertTrue(
+            deletes.get(1).contains("library_book_request_details"));
+        org.junit.jupiter.api.Assertions.assertTrue(
+            deletes.get(2).contains("library_requests")
+                && deletes.get(2).contains("request_type = 'BOOK'"));
+    }
+
+    @Test
+    void staffDeleteUnknownOrHistoricalIssueIsNotFound() {
+        asUser("admin@iiuc.ac.bd", "ROLE_ADMIN");
+        when(jdbc.queryForList(contains("WHERE r.request_id"), any(Object[].class)))
+            .thenReturn(List.of());
+        assertEquals(HttpStatus.NOT_FOUND, assertThrows(ResponseStatusException.class,
+            () -> controller().delete(99L, authentication)).getStatusCode());
+
+        // Historical ISSUE rows belong to Problem Reports delete, never here.
+        when(jdbc.queryForList(contains("WHERE r.request_id"), any(Object[].class)))
+            .thenReturn(List.of(Map.of("id", 6L, "type", "ISSUE",
+                "status", "REJECTED_BY_ADMIN")));
+        assertEquals(HttpStatus.NOT_FOUND, assertThrows(ResponseStatusException.class,
+            () -> controller().delete(6L, authentication)).getStatusCode());
     }
 
     @Test

@@ -11,6 +11,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -392,6 +393,33 @@ public class LibraryRequestController {
         insertHistory(id, "PENDING", "REJECTED_BY_ADMIN",
             user.get("user_id"), message, internalNote);
         return staffView(detail(id));
+    }
+
+    /* Staff Delete (Rakib 2026-12-18): permanently remove a BOOK
+       request from the database — history, book details, then the
+       request row, FK-safe and transactional. Historical ISSUE rows
+       are deleted from Problem Reports, never through this endpoint:
+       a non-BOOK id answers 404 here so the two flows cannot cross. */
+    @DeleteMapping("/{id}")
+    @Transactional
+    public Map<String, Object> delete(@PathVariable long id,
+                                      Authentication authentication) {
+        requireStaff(authentication);
+        Map<String, Object> row = detail(id);
+        if (!"BOOK".equals(row.get("type"))) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+                "Book request not found");
+        }
+        jdbc.update("DELETE FROM library_request_history WHERE request_id = ?", id);
+        jdbc.update("DELETE FROM library_book_request_details WHERE request_id = ?", id);
+        int deleted = jdbc.update(
+            "DELETE FROM library_requests WHERE request_id = ? AND request_type = 'BOOK'",
+            id);
+        if (deleted != 1) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+                "Book request not found");
+        }
+        return Map.of("deleted", true, "id", id);
     }
 
     /* AI-predicted rejection message (Copilot-style): template first in
