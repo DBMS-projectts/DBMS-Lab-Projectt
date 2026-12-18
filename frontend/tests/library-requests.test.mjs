@@ -60,10 +60,10 @@ test("live-test bug regressions stay fixed", () => {
 
 test("round-2: admin load serialized, header nav wraps, no migration hint", () => {
   const js = read("../js/library-requests.js");
-  // B1: one admin load at a time, stats sequential, longer debounce.
+  // B1: one admin load at a time, list+stats parallel, longer debounce.
   assert.match(js, /adminLoadInFlight/);
   assert.match(js, /adminLoadQueued/);
-  assert.doesNotMatch(js, /Promise\.all\(\[\s*api\("\/requests"/);
+  assert.match(js, /Promise\.all\(\[\s+api\("\/requests"/);
   assert.match(js, /setTimeout\(refreshRequestManagement, 600\)/);
   assert.doesNotMatch(js, /migration 022 may not have been run/);
   // B2: at <=1180px nav wraps to a second row, never horizontal scroll.

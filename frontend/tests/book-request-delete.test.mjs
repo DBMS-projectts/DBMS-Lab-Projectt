@@ -11,7 +11,7 @@ test("book request delete is staff UI, confirmed, cache-purged, no star", async 
   assert.match(js, /method: "DELETE"/);
   assert.match(js, /purgeDeletedBookRequest/);
   assert.match(read("../js/main.js"),
-    /library-requests\.js\?v=20261218-bookdelete/);
+    /library-requests\.js\?v=20261218-[a-z-]*refreshparallel/);
   assert.doesNotMatch(js, /sparkle|twinkle|btn-stars/i);
 
   let requests = [{

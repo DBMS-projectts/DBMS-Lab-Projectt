@@ -4,11 +4,11 @@ import { initAiChat } from "./ai-chat.js";
 import { initAuth } from "./auth.js?v=20261218-loginpersist";
 import { initBookAdmin, refreshBookAdmin } from "./book-admin.js?v=20261217-dataadd";
 import { initCatalogue, loadBooks, resetCatalogueSearch } from "./catalogue.js?v=20261218-advancedsearch";
-import { initCirculation, refreshCirculation } from "./circulation.js?v=20261218-deptsession";
-import { initLibraryRequests, refreshLibraryRequestViews, resetLibraryRequestViews } from "./library-requests.js?v=20261218-bookdelete";
+import { initCirculation, refreshCirculation } from "./circulation.js?v=20261218-refreshparallel";
+import { initLibraryRequests, refreshLibraryRequestViews, resetLibraryRequestViews } from "./library-requests.js?v=20261218-refreshparallel";
 import { state } from "./state.js";
-import { initMyLibrary, refreshMyLibrary } from "./my-library.js?v=20261218-deptsession";
-import { refreshDashboard } from "./dashboard.js";
+import { initMyLibrary, refreshMyLibrary } from "./my-library.js?v=20261218-refreshparallel";
+import { refreshDashboard } from "./dashboard.js?v=20261218-refreshparallel";
 import { on } from "./events.js";
 import { initPatron, refreshPatron } from "./patron/index.js?v=20261217-dataadd";
 import { initProfile } from "./profile.js";
@@ -23,11 +23,22 @@ async function refreshAll() {
      (small DB pool), so Problem Report data took 15-45s. Refresh the
      current route first; the rest follow without blocking it. */
   const route = window.location.hash;
+  /* Every visible route must be first: circulation/members/students
+     used to fall through to loadBooks(), so the visible admin
+     sections waited for the idle callback (up to 3s) plus a cold
+     backend, arriving late and staggered after refresh. */
   const first = route.startsWith("#/report") || route.startsWith("#/reports")
-    ? refreshStudentReportViews()
+      || route.startsWith("#/studentreports")
+    ? Promise.allSettled([refreshStudentReportViews(), refreshCirculation()])
     : route.startsWith("#/requests") ? refreshLibraryRequestViews()
+    : route.startsWith("#/circulation")
+      ? Promise.allSettled([refreshDashboard(), refreshCirculation()])
+    : route.startsWith("#/members") || route.startsWith("#/students")
+      ? refreshPatron()
+    : route.startsWith("#/fines")
+      ? Promise.allSettled([refreshCirculation(), refreshMyLibrary()])
     : route.startsWith("#/loans") || route.startsWith("#/reservations")
-      || route.startsWith("#/fines") ? refreshMyLibrary()
+      ? refreshMyLibrary()
     : loadBooks();
   first.catch(() => {});
   const rest = () => Promise.allSettled([loadBooks(), refreshBookAdmin(),
