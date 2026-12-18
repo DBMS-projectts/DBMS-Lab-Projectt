@@ -1,0 +1,64 @@
+/* Member fines: every fine shows automatically for staff, and the
+   search box filters live by student ID / member ID / email / name. */
+import test from "node:test";
+import assert from "node:assert/strict";
+import { setupDom, waitFor, fillAndSubmitLogin, openSignIn, staffRoutes } from "./harness.mjs";
+
+const FINES = [
+  { fine_id: 3, borrowing_id: 13, memberId: 4, memberName: "Shaf Noor Ahammad Shan",
+    memberEmail: "c251035@ugrad.iiuc.ac.bd", studentId: "C251035", title: "LaTeX Guide",
+    fine_amount: "8.00", total_paid: "0.00", balance_due: "8.00", fine_status: "UNPAID" },
+  { fine_id: 2, borrowing_id: 12, memberId: 3, memberName: "Mohammad Alam Nabir",
+    memberEmail: "c251010@ugrad.iiuc.ac.bd", studentId: "C251010", title: "Database Systems",
+    fine_amount: "25.00", total_paid: "0.00", balance_due: "25.00", fine_status: "UNPAID" },
+  { fine_id: 1, borrowing_id: 11, memberId: 2, memberName: "Rakibul Hasan Rakib",
+    memberEmail: "c251040@ugrad.iiuc.ac.bd", studentId: "C251040", title: "Clean Code",
+    fine_amount: "12.00", total_paid: "0.00", balance_due: "12.00", fine_status: "UNPAID" }
+];
+
+test("member fines: all show by default, search filters, Show all restores", async () => {
+  const handler = staffRoutes({ "/fines": () => ({ body: FINES }) });
+  const { document, window } = setupDom({ handler });
+  await import("../js/main.js");
+  await waitFor(() => document.getElementById("sign-in-button").hidden === false, "start screen");
+
+  openSignIn(document, "admin");
+  fillAndSubmitLogin(document, "librarian@iiuc.test", "secret123");
+  await waitFor(() => document.getElementById("user-box").hidden === false, "signed-in state");
+  window.location.hash = "#/fines";
+
+  const body = document.getElementById("desk-fines-body");
+  await waitFor(() => body.querySelectorAll("tr").length === 3, "all fines auto-loaded");
+  const text = body.textContent;
+  assert.match(text, /Rakibul Hasan Rakib/);
+  assert.match(text, /C251040/);
+  assert.match(text, /Mohammad Alam Nabir/);
+  assert.match(text, /Shaf Noor Ahammad Shan/);
+  assert.match(text, /Pay cash/);
+  assert.match(text, /Waive/);
+  assert.equal(document.getElementById("desk-fine-total").textContent,
+    "3 fines · outstanding 45.00 BDT");
+
+  const search = document.getElementById("fine-search");
+  const type = value => {
+    search.value = value;
+    search.dispatchEvent(new window.Event("input", { bubbles: true }));
+  };
+
+  type("c251040");
+  assert.equal(body.querySelectorAll("tr").length, 1, "student ID filters");
+  assert.match(body.textContent, /Rakibul Hasan Rakib/);
+  assert.equal(document.getElementById("desk-fine-total").textContent,
+    "1 of 3 fines · outstanding 12.00 BDT");
+
+  type("251010");
+  assert.equal(body.querySelectorAll("tr").length, 1, "ID without prefix filters");
+  assert.match(body.textContent, /Mohammad Alam Nabir/);
+
+  type("shan");
+  assert.equal(body.querySelectorAll("tr").length, 1, "name filters");
+
+  document.getElementById("fine-clear-search").click();
+  assert.equal(body.querySelectorAll("tr").length, 3, "Show all restores every fine");
+  assert.equal(search.value, "");
+});

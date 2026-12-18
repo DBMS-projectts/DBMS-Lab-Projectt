@@ -4,7 +4,7 @@ import { initAiChat } from "./ai-chat.js";
 import { initAuth } from "./auth.js?v=20261217-refresh2";
 import { initBookAdmin, refreshBookAdmin } from "./book-admin.js?v=20261217-dataadd";
 import { initCatalogue, loadBooks, resetCatalogueSearch } from "./catalogue.js?v=20261217-dataadd";
-import { initCirculation, refreshCirculation } from "./circulation.js";
+import { initCirculation, refreshCirculation } from "./circulation.js?v=20261218-fines";
 import { initLibraryRequests, refreshLibraryRequestViews, resetLibraryRequestViews } from "./library-requests.js?v=20261217-dataadd";
 import { state } from "./state.js";
 import { initMyLibrary, refreshMyLibrary } from "./my-library.js?v=20261217-retest";

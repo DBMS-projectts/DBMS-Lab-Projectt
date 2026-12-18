@@ -92,6 +92,14 @@ function loanText(row) {
 }
 function setSummary(id, text) { const n = $(id); if (n) setText(n, text); }
 
+/* A 401 means the staff session expired (auth.js already shows the
+   sign-in prompt); never surface raw "HTTP 401" text on the desk. */
+function friendlyError(error) {
+  return error?.status === 401
+    ? "Your session expired. Please sign in again."
+    : error.message;
+}
+
 async function refreshCirculation() {
   /* #circulation is the router wrapper for the desk views; the router picks
      which child view (desk / fines / reports) is on screen. */
@@ -132,7 +140,7 @@ async function refreshCirculation() {
       row.append(cell); return row;
     });
   } catch (error) {
-    setText($("circulation-message"), "Could not load borrow requests: " + error.message);
+    setText($("circulation-message"), "Could not load borrow requests: " + friendlyError(error));
   }
   try {
     const loans = await api("/borrowings");
@@ -165,7 +173,7 @@ async function refreshCirculation() {
       return row;
     });
   } catch (error) {
-    setText($("circulation-message"), "Could not load active loans: " + error.message);
+    setText($("circulation-message"), "Could not load active loans: " + friendlyError(error));
   }
   try {
     const returned = await api("/borrowings/returned");
@@ -209,7 +217,7 @@ async function refreshCirculation() {
       return row;
     });
   } catch (error) {
-    setText($("circulation-message"), "Could not load returned books: " + error.message);
+    setText($("circulation-message"), "Could not load returned books: " + friendlyError(error));
   }
   try {
     const [active, returned] = await Promise.all([api("/borrowings"), api("/borrowings/returned")]);
@@ -221,6 +229,7 @@ async function refreshCirculation() {
     ];
     renderTracking();
   } catch (_) { /* active/returned sections above already reported errors */ }
+  await loadFines();
   await loadReportTypes();
 }
 
@@ -473,43 +482,79 @@ async function deskIssue(event) {
     showToast("Issue failed: " + error.message, "error"); }
 }
 
-let lastFineMemberId = null;
+/* Member fines: every fine loads automatically when staff open the
+   page; the search box only filters the loaded list (student ID with
+   or without its letter prefix, member ID, email or full name).
+   Empty search shows all fines again. */
+let allFines = null;
 
-async function fineLookup(event) {
-  event.preventDefault();
-  lastFineMemberId = Number(new FormData(event.currentTarget).get("memberId"));
-  await loadFines();
+function fineMatches(fine, query) {
+  if (!query) return true;
+  const haystack = [fine.memberName, fine.memberEmail, fine.studentId,
+    fine.memberId, fine.fine_id, fine.title]
+    .filter(value => value != null).join(" ").toLowerCase();
+  return haystack.includes(query);
+}
+
+function renderFines() {
+  if (allFines == null) return;
+  const query = ($("fine-search")?.value || "").trim().toLowerCase();
+  const fines = allFines.filter(fine => fineMatches(fine, query));
+  const outstanding = fines
+    .filter(fine => fine.fine_status !== "PAID" && fine.fine_status !== "WAIVED")
+    .reduce((sum, fine) => sum + (Number(fine.balance_due) || 0), 0);
+  setText($("desk-fine-total"),
+    (query ? fines.length + " of " + allFines.length : fines.length) +
+    (fines.length === 1 && !query ? " fine" : " fines") +
+    " \u00b7 outstanding " + outstanding.toFixed(2) + " BDT");
+  setTableEmpty("desk-fines-body", "desk-fines-empty", fines.length === 0,
+    query ? "No fines match this search." : "No fines yet.");
+  fillRows("desk-fines-body", fines, fine => {
+    const studentId = fine.studentId ||
+      derivedStudent({ memberEmail: fine.memberEmail }).studentId;
+    const row = textRow([
+      (fine.memberName || ("Member #" + fine.memberId)) +
+        " \u00b7 Fine #" + fine.fine_id,
+      [studentId, fine.memberEmail].filter(Boolean).join(" \u00b7 ") || "\u2014",
+      fine.title || "\u2014",
+      fine.fine_amount, orDash(fine.total_paid), orDash(fine.balance_due),
+      fine.fine_status]);
+    const cell = document.createElement("td");
+    if (fine.fine_status !== "PAID" && fine.fine_status !== "WAIVED") {
+      const amount = document.createElement("input");
+      amount.type = "number";
+      amount.min = "0.01";
+      amount.step = "0.01";
+      amount.max = fine.balance_due;
+      amount.value = fine.balance_due;
+      amount.setAttribute("aria-label", "Payment amount for fine " + fine.fine_id);
+      cell.append(
+        amount, document.createTextNode(" "),
+        actionButton("Pay cash", event => payFine(fine, amount, event.currentTarget)),
+        document.createTextNode(" "),
+        actionButton("Waive", event => waiveFine(fine.fine_id, event.currentTarget)));
+    }
+    row.append(cell);
+    return row;
+  });
 }
 
 async function loadFines() {
-  if (!lastFineMemberId) return;
+  if (!isStaff()) return;
   try {
-    const result = await api("/fines/member/" + lastFineMemberId);
-    setText($("desk-fine-total"), "Unpaid total: " + result.totalOutstanding + " BDT");
-    const fines = result.fines || [];
-    setTableEmpty("desk-fines-body", "desk-fines-empty", fines.length === 0, "No fines for this member.");
-    fillRows("desk-fines-body", fines, fine => {
-      const row = textRow([fine.fine_id, fine.borrowing_id, fine.title, fine.fine_amount,
-        orDash(fine.total_paid), orDash(fine.balance_due), fine.fine_status]);
-      const cell = document.createElement("td");
-      if (fine.fine_status !== "PAID" && fine.fine_status !== "WAIVED") {
-        const amount = document.createElement("input");
-        amount.type = "number";
-        amount.min = "0.01";
-        amount.step = "0.01";
-        amount.max = fine.balance_due;
-        amount.value = fine.balance_due;
-        amount.setAttribute("aria-label", "Payment amount for fine " + fine.fine_id);
-        cell.append(
-          amount, document.createTextNode(" "),
-          actionButton("Pay cash", event => payFine(fine, amount, event.currentTarget)),
-          document.createTextNode(" "),
-          actionButton("Waive", event => waiveFine(fine.fine_id, event.currentTarget)));
-      }
-      row.append(cell);
-      return row;
-    });
-  } catch (error) { setText($("circulation-message"), "Fine lookup failed: " + error.message); }
+    allFines = await api("/fines");
+    renderFines();
+  } catch (error) {
+    setTableEmpty("desk-fines-body", "desk-fines-empty", true,
+      "Could not load fines: " + friendlyError(error));
+    setText($("circulation-message"), "Could not load fines: " + friendlyError(error));
+  }
+}
+
+async function fineLookup(event) {
+  event.preventDefault();
+  if (allFines == null) await loadFines();
+  else renderFines();
 }
 
 async function payFine(fine, amountInput, button) {
@@ -622,14 +667,21 @@ async function downloadReport() {
 
 export function initCirculation() {
   initRejectDialog();
-  /* Desk fines and reports start un-queried: show the prompt line only,
-     not an empty table. The first lookup/view swaps them. */
+  /* Reports start un-queried; Member fines loads every fine on
+     refresh, so only its loading line shows until data arrives. */
   $("desk-fines-body").closest(".table-scroll").hidden = true;
   $("report-body").closest(".table-scroll").hidden = true;
   $("issue-form").addEventListener("submit", event => { event.preventDefault(); withBusy(event.currentTarget, () => deskIssue(event)); });
   $("tracking-search")?.addEventListener("input", renderTracking);
   $("tracking-filter")?.addEventListener("change", renderTracking);
   $("fine-lookup-form").addEventListener("submit", event => { event.preventDefault(); withBusy(event.currentTarget, () => fineLookup(event)); });
+  /* Live filter as staff type; clearing the box shows every fine. */
+  $("fine-search")?.addEventListener("input", renderFines);
+  $("fine-clear-search")?.addEventListener("click", () => {
+    const input = $("fine-search");
+    if (input) input.value = "";
+    renderFines();
+  });
   window.addEventListener("hashchange", () => {
     if (!isStaff()) return;
     if (window.location.hash === "#/reports" || window.location.hash === "#/studentreports") loadReportTypes();

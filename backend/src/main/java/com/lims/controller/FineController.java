@@ -62,9 +62,48 @@ public class FineController {
             """, ids.get(0));
     }
 
+    /**
+     * Staff-only list of every fine, enriched with the member and book so
+     * the Member fines page can show all fines at once. The original
+     * vw_fine_balances columns are kept; member/book fields are additive.
+     * Optional search matches student ID, member ID, email or full name.
+     * SecurityConfig restricts GET /api/fines to staff roles.
+     */
     @GetMapping
-    public List<Map<String, Object>> getFineBalances() {
-        return jdbc.queryForList("SELECT * FROM vw_fine_balances ORDER BY fine_id DESC");
+    public List<Map<String, Object>> getFineBalances(
+            @RequestParam(required = false) String search) {
+        String term = search == null ? "" : search.trim();
+        // ESCAPE '!' matches the BookRepository convention; backslash
+        // escaping through Java + MySQL string parsing is fragile.
+        String pattern = "%" + term.replace("!", "!!")
+            .replace("%", "!%").replace("_", "!_") + "%";
+        return jdbc.queryForList("""
+            SELECT fb.fine_id, fb.borrowing_id, fb.fine_amount, fb.total_paid,
+                   fb.balance_due, fb.fine_status,
+                   m.member_id AS memberId,
+                   u.full_name AS memberName, u.email AS memberEmail,
+                   COALESCE(sr.student_id,
+                   CASE WHEN UPPER(SUBSTRING_INDEX(u.email, '@', 1)) REGEXP '^[A-Z]{1,3}[0-9]{6}$'
+                        THEN UPPER(SUBSTRING_INDEX(u.email, '@', 1)) END) AS studentId,
+                   b.title AS title, bc.accession_number AS accessionNumber
+            FROM vw_fine_balances fb
+            JOIN borrowings br ON br.borrowing_id = fb.borrowing_id
+            JOIN members m ON m.member_id = br.member_id
+            JOIN users u ON u.user_id = m.user_id
+            JOIN book_copies bc ON bc.copy_id = br.copy_id
+            JOIN books b ON b.book_id = bc.book_id
+            LEFT JOIN student_records sr ON sr.student_record_id = (
+                SELECT MIN(sr2.student_record_id) FROM student_records sr2
+                WHERE sr2.member_id = br.member_id
+                   OR LOWER(sr2.email) = LOWER(u.email))
+            WHERE (? = ''
+                   OR CAST(m.member_id AS CHAR) = ?
+                   OR LOWER(u.full_name) LIKE LOWER(?) ESCAPE '!'
+                   OR LOWER(u.email) LIKE LOWER(?) ESCAPE '!'
+                   OR LOWER(COALESCE(sr.student_id, '')) LIKE LOWER(?) ESCAPE '!'
+                   OR LOWER(SUBSTRING_INDEX(u.email, '@', 1)) LIKE LOWER(?) ESCAPE '!')
+            ORDER BY fb.fine_id DESC
+            """, term, term, pattern, pattern, pattern, pattern);
     }
 
     @PostMapping("/{id}/payments")
