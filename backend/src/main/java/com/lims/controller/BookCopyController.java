@@ -8,6 +8,7 @@ import com.lims.entity.Book;
 import com.lims.entity.BookCopy;
 import com.lims.repository.BookCopyRepository;
 import com.lims.repository.BookRepository;
+import com.lims.service.PublicCatalogCache;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -28,11 +29,14 @@ public class BookCopyController {
     private final BookCopyRepository copies;
     private final BookRepository books;
     private final JdbcTemplate jdbc;
+    private final PublicCatalogCache publicCache;
 
-    public BookCopyController(BookCopyRepository copies, BookRepository books, JdbcTemplate jdbc) {
+    public BookCopyController(BookCopyRepository copies, BookRepository books, JdbcTemplate jdbc,
+                              PublicCatalogCache publicCache) {
         this.copies = copies;
         this.books = books;
         this.jdbc = jdbc;
+        this.publicCache = publicCache;
     }
 
     @GetMapping
@@ -79,7 +83,9 @@ public class BookCopyController {
         copy.setShelfLocation(request.shelfLocation() == null
             || request.shelfLocation().isBlank()
             ? null : request.shelfLocation().strip());
-        return toResponse(copies.save(copy));
+        CopyResponse created = toResponse(copies.save(copy));
+        publicCache.invalidate();
+        return created;
     }
 
     @PutMapping("/{id}/status")
@@ -113,7 +119,9 @@ public class BookCopyController {
         }
         copy.setCopyStatus(status);
         if ("DAMAGED".equals(status)) copy.setConditionStatus("DAMAGED");
-        return toResponse(copies.save(copy));
+        CopyResponse updated = toResponse(copies.save(copy));
+        publicCache.invalidate();
+        return updated;
     }
 
     @PutMapping("/{id}/condition")
@@ -135,7 +143,9 @@ public class BookCopyController {
         } else if (!"DAMAGED".equals(condition) && "DAMAGED".equals(copy.getCopyStatus())) {
             copy.setCopyStatus("AVAILABLE");
         }
-        return toResponse(copies.save(copy));
+        CopyResponse updated = toResponse(copies.save(copy));
+        publicCache.invalidate();
+        return updated;
     }
 
     private BookCopy findCopy(Long id) {

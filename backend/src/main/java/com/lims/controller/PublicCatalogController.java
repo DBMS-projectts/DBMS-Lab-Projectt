@@ -81,9 +81,21 @@ public class PublicCatalogController {
     }
 
     @GetMapping("/books/{id}")
-    public BookDetailResponse getBook(@PathVariable Long id) {
-        BookDetailResponse detail = bookService.findDetail(id);
-        return new BookDetailResponse(detail.book().publicView(), detail.copies());
+    public ResponseEntity<BookDetailResponse> getBook(@PathVariable Long id) {
+        /* Measured live 2026-12-18: uncached detail took 1.7-2.7 s on
+           every open (two sequential Render -> Aiven queries, 350 B
+           payload, Cache-Control no-store) - the dialog sat on
+           "Loading copy details..." each time. Same 20 s in-memory
+           cache as search: repeat opens answer from memory, copy
+           status at most 20 s stale, and book/copy/borrow writes
+           invalidate it (see BookService, BookCopyController,
+           BorrowingController). publicView strips e-resource URLs
+           before caching, so guests never receive them. */
+        BookDetailResponse detail = cache.cached("detail|" + id, 20, () -> {
+            BookDetailResponse found = bookService.findDetail(id);
+            return new BookDetailResponse(found.book().publicView(), found.copies());
+        });
+        return publicCache(detail, 20);
     }
 
     /** Hero totals for one collection, so the catalogue first paint

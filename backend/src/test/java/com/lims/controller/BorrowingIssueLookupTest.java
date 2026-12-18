@@ -35,7 +35,7 @@ class BorrowingIssueLookupTest {
             .thenReturn(List.of(Map.of("copyId", 9L)));
         when(jdbc.queryForMap(eq("CALL sp_issue_book(?, ?, ?)"), eq(7L), eq(9L), eq(1L)))
             .thenReturn(Map.of("borrowing_id", 5L));
-        var result = new BorrowingController(jdbc).issueByLookup(
+        var result = new BorrowingController(jdbc, new com.lims.service.PublicCatalogCache()).issueByLookup(
             new BorrowingController.IssueLookupRequest("251010", "9780805309003"), authentication);
         assertEquals(5L, result.get("borrowing_id"));
     }
@@ -50,7 +50,7 @@ class BorrowingIssueLookupTest {
             .thenReturn(List.of(Map.of("copyId", 9L, "status", "AVAILABLE")));
         when(jdbc.queryForMap(eq("CALL sp_issue_book(?, ?, ?)"), eq(7L), eq(9L), eq(1L)))
             .thenReturn(Map.of("borrowing_id", 6L));
-        var result = new BorrowingController(jdbc).issueByLookup(
+        var result = new BorrowingController(jdbc, new com.lims.service.PublicCatalogCache()).issueByLookup(
             new BorrowingController.IssueLookupRequest("C251010", "IIUC-200006"), authentication);
         assertEquals(6L, result.get("borrowing_id"));
     }
@@ -63,7 +63,7 @@ class BorrowingIssueLookupTest {
             Map.of("memberId", 7L, "name", "A", "studentId", "C251010"),
             Map.of("memberId", 8L, "name", "B", "studentId", "B251010")));
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-            () -> new BorrowingController(jdbc).issueByLookup(
+            () -> new BorrowingController(jdbc, new com.lims.service.PublicCatalogCache()).issueByLookup(
                 new BorrowingController.IssueLookupRequest("251010", "9780805309003"), authentication));
         assertEquals(HttpStatus.CONFLICT, ex.getStatusCode());
     }

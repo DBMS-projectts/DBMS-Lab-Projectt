@@ -3,7 +3,7 @@
 import { initAiChat } from "./ai-chat.js";
 import { initAuth } from "./auth.js?v=20261218-loginpersist";
 import { initBookAdmin, refreshBookAdmin } from "./book-admin.js?v=20261217-dataadd";
-import { initCatalogue, loadBooks, resetCatalogueSearch } from "./catalogue.js?v=20261218-advancedsearch-bookdelete";
+import { initCatalogue, loadBooks, resetCatalogueSearch } from "./catalogue.js?v=20261218-bookdelete-copydetailfast";
 import { initCirculation, refreshCirculation } from "./circulation.js?v=20261218-refreshparallel";
 import { initLibraryRequests, refreshLibraryRequestViews, resetLibraryRequestViews } from "./library-requests.js?v=20261218-refreshparallel";
 import { state } from "./state.js";
