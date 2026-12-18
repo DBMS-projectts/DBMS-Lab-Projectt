@@ -512,6 +512,9 @@ function fineMatches(fine, query) {
     fineField(fine, "memberName", "member_name", "full_name"),
     fineField(fine, "memberEmail", "member_email", "email"),
     fineField(fine, "studentId", "student_id"),
+    fineField(fine, "departmentCode", "department_code"),
+    fineField(fine, "departmentName", "department_name"),
+    fineField(fine, "semester"),
     fineMemberId(fine), fineIdOf(fine),
     fineField(fine, "title", "book_title")
   ].filter(value => value != null).join(" ").toLowerCase();
@@ -583,10 +586,17 @@ function renderFines() {
           ? "Fine #" + fineId : "Member details unavailable"));
     row.append(memberCell);
 
+    const derived = derivedStudent({ memberEmail, studentId });
+    const department = fineField(fine, "departmentCode", "department_code") ||
+      fineField(fine, "departmentName", "department_name") || derived.departmentCode;
+    const semester = fineField(fine, "semester") || fineField(fine, "batch") ||
+      derived.batch;
     const studentCell = el("td", "fine-student");
-    if (studentId || memberEmail) {
+    if (studentId || memberEmail || department || semester) {
       if (studentId) studentCell.append(el("strong", "fine-student-id", studentId));
       if (memberEmail) studentCell.append(el("small", "fine-sub", memberEmail));
+      const deptSem = [department, semester].filter(Boolean).join(" \u00b7 ");
+      if (deptSem) studentCell.append(el("small", "fine-sub fine-dept-sem", deptSem));
     } else {
       studentCell.textContent = "\u2014";
     }

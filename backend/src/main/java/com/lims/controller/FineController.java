@@ -53,6 +53,26 @@ public class FineController {
         }
         return jdbc.queryForList("""
             SELECT fb.fine_id, b.title, fb.fine_amount, fb.total_paid, fb.balance_due, fb.fine_status,
+                   u.full_name AS memberName, u.email AS memberEmail,
+                   COALESCE(sr.student_id,
+                   CASE WHEN UPPER(SUBSTRING_INDEX(u.email, '@', 1)) REGEXP '^[A-Z]{1,3}[0-9]{6}$'
+                        THEN UPPER(SUBSTRING_INDEX(u.email, '@', 1)) END) AS studentId,
+                   COALESCE(d.department_code,
+                   CASE WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'ET%' THEN 'EEE'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'EB%' THEN 'EB'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'CE%' THEN 'CE'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'C%' THEN 'CSE'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'E%' THEN 'EEE'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'T%' THEN 'ETE'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'B%' THEN 'BBA'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'L%' THEN 'LLB'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'P%' THEN 'PHARM'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'N%' THEN 'ELL'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'Q%' THEN 'QSIS'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'D%' THEN 'DIS' END) AS departmentCode,
+                   d.department_name AS departmentName,
+                   COALESCE(u.semester, sr.academic_session, sr.batch) AS semester,
+                   sr.batch AS batch,
                    br.issue_date AS issueDate, br.due_date AS dueDate,
                    br.return_date AS returnDate,
                    GREATEST(DATEDIFF(COALESCE(br.return_date, CURDATE()), br.due_date), 0) AS lateDays,
@@ -61,8 +81,14 @@ public class FineController {
             JOIN borrowings br ON br.borrowing_id = fb.borrowing_id
             JOIN members m ON m.member_id = br.member_id
             JOIN member_types mt ON mt.member_type_id = m.member_type_id
+            JOIN users u ON u.user_id = m.user_id
             JOIN book_copies bc ON bc.copy_id = br.copy_id
             JOIN books b ON b.book_id = bc.book_id
+            LEFT JOIN student_records sr ON sr.student_record_id = (
+                SELECT MIN(sr2.student_record_id) FROM student_records sr2
+                WHERE sr2.member_id = br.member_id
+                   OR LOWER(sr2.email) = LOWER(u.email))
+            LEFT JOIN departments d ON d.department_id = sr.department_id
             WHERE br.member_id = ?
             ORDER BY fb.fine_id DESC
             """, ids.get(0));
@@ -91,6 +117,22 @@ public class FineController {
                    COALESCE(sr.student_id,
                    CASE WHEN UPPER(SUBSTRING_INDEX(u.email, '@', 1)) REGEXP '^[A-Z]{1,3}[0-9]{6}$'
                         THEN UPPER(SUBSTRING_INDEX(u.email, '@', 1)) END) AS studentId,
+                   COALESCE(d.department_code,
+                   CASE WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'ET%' THEN 'EEE'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'EB%' THEN 'EB'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'CE%' THEN 'CE'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'C%' THEN 'CSE'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'E%' THEN 'EEE'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'T%' THEN 'ETE'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'B%' THEN 'BBA'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'L%' THEN 'LLB'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'P%' THEN 'PHARM'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'N%' THEN 'ELL'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'Q%' THEN 'QSIS'
+                        WHEN UPPER(SUBSTRING_INDEX(u.email,'@',1)) LIKE 'D%' THEN 'DIS' END) AS departmentCode,
+                   d.department_name AS departmentName,
+                   COALESCE(u.semester, sr.academic_session, sr.batch) AS semester,
+                   sr.batch AS batch,
                    b.title AS title, bc.accession_number AS accessionNumber,
                    br.issue_date AS issueDate, br.due_date AS dueDate,
                    br.return_date AS returnDate,
@@ -107,6 +149,7 @@ public class FineController {
                 SELECT MIN(sr2.student_record_id) FROM student_records sr2
                 WHERE sr2.member_id = br.member_id
                    OR LOWER(sr2.email) = LOWER(u.email))
+            LEFT JOIN departments d ON d.department_id = sr.department_id
             WHERE (? = ''
                    OR CAST(m.member_id AS CHAR) = ?
                    OR LOWER(u.full_name) LIKE LOWER(?) ESCAPE '!'
