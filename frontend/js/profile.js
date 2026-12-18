@@ -1,7 +1,7 @@
 /* Profile page: editable account details, persistent profile photo,
    and library activity summary. */
 import { api } from "./api.js?v=20261218-refreshswr";
-import { cacheMe } from "./auth.js?v=20261218-avatarpersist";
+import { cacheMe } from "./auth.js?v=20261218-dropdownavatar";
 import { emit, on } from "./events.js";
 import { state } from "./state.js";
 import { $, setText, showToast } from "./ui.js";
@@ -40,6 +40,7 @@ function renderAvatars() {
   const dataUrl = pendingAvatar !== undefined ? (pendingAvatar || null) : me.avatarData;
   showAvatar("profile-avatar", "profile-avatar-initials", dataUrl, me.fullName);
   showAvatar("session-avatar", "session-avatar-initials", dataUrl, me.fullName);
+  showAvatar("user-menu-avatar-img", "user-menu-initials", dataUrl, me.fullName);
   const photoButton = $("profile-photo-button");
   if (photoButton) photoButton.textContent = dataUrl ? "Change photo" : "Add photo";
   const removeButton = $("profile-photo-remove");

@@ -170,6 +170,26 @@ function showLoggedIn(me) {
   setText($("current-role"), me.role);
   setText($("user-menu-initials"), String(me.fullName || "?").trim().split(/\s+/)
     .slice(0, 2).map(w => w[0]).join("").toUpperCase());
+  /* Dropdown avatar uses the same photo as the header pill; initials
+     only when there is no photo. renderAvatars() in profile.js keeps
+     it in sync after upload/remove. */
+  const menuAvatar = $("user-menu-avatar-img");
+  if (menuAvatar) {
+    menuAvatar.onerror = () => {
+      menuAvatar.hidden = true;
+      menuAvatar.removeAttribute("src");
+      $("user-menu-initials").hidden = false;
+    };
+    if (me.avatarData) {
+      menuAvatar.src = me.avatarData;
+      menuAvatar.hidden = false;
+      $("user-menu-initials").hidden = true;
+    } else {
+      menuAvatar.hidden = true;
+      menuAvatar.removeAttribute("src");
+      $("user-menu-initials").hidden = false;
+    }
+  }
   $("notify-box").hidden = false;
   loadNotifications(me);
   setText($("auth-message"), "");

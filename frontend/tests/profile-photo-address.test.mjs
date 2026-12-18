@@ -79,3 +79,14 @@ test("restore does not keep a photo-less cache over /auth/me avatar", () => {
 test("logout clears cached user incl. avatar", () => {
   assert.match(auth, /store\.removeItem\(ME_CACHE_KEY\)/);
 });
+
+test("profile dropdown avatar uses same photo as header, initials fallback", () => {
+  // dropdown has an img next to the initials circle
+  assert.match(index, /<img id="user-menu-avatar-img" class="user-menu-avatar user-menu-avatar-img"[^>]*hidden>/);
+  // upload/remove re-render updates dropdown with the same dataUrl
+  assert.match(profile, /showAvatar\("user-menu-avatar-img", "user-menu-initials", dataUrl, me\.fullName\)/);
+  // login/restore paints dropdown from me.avatarData, initials only without photo
+  assert.match(auth, /menuAvatar\.src = me\.avatarData/);
+  assert.match(auth, /\$\("user-menu-initials"\)\.hidden = true/);
+  assert.match(auth, /\$\("user-menu-initials"\)\.hidden = false/);
+});
