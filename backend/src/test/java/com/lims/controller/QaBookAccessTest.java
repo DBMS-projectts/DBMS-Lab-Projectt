@@ -117,8 +117,14 @@ class QaBookAccessTest {
             null, null, null, PageRequest.of(0, 10));
         verify(bookService, times(1)).search(any(), any(), any(), any(), any(),
             anyBoolean(), any(), any(), any(), any());
-        assertNull(controller.getBook(7L).book().contentUrl());
-        assertNull(controller.getBook(7L).book().downloadUrl());
+        assertNull(controller.getBook(7L).getBody().book().contentUrl());
+        assertNull(controller.getBook(7L).getBody().book().downloadUrl());
+        // Detail is cached 20 s like search (live uncached detail was
+        // ~2.2 s per open): repeat opens must not re-hit the service,
+        // and the cached copy is the URL-stripped public view.
+        verify(bookService, times(1)).findDetail(7L);
+        assertTrue(controller.getBook(7L).getHeaders().getCacheControl()
+            .contains("max-age=20"));
     }
 
     @Test
@@ -158,7 +164,7 @@ class QaBookAccessTest {
 
     @Test
     void copyCreatedDamagedStartsDamagedNotAvailable() {
-        BookCopyController controller = new BookCopyController(copies, books, jdbc);
+        BookCopyController controller = new BookCopyController(copies, books, jdbc, new PublicCatalogCache());
         Book book = new Book();
         book.setId(3L);
         book.setTitle("Algorithms");
@@ -173,7 +179,7 @@ class QaBookAccessTest {
 
     @Test
     void damagedConditionSyncsStatusAndBlocksAvailable() {
-        BookCopyController controller = new BookCopyController(copies, books, jdbc);
+        BookCopyController controller = new BookCopyController(copies, books, jdbc, new PublicCatalogCache());
         BookCopy copy = copy("AVAILABLE", "GOOD");
         when(copies.findById(11L)).thenReturn(Optional.of(copy));
         when(copies.save(any(BookCopy.class))).thenAnswer(inv -> inv.getArgument(0));

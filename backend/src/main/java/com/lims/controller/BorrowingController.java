@@ -1,5 +1,6 @@
 package com.lims.controller;
 
+import com.lims.service.PublicCatalogCache;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.NotBlank;
@@ -18,9 +19,11 @@ import java.util.Map;
 @CrossOrigin(originPatterns = {"http://localhost:*", "http://127.0.0.1:*"})
 public class BorrowingController {
     private final JdbcTemplate jdbc;
+    private final PublicCatalogCache publicCache;
 
-    public BorrowingController(JdbcTemplate jdbc) {
+    public BorrowingController(JdbcTemplate jdbc, PublicCatalogCache publicCache) {
         this.jdbc = jdbc;
+        this.publicCache = publicCache;
     }
 
     public record IssueRequest(
@@ -197,8 +200,12 @@ public class BorrowingController {
             throw new org.springframework.web.server.ResponseStatusException(
                 org.springframework.http.HttpStatus.UNAUTHORIZED, "Authenticated staff account not found");
         }
-        return jdbc.queryForMap("CALL sp_issue_book(?, ?, ?)",
+        Map<String, Object> issued = jdbc.queryForMap("CALL sp_issue_book(?, ?, ?)",
             request.memberId(), request.copyId(), authenticatedStaffId);
+        /* Copy flipped to BORROWED: cached public detail/search
+           availability must not keep promising it. */
+        publicCache.invalidate();
+        return issued;
     }
 
 
@@ -235,7 +242,10 @@ public class BorrowingController {
             result.put("message", "Already issued to this member");
             return result;
         }
-        return jdbc.queryForMap("CALL sp_issue_book(?, ?, ?)", memberId, copyId, staffId);
+        Map<String, Object> issued = jdbc.queryForMap(
+            "CALL sp_issue_book(?, ?, ?)", memberId, copyId, staffId);
+        publicCache.invalidate();
+        return issued;
     }
 
     private Long resolveMember(String lookup) {
@@ -301,6 +311,8 @@ public class BorrowingController {
     @PostMapping("/{id}/return")
     public Map<String, Object> returnBook(@PathVariable @Positive Long id) {
         jdbc.update("CALL sp_return_book(?)", id);
+        /* Copy is AVAILABLE again: drop cached public availability. */
+        publicCache.invalidate();
         /* The overdue trigger assesses any late fine during the return, so
            report it back: the desk toast must not claim "no fine" when a
            fine was just created. */

@@ -37,7 +37,7 @@ class BorrowingSelfRenewTest {
         memberIs(7L, List.of(5L));
         when(jdbc.queryForMap(eq("CALL sp_renew_book(?)"), eq(5L)))
             .thenReturn(Map.of("borrowing_id", 5L, "renewal_count", 1));
-        var result = new BorrowingController(jdbc).renewMyBook(5L, authentication);
+        var result = new BorrowingController(jdbc, new com.lims.service.PublicCatalogCache()).renewMyBook(5L, authentication);
         assertEquals(1, result.get("renewal_count"));
     }
 
@@ -45,7 +45,7 @@ class BorrowingSelfRenewTest {
     void anotherMembersLoanIs404AndNeverRenewed() {
         memberIs(7L, List.of());
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-            () -> new BorrowingController(jdbc).renewMyBook(99L, authentication));
+            () -> new BorrowingController(jdbc, new com.lims.service.PublicCatalogCache()).renewMyBook(99L, authentication));
         assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
         verify(jdbc, never()).queryForMap(anyString(), any(Object[].class));
     }
