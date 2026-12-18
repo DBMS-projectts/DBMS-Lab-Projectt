@@ -28,7 +28,7 @@ test("main re-renders once when revalidated data changes", () => {
   const main = read("js/main.js");
   assert.match(main, /on\("api:data-updated"/);
   assert.match(main, /dataUpdatedTimer/);
-  assert.match(read("index.html"), /main\.js\?v=20261218-refreshswr/);
+  assert.match(read("index.html"), /main\.js\?v=20261218-[a-z-]*refreshswr/);
 });
 
 test("every module imports the same api.js version (one cache instance)", () => {

@@ -3,6 +3,7 @@ package com.lims.controller;
 import com.lims.dto.BookDetailResponse;
 import com.lims.dto.BookResponse;
 import com.lims.service.BookService;
+import com.lims.service.PublicCatalogCache;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.CacheControl;
@@ -17,8 +18,6 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Supplier;
 
 /**
  * The public catalogue: anyone may browse and search the collection and
@@ -33,25 +32,7 @@ import java.util.function.Supplier;
 public class PublicCatalogController {
     private final BookService bookService;
     private final JdbcTemplate jdbc;
-
-    /* Short in-memory cache for public catalogue reads. Measured live
-       2026-12-18: search 2.2 s, stats 0.5-1.0 s, categories 0.4-1.0 s
-       even awake - each request pays Render -> Aiven round trips.
-       20 s TTL keeps availability honest while making refresh/repeat
-       views answer from memory; categories/publishers change rarely. */
-    private record Cached(Object value, long expiresAt) {}
-    private final Map<String, Cached> cache = new ConcurrentHashMap<>();
-
-    @SuppressWarnings("unchecked")
-    private <T> T cached(String key, long ttlSeconds, Supplier<T> loader) {
-        long now = System.currentTimeMillis();
-        Cached hit = cache.get(key);
-        if (hit != null && hit.expiresAt() > now) return (T) hit.value();
-        T value = loader.get();
-        if (cache.size() > 512) cache.clear();
-        cache.put(key, new Cached(value, now + ttlSeconds * 1000));
-        return value;
-    }
+    private final PublicCatalogCache cache;
 
     private static <T> ResponseEntity<T> publicCache(T body, long maxAgeSeconds) {
         return ResponseEntity.ok()
@@ -60,9 +41,11 @@ public class PublicCatalogController {
             .body(body);
     }
 
-    public PublicCatalogController(BookService bookService, JdbcTemplate jdbc) {
+    public PublicCatalogController(BookService bookService, JdbcTemplate jdbc,
+                                   PublicCatalogCache cache) {
         this.bookService = bookService;
         this.jdbc = jdbc;
+        this.cache = cache;
     }
 
     @GetMapping("/books")
@@ -91,7 +74,7 @@ public class PublicCatalogController {
             + "|" + publisherId + "|" + availableOnly + "|" + collection + "|"
             + categoryName + "|" + sort + "|" + pageable.getPageNumber()
             + "|" + pageable.getPageSize();
-        Page<BookResponse> page = cached(key, 20, () -> bookService.search(
+        Page<BookResponse> page = cache.cached(key, 20, () -> bookService.search(
             search, author, isbn, categoryId, publisherId, availableOnly,
             collection, categoryName, sort, pageable).map(BookResponse::publicView));
         return publicCache(page, 20);
@@ -111,7 +94,7 @@ public class PublicCatalogController {
         String condition = "eresources".equalsIgnoreCase(collection)
             ? "LOWER(c.category_name) LIKE 'e-%'"
             : "LOWER(c.category_name) NOT LIKE 'e-%'";
-        return publicCache(cached("stats|" + collection, 20, () -> jdbc.queryForMap(
+        return publicCache(cache.cached("stats|" + collection, 20, () -> jdbc.queryForMap(
             "SELECT COUNT(DISTINCT b.book_id) AS total_books,"
             + " COALESCE(SUM(bc.copy_status = 'AVAILABLE'"
             + " AND bc.condition_status <> 'DAMAGED'), 0) AS available_copies"
@@ -122,13 +105,13 @@ public class PublicCatalogController {
 
     @GetMapping("/publishers")
     public ResponseEntity<List<Map<String, Object>>> getPublishers() {
-        return publicCache(cached("publishers", 120, () -> jdbc.queryForList(
+        return publicCache(cache.cached("publishers", 120, () -> jdbc.queryForList(
             "SELECT publisher_id, publisher_name FROM publishers ORDER BY publisher_name")), 120);
     }
 
     @GetMapping("/categories")
     public ResponseEntity<List<Map<String, Object>>> getCategories() {
-        return publicCache(cached("categories", 120, () -> jdbc.queryForList(
+        return publicCache(cache.cached("categories", 120, () -> jdbc.queryForList(
             "SELECT category_id, category_name FROM categories ORDER BY category_name")), 120);
     }
 }

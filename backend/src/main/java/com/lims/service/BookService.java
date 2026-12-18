@@ -42,16 +42,19 @@ public class BookService {
     private final AuthorRepository authors;
     private final BookCopyRepository copies;
     private final JdbcTemplate jdbc;
+    private final PublicCatalogCache publicCache;
 
     public BookService(BookRepository books, CategoryRepository categories,
                        PublisherRepository publishers, AuthorRepository authors,
-                       BookCopyRepository copies, JdbcTemplate jdbc) {
+                       BookCopyRepository copies, JdbcTemplate jdbc,
+                       PublicCatalogCache publicCache) {
         this.books = books;
         this.categories = categories;
         this.publishers = publishers;
         this.authors = authors;
         this.copies = copies;
         this.jdbc = jdbc;
+        this.publicCache = publicCache;
     }
 
     @Transactional(readOnly = true)
@@ -261,7 +264,9 @@ public class BookService {
         }
         Book book = new Book();
         applyRequest(book, request);
-        return toResponse(books.save(book));
+        BookResponse created = toResponse(books.save(book));
+        publicCache.invalidate();
+        return created;
     }
 
     public BookResponse update(Long id, BookRequest request) {
@@ -270,18 +275,66 @@ public class BookService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "ISBN already exists");
         }
         applyRequest(book, request);
-        return toResponse(books.save(book));
+        BookResponse updated = toResponse(books.save(book));
+        publicCache.invalidate();
+        return updated;
     }
 
+    /**
+     * Delete a book together with its copies and author links.
+     *
+     * The old implementation deleted only the books row, so the
+     * book_copies foreign key rejected every book that had copies -
+     * which is nearly every real book, including the Sample Author
+     * duplicate (ACC-0001/ACC-0002) staff tried to remove on
+     * 2026-12-18. Copies and author links are part of the book and
+     * go with it; circulation history is not. A book with borrowing,
+     * reservation or borrow-request records is refused with a 409
+     * naming the exact blocker counts, so history is never silently
+     * destroyed and staff can see why the delete did not happen.
+     */
     public void delete(Long id) {
         Book book = getBook(id);
-        try {
-            books.delete(book);
-            books.flush();
-        } catch (DataIntegrityViolationException ex) {
+        Map<String, Object> history = jdbc.queryForMap(
+            "SELECT"
+            + " (SELECT COUNT(*) FROM borrowings br"
+            + "   JOIN book_copies bc ON bc.copy_id = br.copy_id"
+            + "   WHERE bc.book_id = ?) AS borrowings,"
+            + " (SELECT COUNT(*) FROM reservations WHERE book_id = ?)"
+            + "   AS reservations,"
+            + " (SELECT COUNT(*) FROM borrow_requests WHERE book_id = ?)"
+            + "   AS borrow_requests",
+            id, id, id);
+        long borrowings = countOf(history, "borrowings");
+        long reservations = countOf(history, "reservations");
+        long borrowRequests = countOf(history, "borrow_requests");
+        if (borrowings > 0 || reservations > 0 || borrowRequests > 0) {
+            List<String> blockers = new ArrayList<>();
+            if (borrowings > 0) blockers.add(borrowings + " borrowing record(s)");
+            if (reservations > 0) blockers.add(reservations + " reservation(s)");
+            if (borrowRequests > 0) blockers.add(borrowRequests + " borrow request(s)");
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                "This book has related copies, reservations or borrowing records and cannot be deleted");
+                "Cannot delete \"" + book.getTitle() + "\" (ISBN " + book.getIsbn()
+                + "): it has " + String.join(", ", blockers)
+                + ". Books with circulation history cannot be deleted.");
         }
+        try {
+            jdbc.update("DELETE FROM book_authors WHERE book_id = ?", id);
+            jdbc.update("DELETE FROM book_copies WHERE book_id = ?", id);
+            jdbc.update("DELETE FROM books WHERE book_id = ?", id);
+        } catch (DataIntegrityViolationException ex) {
+            // A history row landed between the count and the delete.
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                "Cannot delete \"" + book.getTitle() + "\" (ISBN " + book.getIsbn()
+                + "): it has related circulation records. "
+                + "Books with circulation history cannot be deleted.");
+        }
+        publicCache.invalidate();
+    }
+
+    private static long countOf(Map<String, Object> row, String key) {
+        Object value = row.get(key);
+        return value instanceof Number number ? number.longValue() : 0L;
     }
 
     private Book getBook(Long id) {

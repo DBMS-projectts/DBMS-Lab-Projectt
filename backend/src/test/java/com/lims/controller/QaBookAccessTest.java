@@ -10,6 +10,7 @@ import com.lims.entity.BookCopy;
 import com.lims.repository.BookCopyRepository;
 import com.lims.repository.BookRepository;
 import com.lims.service.BookService;
+import com.lims.service.PublicCatalogCache;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -98,7 +99,7 @@ class QaBookAccessTest {
 
     @Test
     void publicCatalogueStripsResourceUrls() {
-        PublicCatalogController controller = new PublicCatalogController(bookService, jdbc);
+        PublicCatalogController controller = new PublicCatalogController(bookService, jdbc, new PublicCatalogCache());
         when(bookService.findAll(any(), any(), any(), any(), any(), anyBoolean()))
             .thenReturn(List.of(ebook()));
         when(bookService.search(any(), any(), any(), any(), any(), anyBoolean(),
