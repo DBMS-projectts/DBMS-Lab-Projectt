@@ -11,7 +11,7 @@ test("delete is staff UI only, confirmed, cache-purged, no star", async () => {
   assert.match(js, /Permanently delete the problem report/);
   assert.match(js, /method: "DELETE"/);
   assert.match(js, /purgeDeletedReport/);
-  assert.match(read("../js/main.js"), /student-reports\.js\?v=20261218-reportdelete/);
+  assert.match(read("../js/main.js"), /student-reports\.js\?v=20261218-[a-z-]*reportdelete/);
   assert.doesNotMatch(js, /sparkle|twinkle|btn-stars/i);
 
   let reports = [{
