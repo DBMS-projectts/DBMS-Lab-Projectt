@@ -2,7 +2,7 @@
    STUDENT login that is NOT linked to any student-directory record, and
    list/search the member accounts. Student records keep their own
    create-and-link flow in linking.js; this page never touches them. */
-import { api } from "../api.js";
+import { api } from "../api.js?v=20261218-refreshswr";
 import { $, actionButton, confirmAction, el, openDialog, orDash, setText, showToast, withBusy } from "../ui.js";
 import { patronChanged, showPatronMessage } from "./shared.js";
 

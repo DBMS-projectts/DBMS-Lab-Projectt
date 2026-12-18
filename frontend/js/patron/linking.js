@@ -1,7 +1,7 @@
 /* Link a directory record to an existing member, create a member and link it,
    or unlink. A directory record is not a login account: members are created via
    the member API (staff set the first password) and then linked. */
-import { api } from "../api.js";
+import { api } from "../api.js?v=20261218-refreshswr";
 import { on } from "../events.js";
 import { $, closeDialog, confirmAction, el, openDialog, scrollToNode, setText, showToast, withBusy } from "../ui.js";
 import { patronChanged, showPatronMessage } from "./shared.js";

@@ -1,6 +1,6 @@
 /* Book catalogue: hero search, category chips, cards, "show more", staff
    delete. Guests read the public catalogue; signed-in users the full one. */
-import { api, hasToken } from "./api.js";
+import { api, hasToken } from "./api.js?v=20261218-refreshswr";
 import { state, isStaff } from "./state.js";
 import { emit, on } from "./events.js";
 import { $, closeDialog, confirmAction, el, hasTextSelection, openDialog, setText, showToast } from "./ui.js";

@@ -1,6 +1,6 @@
 /* Staff-only "Add a book" form: category / publisher selects and the
    searchable multi-select author picker. */
-import { api, apiUpload } from "./api.js";
+import { api, apiUpload } from "./api.js?v=20261218-refreshswr";
 import { isStaff } from "./state.js";
 import { $, el, setText, showToast, withBusy } from "./ui.js";
 import { emit } from "./events.js";

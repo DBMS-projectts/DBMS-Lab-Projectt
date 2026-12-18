@@ -1,5 +1,5 @@
 /* Staff-only statistics overview. */
-import { api } from "./api.js";
+import { api } from "./api.js?v=20261218-refreshswr";
 import { isStaff } from "./state.js";
 import { $, el } from "./ui.js";
 

@@ -3,7 +3,7 @@
    distinct statuses, never combined: PENDING / APPROVED /
    REJECTED_BY_ADMIN / AUTO_REJECTED. Library problems and suggestions
    go to the single Problem Report flow; older ISSUE requests surface as historical Problem Reports, never here. */
-import { api } from "./api.js";
+import { api } from "./api.js?v=20261218-refreshswr";
 import { state, isStaff } from "./state.js";
 import { $, actionButton, confirmAction, el, setText, showAutoRejectPopup, showToast, withBusy } from "./ui.js";
 

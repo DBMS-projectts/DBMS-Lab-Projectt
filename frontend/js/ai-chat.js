@@ -2,7 +2,7 @@
    guests post to /ai/public-chat, which answers catalogue and rules
    questions only. Both only read the database through fixed, read-only
    queries on the server. */
-import { api } from "./api.js";
+import { api } from "./api.js?v=20261218-refreshswr";
 import { on } from "./events.js";
 import { isSignedIn } from "./state.js";
 import { el } from "./ui.js";

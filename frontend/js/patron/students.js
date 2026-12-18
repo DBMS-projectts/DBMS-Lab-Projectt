@@ -1,6 +1,6 @@
 /* Student directory: filter, sort, paginate, add/edit. Row actions that belong to
    linking are announced as events and handled in linking.js. */
-import { api } from "../api.js";
+import { api } from "../api.js?v=20261218-refreshswr";
 import { emit, on } from "../events.js";
 import { $, actionButton, confirmAction, el, fillSelect, orDash, scrollToNode, setText, textRow, withBusy } from "../ui.js";
 import { patronChanged, showPatronMessage } from "./shared.js";

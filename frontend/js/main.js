@@ -65,6 +65,14 @@ export async function start() {
     refreshAll();
   });
   on("catalogue:reload", loadBooks);
+  /* Stale-while-revalidate: cached lists painted instantly on refresh;
+     when the background fetch lands with different data, re-render the
+     visible route once (the fresh cache entry prevents a loop). */
+  let dataUpdatedTimer = null;
+  on("api:data-updated", () => {
+    if (dataUpdatedTimer) return;
+    dataUpdatedTimer = setTimeout(() => { dataUpdatedTimer = null; refreshAll(); }, 250);
+  });
   await initAuth();          // emits auth:changed, which triggers the first refreshAll()
 }
 

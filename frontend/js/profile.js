@@ -1,6 +1,6 @@
 /* Profile page: editable account details, persistent profile photo,
    and library activity summary. */
-import { api } from "./api.js";
+import { api } from "./api.js?v=20261218-refreshswr";
 import { emit, on } from "./events.js";
 import { state } from "./state.js";
 import { $, setText, showToast } from "./ui.js";
