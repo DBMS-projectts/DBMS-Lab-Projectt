@@ -125,6 +125,8 @@ public class SecurityConfig {
                     "/api/requests/*", "/api/requests/*/history").authenticated()
                 .requestMatchers(HttpMethod.PATCH, "/api/requests/*/approve",
                     "/api/requests/*/reject").hasAnyRole(STAFF)
+                .requestMatchers(HttpMethod.DELETE, "/api/requests/*")
+                    .hasAnyRole(STAFF)
                 .requestMatchers(HttpMethod.POST,
                     "/api/requests/*/rejection-message-suggestion").hasAnyRole(STAFF)
                 .requestMatchers("/api/dashboard/**", "/api/reports/**").hasAnyRole(STAFF)
