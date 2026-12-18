@@ -246,12 +246,17 @@ async function refreshMyLibrary() {
   const section = $("my-library");
   if (!state.me?.memberId) { section.hidden = true; return; }
   section.hidden = false;
+  let history = null;
   try {
     let requestError = null;
-    const [loans, finesPayload, reservationRows, requestRows] = await Promise.all([
+    const historyP = api("/members/my-history").catch(() => null);
+    const [loans, finesPayload, reservationRows, requestRows, historyRows] =
+      await Promise.all([
       api("/borrowings/my"), api("/fines/my"), api("/reservations/my"),
-      api("/borrow-requests/my").catch(error => { requestError = error; return []; })
+      api("/borrow-requests/my").catch(error => { requestError = error; return []; }),
+      historyP
     ]);
+    history = historyRows;
     if (requestError) {
       setText($("my-library-message"),
         "Borrow requests could not be loaded: " + requestError.message);
@@ -318,7 +323,6 @@ async function refreshMyLibrary() {
   /* Loan history is a separate, older endpoint; if it is unavailable the
      history tab simply shows its empty state instead of failing the page. */
   try {
-    const history = await api("/members/my-history");
     const returned = (history || []).map(normaliseHistoryRow).filter(loan => loan.returnDate);
     fillMemberTable("my-history-body", "history-empty", returned, loan => loanRow(loan, "returnDate"));
   } catch (_) {

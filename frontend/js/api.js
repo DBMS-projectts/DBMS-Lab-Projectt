@@ -112,11 +112,37 @@ async function request(path, options = {}, { json = true } = {}) {
   return response;
 }
 
+/* In-flight GET dedupe: refreshAll, the notification bell and the
+   visible section often ask for the same list at the same moment
+   (e.g. /borrowings three times on a circulation refresh). Share one
+   network request; each caller gets its own copy of the parsed body.
+   Mutations, uploads, timed/abortable requests are never deduped. */
+const inFlightGets = new Map();
+
 /** JSON request. Resolves to the parsed body, or null for 204. */
 export async function api(path, options = {}) {
-  const response = await request(path, options);
-  if (response.status === 204) return null;
-  return response.json();
+  const method = String(options.method || "GET").toUpperCase();
+  const dedupe = method === "GET" && options.body === undefined
+    && !options.timeoutMs && !options.signal;
+  if (!dedupe) {
+    const response = await request(path, options);
+    if (response.status === 204) return null;
+    return response.json();
+  }
+  const key = (getToken() || "") + " " + path;
+  let pending = inFlightGets.get(key);
+  if (!pending) {
+    pending = (async () => {
+      const response = await request(path, options);
+      if (response.status === 204) return null;
+      return response.json();
+    })();
+    inFlightGets.set(key, pending);
+    const clear = () => { if (inFlightGets.get(key) === pending) inFlightGets.delete(key); };
+    pending.then(clear, clear);
+  }
+  const body = await pending;
+  return body == null ? body : JSON.parse(JSON.stringify(body));
 }
 
 /** multipart/form-data upload (the browser sets the boundary header). */

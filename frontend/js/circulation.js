@@ -126,8 +126,23 @@ async function refreshCirculation() {
   const section = $("circulation");
   if (!isStaff()) { section.hidden = true; return; }
   section.hidden = false;
+  /* Start every desk fetch together: they used to run one after
+     another (6 sequential round trips, borrowings/returned fetched
+     twice for tracking), so sections popped in staggered seconds
+     apart on the Render->Aiven path. Renders below still run in
+     order, but the network waits overlap. */
+  const requestsP = api("/borrow-requests");
+  const loansP = api("/borrowings");
+  const returnedP = api("/borrowings/returned");
+  const finesP = api("/fines").catch(() => null);
+  const reportTypesP = api("/reports/types").catch(() => null);
+  /* loadFines/loadReportTypes below re-ask api() for the same paths;
+     in-flight GET dedupe in api.js shares these requests. */
+  void finesP; void reportTypesP;
+  let activeLoans = null;
+  let returnedLoans = null;
   try {
-    const requests = await api("/borrow-requests");
+    const requests = await requestsP;
     const pending = requests.filter(r => r.status === "PENDING");
     setDeskCount("desk-requests-count", pending.length);
     setTableEmpty("desk-requests-body", "desk-requests-empty", requests.length === 0);
@@ -163,7 +178,7 @@ async function refreshCirculation() {
     setText($("circulation-message"), "Could not load borrow requests: " + friendlyError(error));
   }
   try {
-    const loans = await api("/borrowings");
+    const loans = activeLoans = await loansP;
     setDeskCount("desk-loans-count", loans.length);
     setTableEmpty("desk-loans-body", "desk-loans-empty", loans.length === 0);
     setSummary("desk-loans-summary",
@@ -196,7 +211,7 @@ async function refreshCirculation() {
     setText($("circulation-message"), "Could not load active loans: " + friendlyError(error));
   }
   try {
-    const returned = await api("/borrowings/returned");
+    const returned = returnedLoans = await returnedP;
     setDeskCount("desk-returned-count", returned.length);
     setTableEmpty("desk-returned-body", "desk-returned-empty", returned.length === 0);
     setSummary("desk-returned-summary",
@@ -240,7 +255,8 @@ async function refreshCirculation() {
     setText($("circulation-message"), "Could not load returned books: " + friendlyError(error));
   }
   try {
-    const [active, returned] = await Promise.all([api("/borrowings"), api("/borrowings/returned")]);
+    const [active, returned] = [activeLoans ?? await loansP,
+      returnedLoans ?? await returnedP];
     trackingRows = [
       ...active.map(l => ({ ...l, trackingStatus: Number(l.overdueDays) > 0 ? "OVERDUE" : "ACTIVE",
         fineText: Number(l.accruingFine) > 0 ? l.accruingFine + " BDT accruing" : "0 BDT" })),
@@ -249,8 +265,7 @@ async function refreshCirculation() {
     ];
     renderTracking();
   } catch (_) { /* active/returned sections above already reported errors */ }
-  await loadFines();
-  await loadReportTypes();
+  await Promise.allSettled([loadFines(), loadReportTypes()]);
 }
 
 /* Load the report list for the dropdown. This runs on every refresh AND

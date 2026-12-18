@@ -292,10 +292,11 @@ async function loadRequestManagement() {
   if (from) params.set("from", from);
   if (to) params.set("to", to);
   try {
-    // Sequential, not parallel: stats after the list, one DB-backed
-    // request at a time (see refreshRequestManagement).
-    const requests = await api("/requests" + (params.size ? "?" + params : ""));
-    const stats = await api("/requests/stats").catch(() => null);
+    /* List + stats together: sequential waits made the stats line
+       arrive a full round trip after the rows. */
+    const [requests, stats] = await Promise.all([
+      api("/requests" + (params.size ? "?" + params : "")),
+      api("/requests/stats").catch(() => null)]);
     if (seq !== adminListSeq) return; // stale search/refresh response
     if (stats) {
       setText($("req-admin-stats"),
