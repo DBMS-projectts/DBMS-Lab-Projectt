@@ -232,6 +232,48 @@ class StudentReportControllerTest {
     }
 
     @Test
+    void staffCanDeleteReportAndHistoricalIssue() {
+        asUser("admin@iiuc.ac.bd", "ROLE_LIBRARIAN");
+        when(jdbc.queryForList(contains("WHERE r.report_id"), any(Object[].class)))
+            .thenReturn(List.of(Map.of("id", 9L, "status", "REJECTED")));
+        when(jdbc.update(contains("DELETE FROM student_reports"),
+            any(Object[].class))).thenReturn(1);
+        assertEquals(Boolean.TRUE, controller().delete(9L, authentication)
+            .get("deleted"));
+
+        Map<String, Object> historical = new java.util.LinkedHashMap<>();
+        historical.put("historicalRequestId", 5L);
+        historical.put("rawStatus", "PENDING");
+        historical.put("subject", "Old issue");
+        when(jdbc.queryForList(contains("AND r.request_id"), any(Object[].class)))
+            .thenReturn(List.of(historical));
+        when(jdbc.update(contains("DELETE FROM library_request_history"),
+            any(Object[].class))).thenReturn(2);
+        when(jdbc.update(contains("DELETE FROM library_book_request_details"),
+            any(Object[].class))).thenReturn(0);
+        when(jdbc.update(contains("DELETE FROM library_requests"),
+            any(Object[].class))).thenReturn(1);
+        assertEquals(-5L, controller().delete(-5L, authentication).get("id"));
+    }
+
+    @Test
+    void memberCannotDeleteAndUnknownReportIs404() {
+        asUser("c251040@ugrad.iiuc.ac.bd", "ROLE_STUDENT");
+        ResponseStatusException forbidden = assertThrows(
+            ResponseStatusException.class,
+            () -> controller().delete(9L, authentication));
+        assertEquals(HttpStatus.FORBIDDEN, forbidden.getStatusCode());
+
+        asUser("admin@iiuc.ac.bd", "ROLE_ADMIN");
+        when(jdbc.queryForList(contains("WHERE r.report_id"), any(Object[].class)))
+            .thenReturn(List.of());
+        ResponseStatusException missing = assertThrows(
+            ResponseStatusException.class,
+            () -> controller().delete(404L, authentication));
+        assertEquals(HttpStatus.NOT_FOUND, missing.getStatusCode());
+    }
+
+    @Test
     void safeFilenameStripsPaths() {
         assertEquals("report.pdf",
             StudentReportController.safeFilename("../../etc/report.pdf"));

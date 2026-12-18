@@ -4,7 +4,7 @@
    rejected with a reason. Library summaries sit below the inbox. */
 import { api, apiBlob, apiUpload } from "./api.js";
 import { state, isStaff } from "./state.js";
-import { $, actionButton, closeDialog, el, openDialog, setText, showAutoRejectPopup, showToast, textRow, withBusy } from "./ui.js";
+import { $, actionButton, closeDialog, confirmAction, el, openDialog, setText, showAutoRejectPopup, showToast, textRow, withBusy } from "./ui.js";
 
 export const PROBLEM_CATEGORY_LABELS = {
   BORROWING: "Borrowing", RETURN: "Return", RESERVATION: "Reservation",
@@ -357,6 +357,10 @@ function renderStudentReports(all, filter) {
       if (report.status !== "NEW") {
         actions.append(actionButton("Reopen", event => setStatus(report.id, "NEW", event.currentTarget)));
       }
+      const deleteButton = actionButton("Delete",
+        event => deleteReport(report, event.currentTarget));
+      deleteButton.classList.add("btn-danger");
+      actions.append(deleteButton);
       row.append(actions);
       body.append(row);
     });
@@ -490,6 +494,48 @@ function initReportRejectDialog() {
       syncReportRejectConfirm();
     }
   });
+}
+
+/* Drop the deleted row from every local cache that could resurrect
+   it on the next paint: the reports lists and the notification bell. */
+function purgeDeletedReport(id) {
+  const email = state.me?.email;
+  if (!email) return;
+  for (const kind of ["admin", "my"]) {
+    const cached = cachedReports(kind, email);
+    if (cached) cacheReports(kind,
+      cached.filter(report => Number(report.id) !== Number(id)));
+  }
+  try {
+    const key = "limsNotifyCache:" + email;
+    const items = JSON.parse(window.localStorage.getItem(key) || "null");
+    if (Array.isArray(items)) {
+      window.localStorage.setItem(key, JSON.stringify(items.filter(item =>
+        item.id !== "rep-" + id
+        && !String(item.id).startsWith("myreport-" + id + "-"))));
+    }
+  } catch (_) { /* storage unavailable */ }
+}
+
+async function deleteReport(report, button) {
+  const confirmed = await confirmAction(
+    "Permanently delete the problem report \"" + (report.subject || "Report")
+    + "\" from " + (report.reporterName || "this member")
+    + "? This cannot be undone.");
+  if (!confirmed) return;
+  const label = button?.textContent;
+  if (button) { button.disabled = true; button.textContent = "Deleting\u2026"; }
+  try {
+    await api("/reports/student/" + report.id, { method: "DELETE" });
+    purgeDeletedReport(report.id);
+    showToast("Problem report deleted.");
+    await refreshStudentReports();
+  } catch (error) {
+    if (button) { button.disabled = false; button.textContent = label; }
+    setText($("student-reports-message"),
+      "Could not delete report: " + error.message);
+    showToast("Could not delete report: " + error.message);
+  }
 }
 
 async function setStatus(id, status, button) {

@@ -115,6 +115,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/reports/student/*/reject",
                     "/api/reports/student/*/rejection-message-suggestion").hasAnyRole(STAFF)
                 .requestMatchers(HttpMethod.PATCH, "/api/reports/student/*/status").hasAnyRole(STAFF)
+                .requestMatchers(HttpMethod.DELETE, "/api/reports/student/*").hasAnyRole(STAFF)
                 // Request & Feedback: members submit and track their own
                 // (controller enforces owner-or-staff); the management list,
                 // stats and approve/reject decisions stay staff-only.
