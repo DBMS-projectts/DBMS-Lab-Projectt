@@ -674,14 +674,11 @@ function renderAdvancedSummary() {
 }
 
 function updateAdvancedVisibility() {
-  const physical = collection === "physical";
+  /* Advanced search stays visible in BOTH collections (Rakib
+     2026-12-18: option gayeb). It used to be hidden in e-Resources
+     mode, which read as the feature being removed. */
   const toggle = $("advanced-toggle");
-  const panel = $("advanced-panel");
-  if (toggle) toggle.hidden = !physical;
-  if (panel && !physical) {
-    panel.hidden = true;
-    toggle?.setAttribute("aria-expanded", "false");
-  }
+  if (toggle) toggle.hidden = false;
 }
 
 async function loadAdvancedOptions() {
@@ -750,13 +747,15 @@ function catalogueParams(page) {
   if (search) params.set("search", search);
   params.set("collection", collection);
   if (activeCategory !== "All") params.set("categoryName", activeCategory);
-  if (advanced && collection === "physical") {
+  if (advanced) {
     if (advanced.author) params.set("author", advanced.author);
     if (advanced.isbn) params.set("isbn", advanced.isbn);
-    if (advanced.categoryId) params.set("categoryId", advanced.categoryId);
+    /* Category options are physical categories; only apply there. */
+    if (advanced.categoryId && collection === "physical") params.set("categoryId", advanced.categoryId);
     if (advanced.publisherId) params.set("publisherId", advanced.publisherId);
     if (advanced.availableOnly) params.set("availableOnly", "true");
     if (advanced.sort) params.set("sort", advanced.sort);
+    else if (collection === "eresources") params.set("sort", "eresources");
   } else if (collection === "eresources") {
     params.set("sort", "eresources");
   }
@@ -1050,11 +1049,6 @@ export function initCatalogue() {
     if (syncCollectionFromHash()) {
       syncCollectionHeading();
       updateAdvancedVisibility();
-      if (collection === "eresources" && advanced) {
-        clearAdvanced();
-        loadBooks();
-        return;
-      }
       loadBooks();
     }
   });

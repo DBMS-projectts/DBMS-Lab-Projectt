@@ -39,9 +39,26 @@ test("department cell wraps instead of truncating the year", () => {
   assert.match(css, /\.fines-table \.fine-dept-sem \{ white-space: normal/);
 });
 
+test("combined dept+session columns are labelled Dept / Session", () => {
+  /* Active loans, Returned, Tracking: cell is "CSE\nSpring 2025", so the
+     header must say both (Rakib 2026-12-18: "DEPT AND SESSION HOBE"). */
+  const headers = index.match(/>Dept \/ Session<\/th><th scope="col">Book \/ Accession<\/th>/g) || [];
+  assert.equal(headers.length, 3);
+  assert.doesNotMatch(index, />Department<\/th><th scope="col">Book \/ Accession<\/th>/);
+  /* Member fines cell carries dept + session under the identity column. */
+  assert.match(index, /Student ID \/ email \/ dept \/ session<\/th>/);
+  /* Department-only columns stay Department (borrow requests has its own
+     Batch / Type column; analytics is department only). */
+  assert.match(index, />Department<\/th><th scope="col">Batch \/ Type<\/th>/);
+  assert.match(index, />Department<\/th><th scope="col">Students<\/th>/);
+  /* Dept/session column widened so the label/year never truncates. */
+  const cols = index.match(/<col style="width:10%"><col style="width:15%">/g) || [];
+  assert.equal(cols.length, 3);
+});
+
 test("dept/session cache-bust", () => {
-  assert.match(index, /mobile-fix\.css\?v=20261218-deptsession/);
-  assert.match(index, /main\.js\?v=20261218-deptsession-loginpersist/);
+  assert.match(index, /mobile-fix\.css\?v=20261218-advancedsearch/);
+  assert.match(index, /main\.js\?v=20261218-deptsession-loginpersist-stalecache-advancedsearch/);
   assert.match(main, /circulation\.js\?v=20261218-deptsession/);
   assert.match(main, /my-library\.js\?v=20261218-deptsession/);
 });

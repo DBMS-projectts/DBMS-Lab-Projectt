@@ -3,7 +3,7 @@
 import { initAiChat } from "./ai-chat.js";
 import { initAuth } from "./auth.js?v=20261218-loginpersist";
 import { initBookAdmin, refreshBookAdmin } from "./book-admin.js?v=20261217-dataadd";
-import { initCatalogue, loadBooks, resetCatalogueSearch } from "./catalogue.js?v=20261217-dataadd";
+import { initCatalogue, loadBooks, resetCatalogueSearch } from "./catalogue.js?v=20261218-advancedsearch";
 import { initCirculation, refreshCirculation } from "./circulation.js?v=20261218-deptsession";
 import { initLibraryRequests, refreshLibraryRequestViews, resetLibraryRequestViews } from "./library-requests.js?v=20261218-bookreject";
 import { state } from "./state.js";
@@ -13,7 +13,7 @@ import { on } from "./events.js";
 import { initPatron, refreshPatron } from "./patron/index.js?v=20261217-dataadd";
 import { initProfile } from "./profile.js";
 import { initRouter } from "./router.js";
-import { initStudentReports, refreshStudentReportViews } from "./student-reports.js?v=20261218-loginpersist";
+import { initStudentReports, refreshStudentReportViews } from "./student-reports.js?v=20261218-loginpersist-stalecache";
 import { $ } from "./ui.js";
 
 
