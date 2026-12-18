@@ -26,6 +26,15 @@ img, video, svg { max-width: 100%; }
 }
 .hero > .hero-copy { width: 100%; max-width: min(660px, 100%); min-width: 0; }
 .hero .hero-search { width: 100%; max-width: min(640px, 100%); min-width: 0; box-sizing: border-box; }
+/* Advanced search must never disappear (Rakib 2026-12-18): toggle
+   always visible, buttons never shrink/clip, form wraps instead of
+   pushing the button out at zoomed/narrow widths. */
+.hero .hero-search .btn { flex: none; white-space: nowrap; }
+.hero .hero-search #advanced-toggle { display: inline-flex; visibility: visible; }
+@media (max-width: 820px) {
+  .hero .hero-search { flex-wrap: wrap; border-radius: 24px; }
+  .hero .hero-search input { flex: 1 1 160px; min-width: 0; }
+}
 /* Stats bar sits BELOW the hero (Rakib marked screenshot
    2026-12-18): home.css pulled it up with margin:-30px 28px 0 so it
    overlapped the hero bottom corners. Positive top margin = clean
