@@ -5,7 +5,7 @@
    go to the single Problem Report flow; older ISSUE requests surface as historical Problem Reports, never here. */
 import { api } from "./api.js";
 import { state, isStaff } from "./state.js";
-import { $, actionButton, confirmAction, el, setText, showAutoRejectPopup, withBusy } from "./ui.js";
+import { $, actionButton, confirmAction, el, setText, showAutoRejectPopup, showToast, withBusy } from "./ui.js";
 
 export const REQUEST_STATUS_LABELS = {
   PENDING: "Waiting for admin review",
@@ -470,10 +470,18 @@ async function decide(action) {
     // Hide Decide immediately: the request is decided, its buttons must
     // not stay enabled while the list refreshes.
     $("req-admin-decision").hidden = true;
+    /* Visible confirmation: a silent panel-hide was mistaken for a
+       completed rejection (and a silent failure for success), so the
+       same abusive request was found still Waiting later. */
+    showToast(action === "approve"
+      ? "Request #" + id + " approved."
+      : "Request #" + id + " rejected.");
     await refreshRequestManagement();
     await selectAdminRequest(updated);
   } catch (error) {
     setText($("req-admin-decision-message"), error.message);
+    showToast("Could not " + action + " request #" + id + ": "
+      + error.message);
     if (error.status === 409) await refreshRequestManagement();
   }
 }

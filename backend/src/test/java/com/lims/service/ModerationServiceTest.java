@@ -61,6 +61,21 @@ class ModerationServiceTest {
     }
 
     @Test
+    void suffixedBanglishGaliInDescriptionIsAutoRejected() {
+        // Live report 2026-12-18: abusive Book Request description reached
+        // the admin queue instead of AUTO_REJECTED. Suffixed forms and
+        // short gali were missing from the exact-token list.
+        assertTrue(moderation.check("Some book",
+            "salara book ta dao bal").flagged());
+        assertTrue(moderation.check("Some book",
+            "haramira putki").flagged());
+        assertTrue(moderation.check("বই", "শালারা বই দে").flagged());
+        // Salam / salad must never trip the sala stem.
+        assertFalse(moderation.check("Salam and Culture",
+            "Book about salam greeting and salad recipes").flagged());
+    }
+
+    @Test
     void englishAbuseIsAutoRejected() {
         ModerationService.Result result =
             moderation.check("Fuck this library", "you bastard librarian");

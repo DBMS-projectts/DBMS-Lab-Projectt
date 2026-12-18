@@ -179,10 +179,16 @@ public class ModerationService {
         "chodar", "chodna", "chudna", "sala", "heda", "baler", "haramjada", "haramzadi", "harami",
         "shala", "kutta", "kuttar", "shuor", "shuorer", "shuyorer",
         "beshya", "randi",
+        // Suffixed/plural forms students actually type (exact-token
+        // matching missed these, so abusive descriptions reached PENDING)
+        "salara", "shalara", "haramira", "kuttara", "magira",
+        "khankira", "chodnara", "chudnara", "bal", "putki", "dhon",
+        "lund", "gud",
         // Bangla script
         "খানকি", "খানকির", "মাগী", "মাগির", "চুদি", "চুদির", "চোদা",
         "চোদনা", "হারামজাদা", "হারামজাদি", "হারামি", "শালা", "কুত্তা",
-        "কুত্তার", "শুয়োর", "শুয়োরের", "বেশ্যা", "রান্ডি");
+        "কুত্তার", "শুয়োর", "শুয়োরের", "বেশ্যা", "রান্ডি",
+        "শালারা", "হারামিরা", "কুত্তারা", "বাল", "পুটকি");
 
     /** STRONG_ABUSE with repeated letters fully collapsed, matching how
      *  submitted tokens are compared ("asshole" and "assshole" both

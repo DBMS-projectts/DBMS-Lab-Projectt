@@ -86,3 +86,17 @@ test("Book Requests + Problem Report share motion, reduced-motion safe", () => {
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*#view-student-report > \*/);
   assert.doesNotMatch(css, /sparkle|twinkle|btn-stars/i);
 });
+
+test("decide shows success/failure toast, rejected row cannot silently stay Waiting", () => {
+  const js = read("../js/library-requests.js");
+  // Success and failure are both announced, not just a hidden panel /
+  // small inline message (live report 2026-12-18).
+  assert.match(js, /showToast\(action === "approve"/);
+  assert.match(js, /" rejected\."/);
+  assert.match(js, /Could not " \+ action/);
+  // After a decision the list reloads from the server (no cached rows
+  // in this module), and a 409 already-decided also refreshes.
+  assert.match(js, /await refreshRequestManagement\(\);\s*await selectAdminRequest\(updated\)/);
+  assert.match(js, /error\.status === 409/);
+  assert.doesNotMatch(js, /localStorage|sessionStorage/);
+});
