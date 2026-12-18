@@ -1,4 +1,4 @@
-import { api } from "../api.js";
+import { api } from "../api.js?v=20261218-refreshswr";
 import { $, el, textRow } from "../ui.js";
 import { showPatronMessage } from "./shared.js";
 

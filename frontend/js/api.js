@@ -41,6 +41,7 @@ export function setToken(token) {
 export function clearToken() {
   try { localStorage.removeItem(SESSION_KEY); } catch (_) {}
   try { sessionStorage.removeItem(SESSION_KEY); } catch (_) {}
+  clearApiCache();
 }
 export function hasToken() { return getToken() !== null; }
 
@@ -119,35 +120,108 @@ async function request(path, options = {}, { json = true } = {}) {
    Mutations, uploads, timed/abortable requests are never deduped. */
 const inFlightGets = new Map();
 
+/* Stale-while-revalidate for read lists: every live endpoint measured
+   0.5-2.3 s even with the backend awake (Render Oregon -> Aiven round
+   trips), so a refresh waited seconds for data the browser already had
+   a moment ago. Cache whitelisted GET bodies in sessionStorage (it
+   survives F5 in the same tab); paint the cached copy instantly and
+   revalidate in the background, then emit api:data-updated so the
+   visible route re-renders with fresh data. Mutations clear the cache,
+   so a delete/issue/pay is never hidden by a stale list. Problem
+   Reports / Book Requests are excluded on purpose: a deleted abusive
+   row must never reappear, even briefly. */
+const SWR_PREFIXES = ["/dashboard/", "/borrowings", "/fines", "/borrow-requests",
+  "/reservations", "/members", "/students", "/departments", "/public/categories",
+  "/public/publishers", "/public/catalogue-stats"];
+const SWR_FRESH_MS = 3000;
+const SWR_MAX_AGE_MS = 10 * 60 * 1000;
+const SWR_MAX_BYTES = 300 * 1024;
+
+function swrEligible(path) {
+  return SWR_PREFIXES.some(prefix => path === prefix || path.startsWith(prefix + "?")
+    || path.startsWith(prefix + "/"));
+}
+function swrKey(path) {
+  const token = getToken() || "guest";
+  let hash = 0;
+  for (let i = 0; i < token.length; i++) hash = ((hash << 5) - hash + token.charCodeAt(i)) | 0;
+  return "limsApiCache:v1:" + hash + ":" + path;
+}
+function swrRead(path) {
+  try {
+    const raw = sessionStorage.getItem(swrKey(path));
+    if (!raw) return null;
+    const entry = JSON.parse(raw);
+    if (!entry || Date.now() - entry.at > SWR_MAX_AGE_MS) return null;
+    return entry;
+  } catch (_) { return null; }
+}
+function swrWrite(path, body) {
+  try {
+    const raw = JSON.stringify({ at: Date.now(), body });
+    if (raw.length <= SWR_MAX_BYTES) sessionStorage.setItem(swrKey(path), raw);
+  } catch (_) { /* quota/unavailable: cache is best-effort */ }
+}
+export function clearApiCache() {
+  try {
+    Object.keys(sessionStorage)
+      .filter(key => key.startsWith("limsApiCache:"))
+      .forEach(key => sessionStorage.removeItem(key));
+  } catch (_) { /* storage unavailable */ }
+}
+
+async function fetchJson(path, options) {
+  const response = await request(path, options);
+  if (response.status === 204) return null;
+  return response.json();
+}
+function dedupedGet(path, options) {
+  const key = (getToken() || "") + " " + path;
+  let pending = inFlightGets.get(key);
+  if (!pending) {
+    pending = fetchJson(path, options);
+    inFlightGets.set(key, pending);
+    const clear = () => { if (inFlightGets.get(key) === pending) inFlightGets.delete(key); };
+    pending.then(clear, clear);
+  }
+  return pending;
+}
+
 /** JSON request. Resolves to the parsed body, or null for 204. */
 export async function api(path, options = {}) {
   const method = String(options.method || "GET").toUpperCase();
   const dedupe = method === "GET" && options.body === undefined
     && !options.timeoutMs && !options.signal;
   if (!dedupe) {
-    const response = await request(path, options);
-    if (response.status === 204) return null;
-    return response.json();
+    const body = await fetchJson(path, options);
+    if (method !== "GET") clearApiCache();
+    return body;
   }
-  const key = (getToken() || "") + " " + path;
-  let pending = inFlightGets.get(key);
-  if (!pending) {
-    pending = (async () => {
-      const response = await request(path, options);
-      if (response.status === 204) return null;
-      return response.json();
-    })();
-    inFlightGets.set(key, pending);
-    const clear = () => { if (inFlightGets.get(key) === pending) inFlightGets.delete(key); };
-    pending.then(clear, clear);
+  if (swrEligible(path) && !options.noCache) {
+    const cached = swrRead(path);
+    if (cached) {
+      if (Date.now() - cached.at >= SWR_FRESH_MS) {
+        dedupedGet(path, options).then(fresh => {
+          const changed = JSON.stringify(fresh) !== JSON.stringify(cached.body);
+          swrWrite(path, fresh);
+          if (changed) emit("api:data-updated", { path });
+        }).catch(() => { /* keep cached paint; next refresh retries */ });
+      }
+      return cached.body == null ? cached.body
+        : JSON.parse(JSON.stringify(cached.body));
+    }
+    const body = await dedupedGet(path, options);
+    swrWrite(path, body);
+    return body == null ? body : JSON.parse(JSON.stringify(body));
   }
-  const body = await pending;
+  const body = await dedupedGet(path, options);
   return body == null ? body : JSON.parse(JSON.stringify(body));
 }
 
 /** multipart/form-data upload (the browser sets the boundary header). */
 export async function apiUpload(path, formData) {
   const response = await request(path, { method: "POST", body: formData }, { json: false });
+  clearApiCache();
   return response.json();
 }
 

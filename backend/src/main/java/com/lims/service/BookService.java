@@ -171,8 +171,13 @@ public class BookService {
         // separators and a COUNT(*) OVER () window; on the production
         // MySQL that failed with a database error, so the catalogue showed
         // nothing even though the plain book list worked.
+        // Count does not need the copies aggregate (a GROUP BY over every
+        // copy) unless filtering by availability.
+        String countFrom = availableOnly ? from
+            : " FROM books b JOIN categories c ON c.category_id = b.category_id"
+            + " LEFT JOIN publishers p ON p.publisher_id = b.publisher_id";
         Long count = jdbc.queryForObject(
-            "SELECT COUNT(*) " + from + where, Long.class, args.toArray());
+            "SELECT COUNT(*) " + countFrom + where, Long.class, args.toArray());
         long total = count == null ? 0 : count;
         String sql = "SELECT b.book_id, b.isbn, b.title, b.edition, b.publication_year,"
             + " b.category_id, c.category_name, b.publisher_id, p.publisher_name,"

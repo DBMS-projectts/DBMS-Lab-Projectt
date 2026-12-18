@@ -109,7 +109,13 @@ class QaBookAccessTest {
 
         assertNull(controller.getBooks(null, null, null, null, null, false).get(0).contentUrl());
         assertNull(controller.searchBooks(null, null, null, null, null, false,
-            null, null, null, PageRequest.of(0, 10)).getContent().get(0).downloadUrl());
+            null, null, null, PageRequest.of(0, 10)).getBody().getContent().get(0).downloadUrl());
+        // Second identical search answers from the 20 s in-memory cache:
+        // the service (and its DB round trips) runs only once.
+        controller.searchBooks(null, null, null, null, null, false,
+            null, null, null, PageRequest.of(0, 10));
+        verify(bookService, times(1)).search(any(), any(), any(), any(), any(),
+            anyBoolean(), any(), any(), any(), any());
         assertNull(controller.getBook(7L).book().contentUrl());
         assertNull(controller.getBook(7L).book().downloadUrl());
     }

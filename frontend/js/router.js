@@ -4,7 +4,7 @@
    screen only when its module allows it AND the route selects it. */
 import { on } from "./events.js";
 import { state, isStaff } from "./state.js";
-import { hasToken } from "./api.js";
+import { hasToken } from "./api.js?v=20261218-refreshswr";
 import { $, el, orDash, setText } from "./ui.js";
 
 const MEMBER_ROUTES = ["catalogue", "eresources", "loans", "reservations", "fines", "report", "requests", "profile"];

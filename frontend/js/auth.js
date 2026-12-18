@@ -9,7 +9,7 @@
    is created only when the code verifies. Like Forgot password, it is
    never offered on the Administrator tab: staff accounts are created by
    an administrator, not self-registered. */
-import { api, probeLogin, toBasicToken, setToken, clearToken, hasToken, ApiError } from "./api.js?v=20261218-loginpersist";
+import { api, probeLogin, toBasicToken, setToken, clearToken, hasToken, ApiError } from "./api.js?v=20261218-refreshswr";
 import { emit, on } from "./events.js";
 import { state } from "./state.js";
 import { $, setText, openDialog, closeDialog, showToast, withBusy, withBusyButton } from "./ui.js";

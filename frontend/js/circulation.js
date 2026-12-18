@@ -1,7 +1,7 @@
 /* Circulation desk (staff only): issue and return at the desk, member fine
    lookup with payment and waivers, and the built-in reports. Every action is
    authorized by the backend; this page only renders what staff may do. */
-import { api, apiBlob } from "./api.js";
+import { api, apiBlob } from "./api.js?v=20261218-refreshswr";
 import { isStaff, state } from "./state.js";
 import { $, actionButton, closeDialog, downloadBlob, el, openDialog, orDash, setText, showToast, textRow, withBusy, withBusyButton } from "./ui.js";
 

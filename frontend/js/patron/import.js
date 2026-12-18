@@ -1,5 +1,5 @@
 /* Staged Excel/CSV import: preview -> (error report) -> confirm or discard. */
-import { api, apiBlob, apiUpload } from "../api.js";
+import { api, apiBlob, apiUpload } from "../api.js?v=20261218-refreshswr";
 import { $, actionButton, downloadBlob, el, orDash, textRow, withBusy } from "../ui.js";
 import { patronChanged, showPatronMessage } from "./shared.js";
 

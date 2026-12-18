@@ -2,7 +2,7 @@
    an optional category and/or DOC/PDF/TXT attachment; staff receive them
    in the admin Problem Reports inbox and mark them read, solved or
    rejected with a reason. Library summaries sit below the inbox. */
-import { api, apiBlob, apiUpload } from "./api.js";
+import { api, apiBlob, apiUpload } from "./api.js?v=20261218-refreshswr";
 import { state, isStaff } from "./state.js";
 import { $, actionButton, closeDialog, confirmAction, el, openDialog, setText, showAutoRejectPopup, showToast, textRow, withBusy } from "./ui.js";
 

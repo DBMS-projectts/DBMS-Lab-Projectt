@@ -1,7 +1,7 @@
 /* Member self-service: my loans, my fines, my reservations. The backend
    resolves the member from the login, so this page never sends a member id.
    Visible only when the signed-in account is linked to a member record. */
-import { api } from "./api.js";
+import { api } from "./api.js?v=20261218-refreshswr";
 import { on } from "./events.js";
 import { state } from "./state.js";
 import { $, actionButton, el, orDash, setText, showToast, textRow } from "./ui.js";

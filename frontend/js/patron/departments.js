@@ -1,4 +1,4 @@
-import { api } from "../api.js";
+import { api } from "../api.js?v=20261218-refreshswr";
 import { emit } from "../events.js";
 import { $, actionButton, debounce, el, orDash, scrollToNode, setText, textRow, withBusy } from "../ui.js";
 import { patronChanged, showPatronMessage } from "./shared.js";
