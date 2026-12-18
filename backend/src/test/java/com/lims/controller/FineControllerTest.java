@@ -116,6 +116,12 @@ class FineControllerTest {
         assertTrue(sql.getValue().contains("u.full_name AS memberName"));
         assertTrue(sql.getValue().contains("AS studentId"));
         assertTrue(sql.getValue().contains("b.title AS title"));
+        // Fine detail fields: dates, late days and the per-day rate.
+        assertTrue(sql.getValue().contains("br.issue_date AS issueDate"));
+        assertTrue(sql.getValue().contains("br.due_date AS dueDate"));
+        assertTrue(sql.getValue().contains("br.return_date AS returnDate"));
+        assertTrue(sql.getValue().contains("AS lateDays"));
+        assertTrue(sql.getValue().contains("mt.fine_per_day AS finePerDay"));
     }
 
     @Test

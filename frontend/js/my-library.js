@@ -135,12 +135,44 @@ function normaliseFines(payload) {
     amount: fine.fine_amount ?? fine.amount,
     paidAmount: fine.total_paid ?? fine.paidAmount,
     balanceDue: fine.balance_due ?? fine.balanceDue,
-    status: fine.fine_status ?? fine.status
+    status: fine.fine_status ?? fine.status,
+    issueDate: fine.issueDate ?? fine.issue_date,
+    dueDate: fine.dueDate ?? fine.due_date,
+    returnDate: fine.returnDate ?? fine.return_date,
+    lateDays: fine.lateDays ?? fine.late_days,
+    finePerDay: fine.finePerDay ?? fine.fine_per_day
   }));
   const unpaidTotal = fines
     .filter(fine => fine.status === "UNPAID" || fine.status === "PARTIALLY_PAID")
     .reduce((sum, fine) => sum + (Number(fine.balanceDue) || 0), 0);
   return { unpaidTotal, fines };
+}
+
+function fineMoney(value) {
+  const amount = Number(value);
+  return value == null || !Number.isFinite(amount)
+    ? "\u2014" : amount.toFixed(2) + " BDT";
+}
+
+/* "Issued 08 Nov 2026 · Due 23 Nov 2026 · Returned 05 Dec 2026 ·
+   12 days late × 1.00 BDT/day = 12.00 BDT" for the member's own fine. */
+function fineDetailLine(fine) {
+  if (!fine.issueDate && !fine.dueDate && fine.lateDays == null) return null;
+  const parts = [];
+  if (fine.issueDate) parts.push("Issued " + formatDay(fine.issueDate));
+  if (fine.dueDate) parts.push("Due " + formatDay(fine.dueDate));
+  parts.push(fine.returnDate
+    ? "Returned " + formatDay(fine.returnDate) : "Not returned yet");
+  if (fine.lateDays != null) {
+    let calc = fine.lateDays +
+      (Number(fine.lateDays) === 1 ? " day late" : " days late");
+    if (fine.finePerDay != null && Number.isFinite(Number(fine.finePerDay))) {
+      calc += " \u00d7 " + Number(fine.finePerDay).toFixed(2) + " BDT/day" +
+        " = " + fineMoney(fine.amount);
+    }
+    parts.push(calc);
+  }
+  return parts.join(" \u00b7 ");
 }
 
 /* /reservations/my likewise answers with JDBC column names
@@ -207,10 +239,24 @@ async function refreshMyLibrary() {
     setText($("my-fine-total"), "Unpaid fines: " + fines.unpaidTotal + " BDT");
     fillLoanSummary(loans, fines);
     fillMemberTable("my-loans-body", "loans-empty", loans, loan => loanRow(loan, "dueDate"));
-    fillMemberTable("my-fines-body", "fines-empty", fines.fines, fine => textRow([
-      fine.title || ("Fine #" + fine.fineId), fine.amount, orDash(fine.paidAmount),
-      fine.status, orDash(fine.balanceDue)
-    ]));
+    fillMemberTable("my-fines-body", "fines-empty", fines.fines, fine => {
+      const row = document.createElement("tr");
+      const bookCell = el("td", "fine-book");
+      bookCell.append(el("strong", "fine-book-title",
+        fine.title || ("Fine #" + fine.fineId)));
+      const detail = fineDetailLine(fine);
+      if (detail) bookCell.append(el("small", "fine-sub fine-detail", detail));
+      row.append(bookCell,
+        el("td", "fine-money", fineMoney(fine.amount)),
+        el("td", "fine-money", fineMoney(fine.paidAmount)));
+      const statusCell = el("td", "fine-status");
+      statusCell.append(el("span",
+        "loan-badge " + (fine.status === "PAID" || fine.status === "WAIVED" ? "ok"
+          : fine.status === "PARTIALLY_PAID" ? "warn" : "bad"),
+        fine.status || "\u2014"));
+      row.append(statusCell, el("td", "fine-money", fineMoney(fine.balanceDue)));
+      return row;
+    });
     fillMemberTable("my-requests-body", "requests-empty", (requestRows || []).map(request =>
       cancelledBorrowIds.has(request.id) ? { ...request, status: "CANCELLED" } : request), request => {
       const rejected = request.status === "REJECTED"

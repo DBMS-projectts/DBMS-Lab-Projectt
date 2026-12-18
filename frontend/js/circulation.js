@@ -488,12 +488,59 @@ async function deskIssue(event) {
    Empty search shows all fines again. */
 let allFines = null;
 
+/* Accept both the enriched camelCase fields and snake_case, and never
+   render "undefined": while a backend deploy is still rolling out the
+   old /api/fines response has no member/book fields, so those cells
+   fall back to a dash / "details unavailable" instead. */
+function fineField(fine, ...names) {
+  for (const name of names) {
+    if (fine[name] != null && fine[name] !== "") return fine[name];
+  }
+  return null;
+}
+function fineMemberId(fine) { return fineField(fine, "memberId", "member_id"); }
+function fineIdOf(fine) { return fineField(fine, "fine_id", "fineId"); }
+function fineMoney(value) {
+  const amount = Number(value);
+  return value == null || !Number.isFinite(amount)
+    ? "\u2014" : amount.toFixed(2) + " BDT";
+}
+
 function fineMatches(fine, query) {
   if (!query) return true;
-  const haystack = [fine.memberName, fine.memberEmail, fine.studentId,
-    fine.memberId, fine.fine_id, fine.title]
-    .filter(value => value != null).join(" ").toLowerCase();
+  const haystack = [
+    fineField(fine, "memberName", "member_name", "full_name"),
+    fineField(fine, "memberEmail", "member_email", "email"),
+    fineField(fine, "studentId", "student_id"),
+    fineMemberId(fine), fineIdOf(fine),
+    fineField(fine, "title", "book_title")
+  ].filter(value => value != null).join(" ").toLowerCase();
   return haystack.includes(query);
+}
+
+/* "Issued 08 Nov 2026 · Due 23 Nov 2026 · Returned 05 Dec 2026 ·
+   12 days late × 1.00 BDT/day = 12.00 BDT" — omitted while an older
+   backend deploy has not sent the date fields yet. */
+function fineDetailLine(fine) {
+  const issueDate = fineField(fine, "issueDate", "issue_date");
+  const dueDate = fineField(fine, "dueDate", "due_date");
+  const returnDate = fineField(fine, "returnDate", "return_date");
+  const lateDays = fineField(fine, "lateDays", "late_days");
+  const finePerDay = fineField(fine, "finePerDay", "fine_per_day");
+  if (!issueDate && !dueDate && lateDays == null) return null;
+  const parts = [];
+  if (issueDate) parts.push("Issued " + fmtDate(issueDate));
+  if (dueDate) parts.push("Due " + fmtDate(dueDate));
+  parts.push(returnDate ? "Returned " + fmtDate(returnDate) : "Not returned yet");
+  if (lateDays != null) {
+    let calc = lateDays + (Number(lateDays) === 1 ? " day late" : " days late");
+    if (finePerDay != null && Number.isFinite(Number(finePerDay))) {
+      calc += " \u00d7 " + Number(finePerDay).toFixed(2) + " BDT/day" +
+        " = " + fineMoney(fine.fine_amount);
+    }
+    parts.push(calc);
+  }
+  return parts.join(" \u00b7 ");
 }
 
 function renderFines() {
@@ -502,9 +549,9 @@ function renderFines() {
   /* A short pure number that is a real member ID (e.g. 1) means that
      member exactly, not every student ID containing the digit. */
   const exactMember = /^\d{1,3}$/.test(query) &&
-    allFines.some(fine => String(fine.memberId) === query);
+    allFines.some(fine => String(fineMemberId(fine)) === query);
   const fines = exactMember
-    ? allFines.filter(fine => String(fine.memberId) === query)
+    ? allFines.filter(fine => String(fineMemberId(fine)) === query)
     : allFines.filter(fine => fineMatches(fine, query));
   const outstanding = fines
     .filter(fine => fine.fine_status !== "PAID" && fine.fine_status !== "WAIVED")
@@ -516,29 +563,65 @@ function renderFines() {
   setTableEmpty("desk-fines-body", "desk-fines-empty", fines.length === 0,
     query ? "No fines match this search." : "No fines yet.");
   fillRows("desk-fines-body", fines, fine => {
-    const studentId = fine.studentId ||
-      derivedStudent({ memberEmail: fine.memberEmail }).studentId;
-    const row = textRow([
-      (fine.memberName || ("Member #" + fine.memberId)) +
-        " \u00b7 Fine #" + fine.fine_id,
-      [studentId, fine.memberEmail].filter(Boolean).join(" \u00b7 ") || "\u2014",
-      fine.title || "\u2014",
-      fine.fine_amount, orDash(fine.total_paid), orDash(fine.balance_due),
-      fine.fine_status]);
-    const cell = document.createElement("td");
-    if (fine.fine_status !== "PAID" && fine.fine_status !== "WAIVED") {
+    const fineId = fineIdOf(fine);
+    const memberId = fineMemberId(fine);
+    const memberName = fineField(fine, "memberName", "member_name", "full_name");
+    const memberEmail = fineField(fine, "memberEmail", "member_email", "email");
+    const studentId = fineField(fine, "studentId", "student_id") ||
+      derivedStudent({ memberEmail }).studentId;
+    const title = fineField(fine, "title", "book_title");
+    const status = fine.fine_status || "\u2014";
+
+    const row = document.createElement("tr");
+
+    const memberCell = el("td", "fine-member");
+    memberCell.append(
+      el("strong", "fine-member-name",
+        memberName || (memberId != null ? "Member #" + memberId : "Fine #" + fineId)),
+      el("small", "fine-sub",
+        memberName || memberId != null
+          ? "Fine #" + fineId : "Member details unavailable"));
+    row.append(memberCell);
+
+    const studentCell = el("td", "fine-student");
+    if (studentId || memberEmail) {
+      if (studentId) studentCell.append(el("strong", "fine-student-id", studentId));
+      if (memberEmail) studentCell.append(el("small", "fine-sub", memberEmail));
+    } else {
+      studentCell.textContent = "\u2014";
+    }
+    row.append(studentCell);
+
+    const bookCell = el("td", "fine-book");
+    bookCell.append(el("strong", "fine-book-title", title || "\u2014"));
+    const detail = fineDetailLine(fine);
+    if (detail) bookCell.append(el("small", "fine-sub fine-detail", detail));
+    row.append(bookCell);
+    row.append(el("td", "fine-money", fineMoney(fine.fine_amount)));
+    row.append(el("td", "fine-money", fineMoney(fine.total_paid)));
+    row.append(el("td", "fine-money", fineMoney(fine.balance_due)));
+
+    const statusCell = el("td", "fine-status");
+    statusCell.append(el("span",
+      "loan-badge " + (status === "PAID" || status === "WAIVED" ? "ok"
+        : status === "PARTIALLY_PAID" ? "warn" : "bad"), status));
+    row.append(statusCell);
+
+    const cell = el("td", "fine-actions");
+    if (status !== "PAID" && status !== "WAIVED") {
       const amount = document.createElement("input");
       amount.type = "number";
       amount.min = "0.01";
       amount.step = "0.01";
       amount.max = fine.balance_due;
       amount.value = fine.balance_due;
-      amount.setAttribute("aria-label", "Payment amount for fine " + fine.fine_id);
-      cell.append(
-        amount, document.createTextNode(" "),
+      amount.className = "fine-amount-input";
+      amount.setAttribute("aria-label", "Payment amount for fine " + fineId);
+      const inner = el("div", "fine-actions-inner");
+      inner.append(amount,
         actionButton("Pay cash", event => payFine(fine, amount, event.currentTarget)),
-        document.createTextNode(" "),
-        actionButton("Waive", event => waiveFine(fine.fine_id, event.currentTarget)));
+        actionButton("Waive", event => waiveFine(fineId, event.currentTarget)));
+      cell.append(inner);
     }
     row.append(cell);
     return row;

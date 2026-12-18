@@ -2,17 +2,24 @@
    search box filters live by student ID / member ID / email / name. */
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { setupDom, waitFor, fillAndSubmitLogin, openSignIn, staffRoutes } from "./harness.mjs";
 
 const FINES = [
   { fine_id: 3, borrowing_id: 13, memberId: 4, memberName: "Shaf Noor Ahammad Shan",
     memberEmail: "c251035@ugrad.iiuc.ac.bd", studentId: "C251035", title: "LaTeX Guide",
+    issueDate: "2026-11-13", dueDate: "2026-11-28", returnDate: "2026-12-06",
+    lateDays: 8, finePerDay: "1.00",
     fine_amount: "8.00", total_paid: "0.00", balance_due: "8.00", fine_status: "UNPAID" },
   { fine_id: 2, borrowing_id: 12, memberId: 3, memberName: "Mohammad Alam Nabir",
     memberEmail: "c251010@ugrad.iiuc.ac.bd", studentId: "C251010", title: "Database Systems",
+    issueDate: "2026-10-24", dueDate: "2026-11-08", returnDate: "2026-12-03",
+    lateDays: 25, finePerDay: "1.00",
     fine_amount: "25.00", total_paid: "0.00", balance_due: "25.00", fine_status: "UNPAID" },
   { fine_id: 1, borrowing_id: 11, memberId: 1, memberName: "Rakibul Hasan Rakib",
     memberEmail: "c251040@ugrad.iiuc.ac.bd", studentId: "C251040", title: "Clean Code",
+    issueDate: "2026-11-08", dueDate: "2026-11-23", returnDate: "2026-12-05",
+    lateDays: 12, finePerDay: "1.00",
     fine_amount: "12.00", total_paid: "0.00", balance_due: "12.00", fine_status: "UNPAID" }
 ];
 
@@ -36,6 +43,29 @@ test("member fines: all show by default, search filters, Show all restores", asy
   assert.match(text, /Shaf Noor Ahammad Shan/);
   assert.match(text, /Pay cash/);
   assert.match(text, /Waive/);
+  /* Enriched details render: book, student ID/email, BDT money,
+     status badge, compact actions — and never "undefined". */
+  assert.match(text, /Clean Code/);
+  assert.match(text, /Database Systems/);
+  assert.match(text, /c251040@ugrad\.iiuc\.ac\.bd/);
+  assert.match(text, /12\.00 BDT/);
+  assert.match(text, /25\.00 BDT/);
+  assert.doesNotMatch(text, /undefined/);
+  assert.equal(body.querySelectorAll(".fine-member-name").length, 3);
+  assert.equal(body.querySelectorAll(".fine-student-id").length, 3);
+  assert.equal(body.querySelectorAll(".fine-book").length, 3);
+  assert.equal(body.querySelectorAll(".fine-money").length, 9);
+  assert.equal(body.querySelectorAll(".loan-badge.bad").length, 3);
+  assert.equal(body.querySelectorAll(".fine-actions-inner").length, 3);
+  assert.equal(body.querySelectorAll(".fine-amount-input").length, 3);
+  /* Detail line: issued/due/returned dates + late calculation. */
+  assert.equal(body.querySelectorAll(".fine-detail").length, 3);
+  assert.match(text, /Issued 08 Nov 2026/);
+  assert.match(text, /Due 23 Nov 2026/);
+  assert.match(text, /Returned 05 Dec 2026/);
+  assert.match(text, /12 days late \u00d7 1\.00 BDT\/day = 12\.00 BDT/);
+  assert.match(text, /25 days late \u00d7 1\.00 BDT\/day = 25\.00 BDT/);
+  assert.match(text, /8 days late \u00d7 1\.00 BDT\/day = 8\.00 BDT/);
   assert.equal(document.getElementById("desk-fine-total").textContent,
     "3 fines · outstanding 45.00 BDT");
 
@@ -73,4 +103,30 @@ test("member fines: all show by default, search filters, Show all restores", asy
   document.getElementById("fine-clear-search").click();
   assert.equal(body.querySelectorAll("tr").length, 3, "Show all restores every fine");
   assert.equal(search.value, "");
+});
+
+test("member fines: old-backend rows never show undefined, actions stay compact", () => {
+  const circulation = readFileSync(new URL("../js/circulation.js", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../css/mobile-fix.css", import.meta.url), "utf8");
+  const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  /* Missing enriched fields (backend deploy lag) fall back gracefully. */
+  assert.match(circulation, /Member details unavailable/);
+  assert.doesNotMatch(circulation, /"Member #" \+ fine\.memberId/);
+  assert.match(circulation, /fine-actions-inner/);
+  /* Compact inline actions override the stacked full-width desk rule. */
+  assert.match(css, /\.fines-table \.fine-actions-inner \{[^}]*display: flex/);
+  assert.match(css, /\.fines-table td\.fine-actions \.btn \{[^}]*display: inline-flex[^}]*width: auto/);
+  assert.match(css, /\.fines-table td\.fine-money/);
+  assert.match(index, /desk-table fines-table/);
+  assert.match(index, /20261218-fines3/);
+});
+
+test("my fines: student panel shows the same fine detail line", () => {
+  const myLibrary = readFileSync(new URL("../js/my-library.js", import.meta.url), "utf8");
+  const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  assert.match(myLibrary, /Issued /);
+  assert.match(myLibrary, /days late/);
+  assert.match(myLibrary, /BDT\/day/);
+  assert.match(myLibrary, /fine-detail/);
+  assert.match(index, /fines-table my-fines-table/);
 });

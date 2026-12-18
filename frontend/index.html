@@ -30,7 +30,7 @@
   <link rel="stylesheet" href="css/auth.css?v=20261215-nostar">
   <link rel="stylesheet" href="css/more-motion.css">
   <link rel="stylesheet" href="css/hero-slideshow.css">
-  <link rel="stylesheet" href="css/mobile-fix.css?v=20261217-retest">
+  <link rel="stylesheet" href="css/mobile-fix.css?v=20261218-fines3">
   <link rel="stylesheet" href="css/library-requests.css?v=20261217-attachment">
   <link rel="stylesheet" href="css/refresh.css?v=20261217-refresh2">
   <script src="js/auth-restore.js"></script>
@@ -491,7 +491,7 @@
           <h3>No fines</h3>
           <p>You have no fines.</p>
         </div>
-        <div class="table-scroll" hidden><table class="data-table"><thead><tr><th scope="col">Book</th><th scope="col">Amount</th><th scope="col">Paid</th><th scope="col">Status</th><th scope="col">Balance</th></tr></thead><tbody id="my-fines-body"></tbody></table></div>
+        <div class="table-scroll" hidden><table class="data-table fines-table my-fines-table"><colgroup><col style="width:42%"><col style="width:14%"><col style="width:14%"><col style="width:14%"><col style="width:16%"></colgroup><thead><tr><th scope="col">Book</th><th scope="col">Amount</th><th scope="col">Paid</th><th scope="col">Status</th><th scope="col">Balance</th></tr></thead><tbody id="my-fines-body"></tbody></table></div>
       </section>
 
       <section id="view-student-report" class="catalogue view" aria-labelledby="student-report-title">
@@ -673,7 +673,7 @@
             <button type="button" id="fine-clear-search" class="btn btn-secondary">Show all</button>
           </form>
           <p id="desk-fine-total" class="message" role="status"></p>
-          <div class="table-scroll" hidden><table class="data-table desk-table"><caption class="sr-only">Member fines</caption><thead><tr><th scope="col">Member</th><th scope="col">Student ID / email</th><th scope="col">Book</th><th scope="col">Amount</th><th scope="col">Paid</th><th scope="col">Balance</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody id="desk-fines-body"></tbody></table></div>
+          <div class="table-scroll" hidden><table class="data-table desk-table fines-table"><caption class="sr-only">Member fines</caption><colgroup><col style="width:16%"><col style="width:18%"><col style="width:17%"><col style="width:9%"><col style="width:8%"><col style="width:9%"><col style="width:8%"><col style="width:15%"></colgroup><thead><tr><th scope="col">Member</th><th scope="col">Student ID / email</th><th scope="col">Book</th><th scope="col">Amount</th><th scope="col">Paid</th><th scope="col">Balance</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody id="desk-fines-body"></tbody></table></div>
           <p id="desk-fines-empty" class="empty-line desk-empty"><span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span><span class="empty-text">Loading fines…</span></p>
         </article></div>
       </section>
@@ -931,7 +931,7 @@
     <div class="site-footer-base"><span>Library Information Management System · University DBMS Project</span><span>Read · Learn · Grow</span></div>
   </footer>
   <script src="js/runtime-config.js"></script>
-  <script type="module" src="js/main.js?v=20261218-fines"></script>
+  <script type="module" src="js/main.js?v=20261218-fines3"></script>
   <script src="js/motion.js?v=20261215-azfix2" defer></script>
   <script src="js/more-motion.js" defer></script>
   <script src="js/hero-slideshow.js" defer></script>
