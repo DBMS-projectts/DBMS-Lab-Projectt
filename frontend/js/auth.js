@@ -9,7 +9,7 @@
    is created only when the code verifies. Like Forgot password, it is
    never offered on the Administrator tab: staff accounts are created by
    an administrator, not self-registered. */
-import { api, probeLogin, toBasicToken, setToken, clearToken, hasToken, ApiError } from "./api.js";
+import { api, probeLogin, toBasicToken, setToken, clearToken, hasToken, ApiError } from "./api.js?v=20261218-loginpersist";
 import { emit, on } from "./events.js";
 import { state } from "./state.js";
 import { $, setText, openDialog, closeDialog, showToast, withBusy, withBusyButton } from "./ui.js";
@@ -130,12 +130,16 @@ function setRegisterStep(step) {
 
 const ME_CACHE_KEY = "limsMe";
 function cacheMe(me) {
-  try { window.sessionStorage.setItem(ME_CACHE_KEY, JSON.stringify(
+  try { window.localStorage.setItem(ME_CACHE_KEY, JSON.stringify(
     { fullName: me.fullName, email: me.email, role: me.role })); } catch (_) {}
+  try { window.sessionStorage.removeItem(ME_CACHE_KEY); } catch (_) {}
 }
 function cachedMe() {
-  try { return JSON.parse(window.sessionStorage.getItem(ME_CACHE_KEY) || "null"); }
-  catch (_) { return null; }
+  try {
+    const value = window.localStorage.getItem(ME_CACHE_KEY)
+      || window.sessionStorage.getItem(ME_CACHE_KEY);
+    return JSON.parse(value || "null");
+  } catch (_) { return null; }
 }
 
 function showLoggedIn(me) {
@@ -276,7 +280,19 @@ function renderNotifications(me) {
 
 function showLoggedOut(message = "") {
   state.me = null;
-  try { window.sessionStorage.removeItem(ME_CACHE_KEY); } catch (_) {}
+  /* Logout / session end clears the cached user and every account-tied
+     cache (bell list, problem-report rows) from both storages, so the
+     next person on this browser never sees the previous account. */
+  try {
+    for (const store of [window.localStorage, window.sessionStorage]) {
+      store.removeItem(ME_CACHE_KEY);
+      for (let i = store.length - 1; i >= 0; i--) {
+        const key = store.key(i);
+        if (key && (key.startsWith(NOTIFY_CACHE_KEY + ":")
+            || key.startsWith("limsReportsCache:"))) store.removeItem(key);
+      }
+    }
+  } catch (_) {}
   document.documentElement.dataset.auth = "out";
   /* Staff-only catalogue controls go away in the same tick as sign-out,
      not after the async refresh: a guest must never see the Add-a-book
@@ -630,7 +646,7 @@ export async function initAuth() {
     showToast("Your session ended. Please sign in again.");
   });
 
-  // Restore a session that survived a page reload (sessionStorage), or start as a guest.
+  // Restore the persistent login (localStorage), or start as a guest.
   if (hasToken()) {
     /* Paint the signed-in header (name, bell) from cache immediately,
        then verify with /auth/me in the background. Waiting for the
