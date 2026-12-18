@@ -33,5 +33,5 @@ test("stats bar sits below hero, no overlap (marked screenshot)", () => {
 });
 
 test("home overflow: cache-bust so laptops get the fix", () => {
-  assert.match(index, /mobile-fix\.css\?v=20261218-overflow2/);
+  assert.match(index, /mobile-fix\.css\?v=20261218-deptsession/);
 });

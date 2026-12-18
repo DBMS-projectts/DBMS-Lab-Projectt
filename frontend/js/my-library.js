@@ -143,7 +143,8 @@ function normaliseFines(payload) {
     finePerDay: fine.finePerDay ?? fine.fine_per_day,
     department: fine.departmentCode ?? fine.department_code ??
       fine.departmentName ?? fine.department_name,
-    semester: fine.semester ?? fine.batch
+    semester: fine.semester ?? fine.batch,
+    studentId: fine.studentId ?? fine.student_id
   }));
   const unpaidTotal = fines
     .filter(fine => fine.status === "UNPAID" || fine.status === "PARTIALLY_PAID")
@@ -163,7 +164,23 @@ function fineDetailLine(fine) {
   if (!fine.issueDate && !fine.dueDate && fine.lateDays == null &&
       !fine.department && !fine.semester) return null;
   const parts = [];
-  const deptSem = [fine.department, fine.semester].filter(Boolean).join(" \u00b7 ");
+  /* Department once, session once: stored semester may repeat the
+     department ("CSE Spring 2025") or carry a wrong session, so derive
+     from the student ID when it parses (C251035 = Spring 2025). */
+  const idMatch = String(fine.studentId || "").toUpperCase()
+    .match(/^[A-Z]{1,3}(\d{2})([13])\d{3}$/);
+  const stored = String(fine.semester || "").trim();
+  const storedMatch = stored.match(/(Spring|Autumn|Fall|Summer)\s+(\d{4})/i);
+  const session = idMatch
+    ? (idMatch[2] === "1" ? "Spring" : "Autumn") + " " + (2000 + Number(idMatch[1]))
+    : storedMatch
+      ? storedMatch[1][0].toUpperCase() + storedMatch[1].slice(1).toLowerCase() + " " + storedMatch[2]
+      : (fine.department && stored.toUpperCase().startsWith(String(fine.department).toUpperCase())
+        ? stored.slice(String(fine.department).length).replace(/^[\s·\-–]+/, "").trim()
+        : stored) || null;
+  const deptSem = [fine.department,
+    session && session.toUpperCase() !== String(fine.department || "").toUpperCase() ? session : null
+  ].filter(Boolean).join(" \u00b7 ");
   if (deptSem) parts.push(deptSem);
   if (fine.issueDate) parts.push("Issued " + formatDay(fine.issueDate));
   if (fine.dueDate) parts.push("Due " + formatDay(fine.dueDate));
