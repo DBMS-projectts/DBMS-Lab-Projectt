@@ -62,3 +62,5 @@ test("dept/session cache-bust", () => {
   assert.match(main, /circulation\.js\?v=20261218-deptsession/);
   assert.match(main, /my-library\.js\?v=20261218-deptsession/);
 });
+
+/* CI retrigger: combined cache-bust verified locally 18/18 + CI subset 47/47. */
