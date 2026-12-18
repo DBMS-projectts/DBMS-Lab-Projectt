@@ -499,7 +499,13 @@ function fineMatches(fine, query) {
 function renderFines() {
   if (allFines == null) return;
   const query = ($("fine-search")?.value || "").trim().toLowerCase();
-  const fines = allFines.filter(fine => fineMatches(fine, query));
+  /* A short pure number that is a real member ID (e.g. 1) means that
+     member exactly, not every student ID containing the digit. */
+  const exactMember = /^\d{1,3}$/.test(query) &&
+    allFines.some(fine => String(fine.memberId) === query);
+  const fines = exactMember
+    ? allFines.filter(fine => String(fine.memberId) === query)
+    : allFines.filter(fine => fineMatches(fine, query));
   const outstanding = fines
     .filter(fine => fine.fine_status !== "PAID" && fine.fine_status !== "WAIVED")
     .reduce((sum, fine) => sum + (Number(fine.balance_due) || 0), 0);

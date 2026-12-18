@@ -11,7 +11,7 @@ const FINES = [
   { fine_id: 2, borrowing_id: 12, memberId: 3, memberName: "Mohammad Alam Nabir",
     memberEmail: "c251010@ugrad.iiuc.ac.bd", studentId: "C251010", title: "Database Systems",
     fine_amount: "25.00", total_paid: "0.00", balance_due: "25.00", fine_status: "UNPAID" },
-  { fine_id: 1, borrowing_id: 11, memberId: 2, memberName: "Rakibul Hasan Rakib",
+  { fine_id: 1, borrowing_id: 11, memberId: 1, memberName: "Rakibul Hasan Rakib",
     memberEmail: "c251040@ugrad.iiuc.ac.bd", studentId: "C251040", title: "Clean Code",
     fine_amount: "12.00", total_paid: "0.00", balance_due: "12.00", fine_status: "UNPAID" }
 ];
@@ -45,6 +45,10 @@ test("member fines: all show by default, search filters, Show all restores", asy
     search.dispatchEvent(new window.Event("input", { bubbles: true }));
   };
 
+  type("C251040");
+  assert.equal(body.querySelectorAll("tr").length, 1, "uppercase student ID filters");
+  assert.match(body.textContent, /Rakibul Hasan Rakib/);
+
   type("c251040");
   assert.equal(body.querySelectorAll("tr").length, 1, "student ID filters");
   assert.match(body.textContent, /Rakibul Hasan Rakib/);
@@ -57,6 +61,14 @@ test("member fines: all show by default, search filters, Show all restores", asy
 
   type("shan");
   assert.equal(body.querySelectorAll("tr").length, 1, "name filters");
+
+  type("c251035@ugrad.iiuc.ac.bd");
+  assert.equal(body.querySelectorAll("tr").length, 1, "email filters");
+  assert.match(body.textContent, /Shaf Noor Ahammad Shan/);
+
+  type("1");
+  assert.equal(body.querySelectorAll("tr").length, 1, "member ID 1 is exact");
+  assert.match(body.textContent, /Rakibul Hasan Rakib/);
 
   document.getElementById("fine-clear-search").click();
   assert.equal(body.querySelectorAll("tr").length, 3, "Show all restores every fine");
