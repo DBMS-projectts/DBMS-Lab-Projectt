@@ -48,7 +48,8 @@ test("member fines: all show by default, search filters, Show all restores", asy
   assert.match(text, /Clean Code/);
   assert.match(text, /Database Systems/);
   assert.match(text, /c251040@ugrad\.iiuc\.ac\.bd/);
-  assert.match(text, /CSE \u00b7 CSE Spring 2025/);
+  assert.match(text, /CSE \u00b7 Spring 2025/);
+  assert.doesNotMatch(text, /CSE \u00b7 CSE/);
   assert.equal(body.querySelectorAll(".fine-dept-sem").length, 3);
   assert.match(text, /12\.00 BDT/);
   assert.match(text, /25\.00 BDT/);
@@ -120,7 +121,7 @@ test("member fines: old-backend rows never show undefined, actions stay compact"
   assert.match(css, /\.fines-table td\.fine-actions \.btn \{[^}]*display: inline-flex[^}]*width: auto/);
   assert.match(css, /\.fines-table td\.fine-money/);
   assert.match(index, /desk-table fines-table/);
-  assert.match(index, /20261218-fines4/);
+  assert.match(index, /20261218-deptsession/);
   assert.match(index, /fine-search-form/);
   assert.match(css, /\.fine-search-form \{[^}]*grid-template-columns: minmax\(220px, 1fr\) auto auto/);
 });
