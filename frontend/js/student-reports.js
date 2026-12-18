@@ -118,6 +118,28 @@ function cachedReports(kind, email = state.me?.email) {
     return Array.isArray(value) ? value : null;
   } catch (_) { return null; }
 }
+/* The server list is authoritative: a successful fetch replaces the
+   cache wholesale (cacheReports above), so a row deleted directly in
+   the DB disappears from UI + cache instead of being merged back in.
+   Bell entries pointing at reports the server no longer returns are
+   purged from the notification cache the same way. Only call this
+   with an unfiltered full list. */
+function purgeNotifyCacheForReports(reports) {
+  if (!state.me?.email) return;
+  const live = new Set(reports.map(report => String(report.id)));
+  try {
+    const key = "limsNotifyCache:" + state.me.email;
+    const cached = JSON.parse(window.localStorage.getItem(key) || "null");
+    if (!Array.isArray(cached)) return;
+    const kept = cached.filter(item => {
+      const match = /^(?:rep|myreport)-(-?\d+)(?:-|$)/.exec(item?.id || "");
+      return !match || live.has(match[1]);
+    });
+    if (kept.length !== cached.length) {
+      window.localStorage.setItem(key, JSON.stringify(kept));
+    }
+  } catch (_) { /* storage unavailable */ }
+}
 /* Paint cached rows (or skeleton) synchronously at init, before
    /auth/me resolves: waiting for auth:changed left the Problem
    Report content blank for the whole cold-start (>100s observed). */
@@ -131,8 +153,10 @@ export function paintCachedReports() {
   if (my) renderMyReports(my);
   else skeletonRows("my-reports-body", 5);
   const admin = cachedReports("admin", email);
-  if (admin) renderStudentReports(admin, "");
-  else skeletonRows("student-reports-body", 8);
+  if (admin) {
+    renderStudentReports(admin, "");
+    setText($("student-reports-message"), "Updating…");
+  } else skeletonRows("student-reports-body", 8);
 }
 function skeletonRows(bodyId, columns) {
   const body = $(bodyId);
@@ -168,17 +192,38 @@ function renderMyReports(reports) {
     body.closest(".table-scroll")?.removeAttribute("aria-busy");
 }
 
-export async function refreshMyReports() {
-  if (!state.me || isStaff()) return;
+let myReportsInFlight = null;
+
+export function refreshMyReports() {
+  if (!state.me || isStaff()) return Promise.resolve();
+  /* Dedupe concurrent refreshes (route-first + idle refreshAll, auth
+     change): duplicate fetches raced on a cold backend and a
+     successful response could be discarded in favour of a later
+     failing one, leaving deleted rows painted from cache. */
+  if (myReportsInFlight) return myReportsInFlight;
+  myReportsInFlight = loadMyReports()
+    .finally(() => { myReportsInFlight = null; });
+  return myReportsInFlight;
+}
+
+async function loadMyReports() {
   const cached = cachedReports("my");
   if (cached) renderMyReports(cached);
   else skeletonRows("my-reports-body", 5);
   try {
     const reports = await api("/reports/student/my", { timeoutMs: 60000 });
+    /* Server list replaces cache + UI wholesale: rows absent from
+       the server (deleted) must not survive from cache. */
     cacheReports("my", reports);
+    purgeNotifyCacheForReports(reports);
     renderMyReports(reports);
   } catch (error) {
-    if (cached) return;
+    if (cached) {
+      setText($("student-report-message"),
+        "Showing saved problem reports — could not update yet: "
+        + error.message);
+      return;
+    }
     setText($("student-report-message"),
       "Could not load your problem reports: " + error.message
       + " If this keeps happening, the library team may need to finish "
@@ -204,13 +249,35 @@ function subjectCell(report) {
 }
 
 let studentReportsSeq = 0;
+let studentReportsInFlight = null;
 
-export async function refreshStudentReports() {
-  if (!state.me || !isStaff()) return;
-  const seq = ++studentReportsSeq;
+export function refreshStudentReports() {
+  if (!state.me || !isStaff()) return Promise.resolve();
   const filter = $("student-reports-filter").value;
   const category = $("student-reports-category")?.value || "";
   const q = $("student-reports-search")?.value.trim() || "";
+  const key = filter + "|" + category + "|" + q;
+  /* Dedupe identical concurrent refreshes: refreshAll fires this
+     route-first and again on idle; the seq guard then discarded the
+     first (successful) response, and if the duplicate fetch failed
+     or timed out on a cold backend the stale cached rows — including
+     reports already deleted in the DB — stayed painted. Sharing one
+     in-flight fetch makes the first success authoritative. */
+  if (studentReportsInFlight?.key === key) {
+    return studentReportsInFlight.promise;
+  }
+  const promise = loadStudentReports(filter, category, q)
+    .finally(() => {
+      if (studentReportsInFlight?.promise === promise) {
+        studentReportsInFlight = null;
+      }
+    });
+  studentReportsInFlight = { key, promise };
+  return promise;
+}
+
+async function loadStudentReports(filter, category, q) {
+  const seq = ++studentReportsSeq;
   /* Show loading immediately and drop stale responses: filters used
      to leave old rows up with no indicator while requests raced. */
   /* Instant paint on refresh: last known rows, or skeleton rows —
@@ -228,14 +295,26 @@ export async function refreshStudentReports() {
     const all = await api("/reports/student"
       + (params.size ? "?" + params : ""), { timeoutMs: 60000 });
     if (seq !== studentReportsSeq) return;
-    if (!category && !q) cacheReports("admin", all);
+    /* Server list is authoritative and replaces cache + UI
+       wholesale (no merge): a report deleted in the DB is absent
+       here, so it disappears instead of surviving from cache. */
+    if (!category && !q) {
+      cacheReports("admin", all);
+      purgeNotifyCacheForReports(all);
+    }
     renderStudentReports(all, filter);
     setText($("student-reports-message"), "");
   } catch (error) {
     if (seq !== studentReportsSeq) return;
     $("student-reports-body")?.closest(".table-scroll")
       ?.removeAttribute("aria-busy");
-    if (!cachedAll) { $("student-reports-body")?.replaceChildren();
+    if (cachedAll) {
+      /* Keep cached rows only until a fetch succeeds, and say so —
+         silently keeping them looked like deleted reports returning. */
+      setText($("student-reports-message"),
+        "Showing saved problem reports — could not update yet: "
+        + error.message);
+    } else { $("student-reports-body")?.replaceChildren();
       setText($("student-reports-message"), "Could not load problem reports: " + error.message); }
   }
 }

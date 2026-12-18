@@ -33,7 +33,7 @@ test("hero/stats lighter fresh colour per theme, text stays bright", () => {
 });
 
 test("desktop container stays centred, catalogue not stretched", () => {
-  assert.match(css, /\.container \{ max-width: var\(--content-width, 1200px\); margin-inline: auto/);
+  assert.match(css, /\.container \{\s*width: min\(var\(--content-width, 1200px\), 100%\);\s*max-width: var\(--content-width, 1200px\);\s*margin-inline: auto/);
   assert.doesNotMatch(css, /\.container,[^{]*\{ max-width: 100%/);
   assert.match(css, /@media \(min-width: 641px\)[\s\S]*?minmax\(248px, 1fr\)/);
 });

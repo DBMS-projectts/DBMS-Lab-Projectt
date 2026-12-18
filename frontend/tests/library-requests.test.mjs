@@ -98,5 +98,8 @@ test("decide shows success/failure toast, rejected row cannot silently stay Wait
   // in this module), and a 409 already-decided also refreshes.
   assert.match(js, /await refreshRequestManagement\(\);\s*await selectAdminRequest\(updated\)/);
   assert.match(js, /error\.status === 409/);
-  assert.doesNotMatch(js, /localStorage|sessionStorage/);
+  // No cached request rows in this module; localStorage is only the
+  // bell-cache purge for a deleted request (#236).
+  assert.doesNotMatch(js, /sessionStorage/);
+  assert.match(js, /limsNotifyCache:/);
 });

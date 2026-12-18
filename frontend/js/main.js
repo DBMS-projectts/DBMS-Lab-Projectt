@@ -3,9 +3,9 @@
 import { initAiChat } from "./ai-chat.js";
 import { initAuth } from "./auth.js?v=20261217-refresh2";
 import { initBookAdmin, refreshBookAdmin } from "./book-admin.js?v=20261217-dataadd";
-import { initCatalogue, loadBooks, resetCatalogueSearch } from "./catalogue.js?v=20261217-dataadd";
+import { initCatalogue, loadBooks, resetCatalogueSearch } from "./catalogue.js?v=20261218-advancedsearch";
 import { initCirculation, refreshCirculation } from "./circulation.js?v=20261218-deptsession";
-import { initLibraryRequests, refreshLibraryRequestViews, resetLibraryRequestViews } from "./library-requests.js?v=20261218-bookreject";
+import { initLibraryRequests, refreshLibraryRequestViews, resetLibraryRequestViews } from "./library-requests.js?v=20261218-bookdelete";
 import { state } from "./state.js";
 import { initMyLibrary, refreshMyLibrary } from "./my-library.js?v=20261218-deptsession";
 import { refreshDashboard } from "./dashboard.js";
@@ -13,7 +13,7 @@ import { on } from "./events.js";
 import { initPatron, refreshPatron } from "./patron/index.js?v=20261217-dataadd";
 import { initProfile } from "./profile.js";
 import { initRouter } from "./router.js";
-import { initStudentReports, refreshStudentReportViews } from "./student-reports.js?v=20261218-reportdelete";
+import { initStudentReports, refreshStudentReportViews } from "./student-reports.js?v=20261218-reportdelete-stalecache";
 import { $ } from "./ui.js";
 
 
