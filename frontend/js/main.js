@@ -1,7 +1,7 @@
 /* Entry point: wire modules together. Pages never import each other; they react
    to "auth:changed" and "catalogue:reload" events. */
 import { initAiChat } from "./ai-chat.js";
-import { initAuth } from "./auth.js?v=20261218-loginpersist";
+import { initAuth } from "./auth.js?v=20261218-avatarpersist";
 import { initBookAdmin, refreshBookAdmin } from "./book-admin.js?v=20261217-dataadd";
 import { initCatalogue, loadBooks, resetCatalogueSearch } from "./catalogue.js?v=20261218-bookdelete-copydetailfast";
 import { initCirculation, refreshCirculation } from "./circulation.js?v=20261218-refreshparallel";
@@ -11,7 +11,7 @@ import { initMyLibrary, refreshMyLibrary } from "./my-library.js?v=20261218-refr
 import { refreshDashboard } from "./dashboard.js?v=20261218-refreshparallel";
 import { on } from "./events.js";
 import { initPatron, refreshPatron } from "./patron/index.js?v=20261217-dataadd";
-import { initProfile } from "./profile.js";
+import { initProfile } from "./profile.js?v=20261218-avatarpersist";
 import { initRouter } from "./router.js";
 import { initStudentReports, refreshStudentReportViews } from "./student-reports.js?v=20261218-loginpersist-stalecache-reportdelete";
 import { $ } from "./ui.js";

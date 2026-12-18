@@ -1,6 +1,7 @@
 /* Profile page: editable account details, persistent profile photo,
    and library activity summary. */
 import { api } from "./api.js?v=20261218-refreshswr";
+import { cacheMe } from "./auth.js?v=20261218-avatarpersist";
 import { emit, on } from "./events.js";
 import { state } from "./state.js";
 import { $, setText, showToast } from "./ui.js";
@@ -249,6 +250,9 @@ export function initProfile() {
         })
       });
       state.me = updated;
+      /* Persist the saved avatar in the cached user too, or the next
+         refresh restores a photo-less cached profile. */
+      cacheMe(updated);
       pendingAvatar = undefined;
       renderAvatars();
       setText(message, successMessage);
@@ -311,6 +315,7 @@ export function initProfile() {
         })
       });
       state.me = updated;
+      cacheMe(updated);
       pendingAvatar = undefined;
       renderAvatars();
       emit("auth:changed");

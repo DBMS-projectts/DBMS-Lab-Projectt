@@ -92,6 +92,6 @@ test("auth-restore reads localStorage first, migrates legacy, no guest flash", (
 test("cache-bust so returning browsers get the fix", () => {
   assert.match(index, /auth-restore\.js\?v=20261218-loginpersist/);
   assert.match(index, /main\.js\?v=20261218-[a-z-]*refreshswr/);
-  assert.match(mainJs, /auth\.js\?v=20261218-loginpersist/);
+  assert.match(mainJs, /auth\.js\?v=20261218-avatarpersist/);
   assert.match(authJs, /api\.js\?v=20261218-refreshswr/);
 });
