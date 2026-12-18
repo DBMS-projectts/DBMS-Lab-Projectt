@@ -146,8 +146,8 @@ function purgeNotifyCacheForReports(reports) {
 export function paintCachedReports() {
   let email = state.me?.email;
   if (!email) {
-    try { email = JSON.parse(window.sessionStorage.getItem("limsMe")
-      || "null")?.email; } catch (_) {}
+    try { email = JSON.parse(window.localStorage.getItem("limsMe")
+      || window.sessionStorage.getItem("limsMe") || "null")?.email; } catch (_) {}
   }
   const my = cachedReports("my", email);
   if (my) renderMyReports(my);

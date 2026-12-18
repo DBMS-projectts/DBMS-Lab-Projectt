@@ -1,7 +1,7 @@
 /* Entry point: wire modules together. Pages never import each other; they react
    to "auth:changed" and "catalogue:reload" events. */
 import { initAiChat } from "./ai-chat.js";
-import { initAuth } from "./auth.js?v=20261217-refresh2";
+import { initAuth } from "./auth.js?v=20261218-loginpersist";
 import { initBookAdmin, refreshBookAdmin } from "./book-admin.js?v=20261217-dataadd";
 import { initCatalogue, loadBooks, resetCatalogueSearch } from "./catalogue.js?v=20261218-advancedsearch";
 import { initCirculation, refreshCirculation } from "./circulation.js?v=20261218-deptsession";
