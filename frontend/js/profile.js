@@ -73,7 +73,14 @@ function fillForm() {
   const duplicateType = !memberType || memberType.toUpperCase() === role.toUpperCase();
   if (typeBadge) typeBadge.hidden = duplicateType;
   setText(typeBadge, duplicateType ? "" : memberType);
-  setText($("profile-status"), me.membershipStatus || "—");
+  /* Admin/staff accounts may have no member record, so membershipStatus
+     is null — hide the status badge instead of showing a dash. Members
+     keep their real status (ACTIVE, SUSPENDED, ...). */
+  const statusBadge = $("profile-status");
+  const membershipStatus = (me.membershipStatus || "").trim();
+  const hasStatus = membershipStatus !== "" && membershipStatus !== "—" && membershipStatus !== "-";
+  if (statusBadge) statusBadge.hidden = !hasStatus;
+  setText(statusBadge, hasStatus ? membershipStatus : "");
   renderAvatars();
 }
 
