@@ -7,17 +7,17 @@ import { setupDom, waitFor, fillAndSubmitLogin, openSignIn, staffRoutes } from "
 
 const FINES = [
   { fine_id: 3, borrowing_id: 13, memberId: 4, memberName: "Shaf Noor Ahammad Shan",
-    memberEmail: "c251035@ugrad.iiuc.ac.bd", studentId: "C251035", title: "LaTeX Guide",
+    memberEmail: "c251035@ugrad.iiuc.ac.bd", studentId: "C251035", departmentCode: "CSE", semester: "CSE Spring 2025", title: "LaTeX Guide",
     issueDate: "2026-11-13", dueDate: "2026-11-28", returnDate: "2026-12-06",
     lateDays: 8, finePerDay: "1.00",
     fine_amount: "8.00", total_paid: "0.00", balance_due: "8.00", fine_status: "UNPAID" },
   { fine_id: 2, borrowing_id: 12, memberId: 3, memberName: "Mohammad Alam Nabir",
-    memberEmail: "c251010@ugrad.iiuc.ac.bd", studentId: "C251010", title: "Database Systems",
+    memberEmail: "c251010@ugrad.iiuc.ac.bd", studentId: "C251010", departmentCode: "CSE", semester: "CSE Spring 2025", title: "Database Systems",
     issueDate: "2026-10-24", dueDate: "2026-11-08", returnDate: "2026-12-03",
     lateDays: 25, finePerDay: "1.00",
     fine_amount: "25.00", total_paid: "0.00", balance_due: "25.00", fine_status: "UNPAID" },
   { fine_id: 1, borrowing_id: 11, memberId: 1, memberName: "Rakibul Hasan Rakib",
-    memberEmail: "c251040@ugrad.iiuc.ac.bd", studentId: "C251040", title: "Clean Code",
+    memberEmail: "c251040@ugrad.iiuc.ac.bd", studentId: "C251040", departmentCode: "CSE", semester: "CSE Spring 2025", title: "Clean Code",
     issueDate: "2026-11-08", dueDate: "2026-11-23", returnDate: "2026-12-05",
     lateDays: 12, finePerDay: "1.00",
     fine_amount: "12.00", total_paid: "0.00", balance_due: "12.00", fine_status: "UNPAID" }
@@ -48,6 +48,8 @@ test("member fines: all show by default, search filters, Show all restores", asy
   assert.match(text, /Clean Code/);
   assert.match(text, /Database Systems/);
   assert.match(text, /c251040@ugrad\.iiuc\.ac\.bd/);
+  assert.match(text, /CSE \u00b7 CSE Spring 2025/);
+  assert.equal(body.querySelectorAll(".fine-dept-sem").length, 3);
   assert.match(text, /12\.00 BDT/);
   assert.match(text, /25\.00 BDT/);
   assert.doesNotMatch(text, /undefined/);
@@ -118,7 +120,9 @@ test("member fines: old-backend rows never show undefined, actions stay compact"
   assert.match(css, /\.fines-table td\.fine-actions \.btn \{[^}]*display: inline-flex[^}]*width: auto/);
   assert.match(css, /\.fines-table td\.fine-money/);
   assert.match(index, /desk-table fines-table/);
-  assert.match(index, /20261218-fines3/);
+  assert.match(index, /20261218-fines4/);
+  assert.match(index, /fine-search-form/);
+  assert.match(css, /\.fine-search-form \{[^}]*grid-template-columns: minmax\(220px, 1fr\) auto auto/);
 });
 
 test("my fines: student panel shows the same fine detail line", () => {
@@ -128,5 +132,7 @@ test("my fines: student panel shows the same fine detail line", () => {
   assert.match(myLibrary, /days late/);
   assert.match(myLibrary, /BDT\/day/);
   assert.match(myLibrary, /fine-detail/);
+  assert.match(myLibrary, /department/);
+  assert.match(myLibrary, /semester/);
   assert.match(index, /fines-table my-fines-table/);
 });

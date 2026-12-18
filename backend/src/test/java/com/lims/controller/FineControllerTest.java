@@ -122,6 +122,11 @@ class FineControllerTest {
         assertTrue(sql.getValue().contains("br.return_date AS returnDate"));
         assertTrue(sql.getValue().contains("AS lateDays"));
         assertTrue(sql.getValue().contains("mt.fine_per_day AS finePerDay"));
+        // Department + semester details for the evaluation demo.
+        assertTrue(sql.getValue().contains("AS departmentCode"));
+        assertTrue(sql.getValue().contains("d.department_name AS departmentName"));
+        assertTrue(sql.getValue().contains("AS semester"));
+        assertTrue(sql.getValue().contains("LEFT JOIN departments d"));
     }
 
     @Test

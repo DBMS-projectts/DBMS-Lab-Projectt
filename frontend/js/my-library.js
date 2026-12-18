@@ -140,7 +140,10 @@ function normaliseFines(payload) {
     dueDate: fine.dueDate ?? fine.due_date,
     returnDate: fine.returnDate ?? fine.return_date,
     lateDays: fine.lateDays ?? fine.late_days,
-    finePerDay: fine.finePerDay ?? fine.fine_per_day
+    finePerDay: fine.finePerDay ?? fine.fine_per_day,
+    department: fine.departmentCode ?? fine.department_code ??
+      fine.departmentName ?? fine.department_name,
+    semester: fine.semester ?? fine.batch
   }));
   const unpaidTotal = fines
     .filter(fine => fine.status === "UNPAID" || fine.status === "PARTIALLY_PAID")
@@ -157,8 +160,11 @@ function fineMoney(value) {
 /* "Issued 08 Nov 2026 · Due 23 Nov 2026 · Returned 05 Dec 2026 ·
    12 days late × 1.00 BDT/day = 12.00 BDT" for the member's own fine. */
 function fineDetailLine(fine) {
-  if (!fine.issueDate && !fine.dueDate && fine.lateDays == null) return null;
+  if (!fine.issueDate && !fine.dueDate && fine.lateDays == null &&
+      !fine.department && !fine.semester) return null;
   const parts = [];
+  const deptSem = [fine.department, fine.semester].filter(Boolean).join(" \u00b7 ");
+  if (deptSem) parts.push(deptSem);
   if (fine.issueDate) parts.push("Issued " + formatDay(fine.issueDate));
   if (fine.dueDate) parts.push("Due " + formatDay(fine.dueDate));
   parts.push(fine.returnDate
