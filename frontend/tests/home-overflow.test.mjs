@@ -24,6 +24,14 @@ test("home overflow: hero copy/search and grids can shrink", () => {
   assert.doesNotMatch(css, /\.home-stats\s*\{[^}]*grid-template-columns:\s*repeat\(4, 1fr\)/);
 });
 
+test("stats bar sits below hero, no overlap (marked screenshot)", () => {
+  // home.css margin:-30px pulled stats over the hero bottom edge;
+  // mobile-fix (loaded after home.css) must override with a positive
+  // top margin and zero inline margin at every width.
+  assert.match(css, /\.home-stats\s*\{[^}]*margin:\s*18px 0 0/);
+  assert.doesNotMatch(css, /\.home-stats\s*\{[^}]*margin:[^;}]*-\d/);
+});
+
 test("home overflow: cache-bust so laptops get the fix", () => {
-  assert.match(index, /mobile-fix\.css\?v=20261218-overflow/);
+  assert.match(index, /mobile-fix\.css\?v=20261218-overflow2/);
 });

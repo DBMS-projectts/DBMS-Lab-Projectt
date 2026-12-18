@@ -26,7 +26,12 @@ img, video, svg { max-width: 100%; }
 }
 .hero > .hero-copy { width: 100%; max-width: min(660px, 100%); min-width: 0; }
 .hero .hero-search { width: 100%; max-width: min(640px, 100%); min-width: 0; box-sizing: border-box; }
-.home-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* Stats bar sits BELOW the hero (Rakib marked screenshot
+   2026-12-18): home.css pulled it up with margin:-30px 28px 0 so it
+   overlapped the hero bottom corners. Positive top margin = clean
+   gap under the hero; margin-inline:0 keeps it aligned with the
+   hero/container width instead of inset/overflowing. */
+.home-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 18px 0 0; }
 .home-stat { min-width: 0; }
 .service-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .quote-band { grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); }
