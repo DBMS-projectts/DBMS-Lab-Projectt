@@ -36,7 +36,9 @@
    photo. Child selectors below win that specificity fight. */
 .hero{width:100%;justify-content:flex-start}
 .hero>.hero-slides{position:absolute;inset:0;flex:none;z-index:-2}
-.hero>.hero-dots{position:absolute;right:22px;bottom:18px;flex:none;z-index:3}
+/* Dots must sit above every hero overlay and the stats bar (z 4),
+   which used to overlap the hero bottom strip and swallow dot clicks. */
+.hero>.hero-dots{position:absolute;right:22px;bottom:18px;flex:none;z-index:6;pointer-events:auto}
 .hero>.mm-particles{position:absolute;inset:0;flex:none}
 .hero>.hero-copy{flex:1 1 auto;width:100%;max-width:660px;min-width:0}
 .hero>.hero-slides .hero-photo{translate:none}
@@ -98,3 +100,9 @@
 @media (prefers-reduced-motion:reduce){
   .hero h1 span{animation:none;background-position:50% 0}
 }
+
+/* Bigger invisible hit area: the visible dot is 10px, too small to
+   click/tap reliably. overflow visible beats the all-button
+   overflow:hidden in motion.css, which would clip the hit area. */
+.hero .hero-dot{position:relative;overflow:visible;pointer-events:auto}
+.hero .hero-dot::after{content:"";position:absolute;inset:-11px -7px;border-radius:999px}

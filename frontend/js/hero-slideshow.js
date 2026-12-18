@@ -39,7 +39,8 @@
     var b = document.createElement('button');
     b.type = 'button';
     b.className = 'hero-dot' + (i === 0 ? ' is-active' : '');
-    b.setAttribute('aria-label', 'Show library photo ' + (i + 1));
+    b.setAttribute('aria-label', 'Show slide ' + (i + 1));
+    if (i === 0) b.setAttribute('aria-current', 'true');
     b.addEventListener('click', function () { go(i); restart(); });
     dotsBox.appendChild(b);
     return b;
@@ -50,6 +51,7 @@
   function go(i) {
     slides[index].classList.remove('is-active');
     dots[index].classList.remove('is-active');
+    dots[index].removeAttribute('aria-current');
     index = i;
     var img = slides[index];
     if (img.dataset.src) { img.src = img.dataset.src; delete img.dataset.src; }
@@ -57,6 +59,7 @@
     img.classList.remove('is-active'); void img.offsetWidth;
     img.classList.add('is-active');
     dots[index].classList.add('is-active');
+    dots[index].setAttribute('aria-current', 'true');
   }
   function tick() { if (!paused && !document.hidden) go((index + 1) % slides.length); }
   function restart() {
