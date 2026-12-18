@@ -13,7 +13,7 @@ import { on } from "./events.js";
 import { initPatron, refreshPatron } from "./patron/index.js?v=20261217-dataadd";
 import { initProfile } from "./profile.js";
 import { initRouter } from "./router.js";
-import { initStudentReports, refreshStudentReportViews } from "./student-reports.js?v=20261218-reportdelete-stalecache";
+import { initStudentReports, refreshStudentReportViews } from "./student-reports.js?v=20261218-loginpersist-stalecache";
 import { $ } from "./ui.js";
 
 
