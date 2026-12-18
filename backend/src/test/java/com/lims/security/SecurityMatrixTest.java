@@ -10,6 +10,7 @@ import com.lims.controller.PublicCatalogController;
 import com.lims.service.AiService;
 import com.lims.service.BookService;
 import com.lims.service.FineService;
+import com.lims.service.PublicCatalogCache;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -28,6 +29,7 @@ import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -44,6 +46,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class SecurityMatrixTest {
     @Autowired private MockMvc mvc;
     @MockBean private BookService bookService;
+    @MockBean private PublicCatalogCache publicCatalogCache;
     @MockBean private JdbcTemplate jdbc;
     @MockBean private FineService fineService;
     @MockBean private AiService aiService;
@@ -133,6 +136,22 @@ class SecurityMatrixTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"isbn\":\"x\",\"title\":\"t\",\"categoryId\":1}"))
             .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/books/1"))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void guestCannotDeleteBooks() throws Exception {
+        mvc.perform(delete("/api/books/1"))
+            .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser(username = "librarian@lims.local", roles = "LIBRARIAN")
+    void librarianCanDeleteBooks() throws Exception {
+        mvc.perform(delete("/api/books/1"))
+            .andExpect(status().isNoContent());
+        Mockito.verify(bookService).delete(1L);
     }
 
     // ---- staff --------------------------------------------------------------

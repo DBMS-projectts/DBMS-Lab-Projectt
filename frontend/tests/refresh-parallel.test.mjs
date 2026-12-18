@@ -10,7 +10,7 @@ test("visible admin routes refresh first, not after idle callback", () => {
   assert.match(main, /#\/members[\s\S]*?refreshPatron\(\)/);
   assert.match(main, /#\/fines[\s\S]*?refreshCirculation\(\), refreshMyLibrary\(\)/);
   assert.match(main, /main\.js|refreshparallel/);
-  assert.match(read("index.html"), /main\.js\?v=20261218-refreshswr/);
+  assert.match(read("index.html"), /main\.js\?v=20261218-[a-z-]*refreshswr/);
 });
 
 test("circulation desk fetches start together, tracking reuses rows", () => {

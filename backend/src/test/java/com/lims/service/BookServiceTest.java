@@ -26,6 +26,8 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -36,6 +38,7 @@ class BookServiceTest {
     @Mock private AuthorRepository authors;
     @Mock private BookCopyRepository copies;
     @Mock private JdbcTemplate jdbc;
+    @Mock private PublicCatalogCache publicCache;
 
     @InjectMocks private BookService service;
 
@@ -171,5 +174,60 @@ class BookServiceTest {
         BookResponse response = service.findAll("algo").get(0);
         assertEquals(3, response.totalCopies());
         assertEquals(1, response.availableCopies());
+    }
+
+    private Book sampleBook() {
+        Book book = new Book();
+        book.setId(1L);
+        book.setIsbn("9780000000001");
+        book.setTitle("Introduction to Computer Science");
+        book.setCategory(category);
+        book.setAuthors(java.util.Set.of());
+        return book;
+    }
+
+    @Test
+    void deleteBookWithCopiesAndNoHistoryDeletesCopiesAuthorsAndBook() {
+        // Regression 2026-12-18: the Sample Author duplicate has two
+        // copies (ACC-0001/ACC-0002) and no history. Deleting only the
+        // books row hit the book_copies FK and the card stayed.
+        when(books.findById(1L)).thenReturn(Optional.of(sampleBook()));
+        when(jdbc.queryForMap(anyString(), eq(1L), eq(1L), eq(1L)))
+            .thenReturn(java.util.Map.of(
+                "borrowings", 0L, "reservations", 0L, "borrow_requests", 0L));
+
+        service.delete(1L);
+
+        var order = inOrder(jdbc);
+        order.verify(jdbc).update("DELETE FROM book_authors WHERE book_id = ?", 1L);
+        order.verify(jdbc).update("DELETE FROM book_copies WHERE book_id = ?", 1L);
+        order.verify(jdbc).update("DELETE FROM books WHERE book_id = ?", 1L);
+        verify(publicCache).invalidate();
+    }
+
+    @Test
+    void deleteBookWithHistoryIsRefusedNamingTheBlockers() {
+        when(books.findById(1L)).thenReturn(Optional.of(sampleBook()));
+        when(jdbc.queryForMap(anyString(), eq(1L), eq(1L), eq(1L)))
+            .thenReturn(java.util.Map.of(
+                "borrowings", 2L, "reservations", 1L, "borrow_requests", 0L));
+
+        ResponseStatusException exception = assertThrows(
+            ResponseStatusException.class, () -> service.delete(1L));
+
+        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
+        assertTrue(exception.getReason().contains("2 borrowing record(s)"));
+        assertTrue(exception.getReason().contains("1 reservation(s)"));
+        assertTrue(exception.getReason().contains("9780000000001"));
+        verify(jdbc, never()).update(anyString(), eq(1L));
+        verify(publicCache, never()).invalidate();
+    }
+
+    @Test
+    void deleteUnknownBookIs404() {
+        when(books.findById(99L)).thenReturn(Optional.empty());
+        ResponseStatusException exception = assertThrows(
+            ResponseStatusException.class, () -> service.delete(99L));
+        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
     }
 }

@@ -638,7 +638,7 @@ function bookCard(book) {
   if (isStaff()) {
     const remove = el("button", "btn btn-danger", "Delete");
     remove.type = "button";
-    remove.addEventListener("click", () => deleteBook(book));
+    remove.addEventListener("click", () => deleteBook(book, remove));
     card.append(remove);
   }
   return card;
@@ -993,12 +993,32 @@ async function reserveBook(book, button) {
   });
 }
 
-async function deleteBook(book) {
-  if (!await confirmAction("Delete \"" + (book.title || "this book")
-    + "\"? Books with copies or borrowing history cannot be deleted.")) return;
+async function deleteBook(book, button) {
+  const copies = Number(book.totalCopies) || 0;
+  if (!await confirmAction("Permanently delete \"" + (book.title || "this book")
+    + "\" (ISBN " + (book.isbn || "not available") + ")? "
+    + (copies > 0
+      ? "Its " + copies + (copies === 1 ? " copy" : " copies")
+        + " will also be deleted. "
+      : "")
+    + "This cannot be undone. Books with borrowing, reservation or "
+    + "borrow-request history cannot be deleted.")) return;
+  const deleted = await withBusy(button, "Deleting\u2026", async () => {
+    try {
+      await api("/books/" + encodeURIComponent(book.id), { method: "DELETE" });
+      return true;
+    } catch (error) {
+      /* Toast, not only the page message line: that line sits above
+         the catalogue, off-screen from the card staff clicked, so a
+         refused delete looked like the button did nothing. */
+      showToast("Delete failed: " + error.message);
+      setText($("message"), "Delete failed: " + error.message);
+      return false;
+    }
+  });
+  if (!deleted) return;
   try {
-    await api("/books/" + encodeURIComponent(book.id), { method: "DELETE" });
-    showToast("Book deleted.");
+    showToast("Deleted \"" + (book.title || "book") + "\".");
     /* Drop the card + counts immediately and clear saved catalogue/
        stats, otherwise the deleted book and old totals came back
        from the cold-start cache. */
@@ -1013,7 +1033,7 @@ async function deleteBook(book) {
     renderBooks();
     renderHeroStats();
     await loadBooks();
-  } catch (error) { setText($("message"), "Delete failed: " + error.message); }
+  } catch (_) { /* card already removed; reload is best-effort */ }
 }
 
 /* Logout: don't carry the previous session's search/filter into the next. */
