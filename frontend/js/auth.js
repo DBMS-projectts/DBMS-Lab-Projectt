@@ -129,9 +129,24 @@ function setRegisterStep(step) {
 }
 
 const ME_CACHE_KEY = "limsMe";
-function cacheMe(me) {
-  try { window.localStorage.setItem(ME_CACHE_KEY, JSON.stringify(
-    { fullName: me.fullName, email: me.email, role: me.role })); } catch (_) {}
+/* Cache the profile fields the header/profile paint from, avatar
+   included: caching only name/email/role made the profile photo
+   vanish on refresh, because the restored cached user replaced the
+   full /auth/me profile. Avatar is a small resized JPEG data URL
+   (<550 KB); if storage quota rejects it, fall back to no avatar. */
+export function cacheMe(me) {
+  const cached = {
+    fullName: me.fullName, email: me.email, role: me.role,
+    phone: me.phone || null, semester: me.semester || null,
+    address: me.address || null, memberType: me.memberType || null,
+    membershipStatus: me.membershipStatus || null,
+    avatarData: me.avatarData || null
+  };
+  try { window.localStorage.setItem(ME_CACHE_KEY, JSON.stringify(cached)); }
+  catch (_) {
+    try { window.localStorage.setItem(ME_CACHE_KEY, JSON.stringify(
+      { ...cached, avatarData: null })); } catch (_) {}
+  }
   try { window.sessionStorage.removeItem(ME_CACHE_KEY); } catch (_) {}
 }
 function cachedMe() {
@@ -659,15 +674,25 @@ export async function initAuth() {
          error keep the cached session and retry in background; only
          a real 401 ends the session. */
       const me = await api("/auth/me", { timeoutMs: 20000 });
+      /* Compare avatar/profile fields too: an older cache without
+         avatarData must not keep the restored user photo-less when
+         /auth/me returned the saved photo from the database. */
       if (!cached || cached.email !== me.email || cached.role !== me.role
-          || cached.fullName !== me.fullName) showLoggedIn(me);
+          || cached.fullName !== me.fullName
+          || (cached.avatarData || null) !== (me.avatarData || null)
+          || (cached.phone || null) !== (me.phone || null)
+          || (cached.semester || null) !== (me.semester || null)
+          || (cached.address || null) !== (me.address || null)) showLoggedIn(me);
+      else { state.me = me; cacheMe(me); }
       return;
     } catch (error) {
       if (error?.status === 401) { clearToken(); }
       else if (cached?.email) {
         setTimeout(() => api("/auth/me", { timeoutMs: 60000 })
           .then(me => { if (me.email !== cached.email
-              || me.role !== cached.role) showLoggedIn(me); })
+              || me.role !== cached.role
+              || (me.avatarData || null) !== (cached.avatarData || null)) showLoggedIn(me);
+              else { state.me = me; cacheMe(me); } })
           .catch(() => {}), 5000);
         return;
       } else { clearToken(); }
