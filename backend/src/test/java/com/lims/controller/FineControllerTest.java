@@ -3,6 +3,7 @@ package com.lims.controller;
 import com.lims.service.FineService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
@@ -19,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -92,5 +94,36 @@ class FineControllerTest {
         assertEquals("PAID", result.get("status"));
         verify(jdbc).update("CALL sp_record_fine_payment(?, ?, ?, ?)",
             7L, new BigDecimal("3.00"), "CASH", 5L);
+    }
+
+    @Test
+    void fineBalancesAreEnrichedWithMemberAndBookAndAcceptSearch() {
+        when(jdbc.queryForList(anyString(), eq("c251040"), eq("c251040"),
+                eq("%c251040%"), eq("%c251040%"), eq("%c251040%"), eq("%c251040%")))
+            .thenReturn(List.of(Map.of("fine_id", 1L, "memberName", "Rakibul Hasan Rakib",
+                "studentId", "C251040", "title", "Clean Code")));
+
+        List<Map<String, Object>> result = controller().getFineBalances(" c251040 ");
+
+        assertEquals(1, result.size());
+        assertEquals("C251040", result.get(0).get("studentId"));
+        ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
+        verify(jdbc).queryForList(sql.capture(), eq("c251040"), eq("c251040"),
+            eq("%c251040%"), eq("%c251040%"), eq("%c251040%"), eq("%c251040%"));
+        // Original balance columns stay; member/book fields are additive.
+        assertTrue(sql.getValue().contains("fb.fine_amount"));
+        assertTrue(sql.getValue().contains("fb.balance_due"));
+        assertTrue(sql.getValue().contains("u.full_name AS memberName"));
+        assertTrue(sql.getValue().contains("AS studentId"));
+        assertTrue(sql.getValue().contains("b.title AS title"));
+    }
+
+    @Test
+    void fineBalancesWithoutSearchReturnEveryFine() {
+        when(jdbc.queryForList(anyString(), eq(""), eq(""),
+                eq("%%"), eq("%%"), eq("%%"), eq("%%")))
+            .thenReturn(List.of());
+
+        assertTrue(controller().getFineBalances(null).isEmpty());
     }
 }

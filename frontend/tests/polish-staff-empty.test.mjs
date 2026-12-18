@@ -25,12 +25,14 @@ test("polish: staff panels with empty data show one-line messages instead of emp
 
   // Circulation desk: no active loans -> message only, no empty table.
   await waitFor(() => document.getElementById("desk-loans-empty").hidden === false, "desk loans empty message");
-  assert.equal(document.getElementById("desk-loans-empty").textContent, "No active loans.");
+  assert.equal(document.getElementById("desk-loans-empty").textContent, "No active loans. Issued books will appear here.");
   assert.equal(wrapOf(document, "desk-loans-body").hidden, true, "desk loans table hides when empty");
 
-  // Un-queried panels start with a prompt line and no table.
-  assert.equal(document.getElementById("desk-fines-empty").hidden, false, "desk fines prompt shows before lookup");
-  assert.equal(wrapOf(document, "desk-fines-body").hidden, true, "desk fines table hidden before lookup");
+  // Member fines auto-loads every fine; with none, one empty line only.
+  await waitFor(() => document.getElementById("desk-fines-empty").textContent.includes("No fines yet."),
+    "desk fines empty message after auto-load");
+  assert.equal(document.getElementById("desk-fines-empty").hidden, false, "desk fines empty line shows");
+  assert.equal(wrapOf(document, "desk-fines-body").hidden, true, "desk fines table hidden when no fines");
   assert.equal(document.getElementById("report-empty").hidden, false, "report prompt shows before viewing");
   assert.equal(wrapOf(document, "report-body").hidden, true, "report table hidden before viewing");
 
