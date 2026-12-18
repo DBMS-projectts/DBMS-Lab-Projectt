@@ -609,3 +609,10 @@ html[data-theme] .topbar #notify-button.notify-button:focus-visible {
 @media (max-width: 900px) {
   .fines-table { min-width: 840px !important; }
 }
+.fines-table .fine-book-title { display: block; font-weight: 650; line-height: 1.3; }
+.fines-table .fine-detail { line-height: 1.45; }
+.my-fines-table th:nth-child(2), .my-fines-table th:nth-child(3),
+.my-fines-table th:nth-child(5) { text-align: right; }
+@media (max-width: 900px) {
+  .my-fines-table { min-width: 640px !important; }
+}

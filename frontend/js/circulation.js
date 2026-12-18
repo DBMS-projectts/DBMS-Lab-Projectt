@@ -518,6 +518,31 @@ function fineMatches(fine, query) {
   return haystack.includes(query);
 }
 
+/* "Issued 08 Nov 2026 · Due 23 Nov 2026 · Returned 05 Dec 2026 ·
+   12 days late × 1.00 BDT/day = 12.00 BDT" — omitted while an older
+   backend deploy has not sent the date fields yet. */
+function fineDetailLine(fine) {
+  const issueDate = fineField(fine, "issueDate", "issue_date");
+  const dueDate = fineField(fine, "dueDate", "due_date");
+  const returnDate = fineField(fine, "returnDate", "return_date");
+  const lateDays = fineField(fine, "lateDays", "late_days");
+  const finePerDay = fineField(fine, "finePerDay", "fine_per_day");
+  if (!issueDate && !dueDate && lateDays == null) return null;
+  const parts = [];
+  if (issueDate) parts.push("Issued " + fmtDate(issueDate));
+  if (dueDate) parts.push("Due " + fmtDate(dueDate));
+  parts.push(returnDate ? "Returned " + fmtDate(returnDate) : "Not returned yet");
+  if (lateDays != null) {
+    let calc = lateDays + (Number(lateDays) === 1 ? " day late" : " days late");
+    if (finePerDay != null && Number.isFinite(Number(finePerDay))) {
+      calc += " \u00d7 " + Number(finePerDay).toFixed(2) + " BDT/day" +
+        " = " + fineMoney(fine.fine_amount);
+    }
+    parts.push(calc);
+  }
+  return parts.join(" \u00b7 ");
+}
+
 function renderFines() {
   if (allFines == null) return;
   const query = ($("fine-search")?.value || "").trim().toLowerCase();
@@ -567,7 +592,11 @@ function renderFines() {
     }
     row.append(studentCell);
 
-    row.append(el("td", "fine-book", title || "\u2014"));
+    const bookCell = el("td", "fine-book");
+    bookCell.append(el("strong", "fine-book-title", title || "\u2014"));
+    const detail = fineDetailLine(fine);
+    if (detail) bookCell.append(el("small", "fine-sub fine-detail", detail));
+    row.append(bookCell);
     row.append(el("td", "fine-money", fineMoney(fine.fine_amount)));
     row.append(el("td", "fine-money", fineMoney(fine.total_paid)));
     row.append(el("td", "fine-money", fineMoney(fine.balance_due)));

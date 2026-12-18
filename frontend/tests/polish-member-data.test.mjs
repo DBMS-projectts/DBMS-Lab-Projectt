@@ -15,7 +15,9 @@ test("polish: member with a loan, a fine and a reservation sees tables, not empt
       { bookTitle: "Database System Concepts", accessionNumber: "ACC-0001", issueDate: "2026-01-01", dueDate: "2026-01-15", status: "ACTIVE", renewalCount: 0 }
     ] };
     if (path === "/fines/my") return { body: [
-      { fine_id: 4, title: "Clean Code", fine_amount: 25, total_paid: 0, balance_due: 25, fine_status: "UNPAID" }
+      { fine_id: 4, title: "Clean Code", fine_amount: 25, total_paid: 0, balance_due: 25, fine_status: "UNPAID",
+        issueDate: "2026-10-24", dueDate: "2026-11-08", returnDate: "2026-12-03",
+        lateDays: 25, finePerDay: "1.00" }
     ] };
     if (path === "/reservations/my") return { body: [
       { reservation_id: 3, book_id: 7, title: "Clean Code", reservation_date: "2026-01-10", reservation_status: "PENDING" }
@@ -49,6 +51,12 @@ test("polish: member with a loan, a fine and a reservation sees tables, not empt
   assert.equal(document.getElementById("my-fines-body").children.length, 1, "fine row renders");
   assert.equal(document.getElementById("fines-empty").hidden, true, "fines empty card hides");
   assert.match(document.getElementById("my-fines-body").textContent, /Clean Code/);
+  assert.match(document.getElementById("my-fines-body").textContent, /Issued 24 Oct 2026/);
+  assert.match(document.getElementById("my-fines-body").textContent, /Due 08 Nov 2026/);
+  assert.match(document.getElementById("my-fines-body").textContent, /Returned 03 Dec 2026/);
+  assert.match(document.getElementById("my-fines-body").textContent,
+    /25 days late \u00d7 1\.00 BDT\/day = 25\.00 BDT/);
+  assert.doesNotMatch(document.getElementById("my-fines-body").textContent, /undefined/);
   assert.match(document.getElementById("my-fine-total").textContent, /25/, "unpaid total sums balance_due");
   assert.equal(wrapOf(document, "my-fines-body").hidden, false, "fines table shows");
 

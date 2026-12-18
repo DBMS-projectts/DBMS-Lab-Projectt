@@ -52,9 +52,15 @@ public class FineController {
                 org.springframework.http.HttpStatus.FORBIDDEN, "This account has no library membership");
         }
         return jdbc.queryForList("""
-            SELECT fb.fine_id, b.title, fb.fine_amount, fb.total_paid, fb.balance_due, fb.fine_status
+            SELECT fb.fine_id, b.title, fb.fine_amount, fb.total_paid, fb.balance_due, fb.fine_status,
+                   br.issue_date AS issueDate, br.due_date AS dueDate,
+                   br.return_date AS returnDate,
+                   GREATEST(DATEDIFF(COALESCE(br.return_date, CURDATE()), br.due_date), 0) AS lateDays,
+                   mt.fine_per_day AS finePerDay
             FROM vw_fine_balances fb
             JOIN borrowings br ON br.borrowing_id = fb.borrowing_id
+            JOIN members m ON m.member_id = br.member_id
+            JOIN member_types mt ON mt.member_type_id = m.member_type_id
             JOIN book_copies bc ON bc.copy_id = br.copy_id
             JOIN books b ON b.book_id = bc.book_id
             WHERE br.member_id = ?
@@ -85,10 +91,15 @@ public class FineController {
                    COALESCE(sr.student_id,
                    CASE WHEN UPPER(SUBSTRING_INDEX(u.email, '@', 1)) REGEXP '^[A-Z]{1,3}[0-9]{6}$'
                         THEN UPPER(SUBSTRING_INDEX(u.email, '@', 1)) END) AS studentId,
-                   b.title AS title, bc.accession_number AS accessionNumber
+                   b.title AS title, bc.accession_number AS accessionNumber,
+                   br.issue_date AS issueDate, br.due_date AS dueDate,
+                   br.return_date AS returnDate,
+                   GREATEST(DATEDIFF(COALESCE(br.return_date, CURDATE()), br.due_date), 0) AS lateDays,
+                   mt.fine_per_day AS finePerDay
             FROM vw_fine_balances fb
             JOIN borrowings br ON br.borrowing_id = fb.borrowing_id
             JOIN members m ON m.member_id = br.member_id
+            JOIN member_types mt ON mt.member_type_id = m.member_type_id
             JOIN users u ON u.user_id = m.user_id
             JOIN book_copies bc ON bc.copy_id = br.copy_id
             JOIN books b ON b.book_id = bc.book_id
