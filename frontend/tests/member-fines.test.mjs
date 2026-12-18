@@ -2,6 +2,7 @@
    search box filters live by student ID / member ID / email / name. */
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { setupDom, waitFor, fillAndSubmitLogin, openSignIn, staffRoutes } from "./harness.mjs";
 
 const FINES = [
@@ -36,6 +37,21 @@ test("member fines: all show by default, search filters, Show all restores", asy
   assert.match(text, /Shaf Noor Ahammad Shan/);
   assert.match(text, /Pay cash/);
   assert.match(text, /Waive/);
+  /* Enriched details render: book, student ID/email, BDT money,
+     status badge, compact actions — and never "undefined". */
+  assert.match(text, /Clean Code/);
+  assert.match(text, /Database Systems/);
+  assert.match(text, /c251040@ugrad\.iiuc\.ac\.bd/);
+  assert.match(text, /12\.00 BDT/);
+  assert.match(text, /25\.00 BDT/);
+  assert.doesNotMatch(text, /undefined/);
+  assert.equal(body.querySelectorAll(".fine-member-name").length, 3);
+  assert.equal(body.querySelectorAll(".fine-student-id").length, 3);
+  assert.equal(body.querySelectorAll(".fine-book").length, 3);
+  assert.equal(body.querySelectorAll(".fine-money").length, 9);
+  assert.equal(body.querySelectorAll(".loan-badge.bad").length, 3);
+  assert.equal(body.querySelectorAll(".fine-actions-inner").length, 3);
+  assert.equal(body.querySelectorAll(".fine-amount-input").length, 3);
   assert.equal(document.getElementById("desk-fine-total").textContent,
     "3 fines · outstanding 45.00 BDT");
 
@@ -73,4 +89,20 @@ test("member fines: all show by default, search filters, Show all restores", asy
   document.getElementById("fine-clear-search").click();
   assert.equal(body.querySelectorAll("tr").length, 3, "Show all restores every fine");
   assert.equal(search.value, "");
+});
+
+test("member fines: old-backend rows never show undefined, actions stay compact", () => {
+  const circulation = readFileSync(new URL("../js/circulation.js", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../css/mobile-fix.css", import.meta.url), "utf8");
+  const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  /* Missing enriched fields (backend deploy lag) fall back gracefully. */
+  assert.match(circulation, /Member details unavailable/);
+  assert.doesNotMatch(circulation, /"Member #" \+ fine\.memberId/);
+  assert.match(circulation, /fine-actions-inner/);
+  /* Compact inline actions override the stacked full-width desk rule. */
+  assert.match(css, /\.fines-table \.fine-actions-inner \{[^}]*display: flex/);
+  assert.match(css, /\.fines-table td\.fine-actions \.btn \{[^}]*display: inline-flex[^}]*width: auto/);
+  assert.match(css, /\.fines-table td\.fine-money/);
+  assert.match(index, /desk-table fines-table/);
+  assert.match(index, /20261218-fines2/);
 });
