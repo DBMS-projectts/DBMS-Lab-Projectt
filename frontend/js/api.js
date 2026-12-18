@@ -17,9 +17,31 @@ export function toBasicToken(email, password) {
   return btoa(binary);
 }
 
-export function getToken() { return sessionStorage.getItem(SESSION_KEY); }
-export function setToken(token) { sessionStorage.setItem(SESSION_KEY, token); }
-export function clearToken() { sessionStorage.removeItem(SESSION_KEY); }
+/* Persistent login: the token lives in localStorage so closing the
+   tab/browser and returning keeps the user signed in until explicit
+   Logout or a 401. Sessions stored by older builds in sessionStorage
+   are migrated on first read so nobody is kicked by the upgrade. */
+export function getToken() {
+  try {
+    const token = localStorage.getItem(SESSION_KEY);
+    if (token) return token;
+    const legacy = sessionStorage.getItem(SESSION_KEY);
+    if (legacy) {
+      localStorage.setItem(SESSION_KEY, legacy);
+      sessionStorage.removeItem(SESSION_KEY);
+      return legacy;
+    }
+  } catch (_) { /* storage unavailable */ }
+  return null;
+}
+export function setToken(token) {
+  try { localStorage.setItem(SESSION_KEY, token); } catch (_) {}
+  try { sessionStorage.removeItem(SESSION_KEY); } catch (_) {}
+}
+export function clearToken() {
+  try { localStorage.removeItem(SESSION_KEY); } catch (_) {}
+  try { sessionStorage.removeItem(SESSION_KEY); } catch (_) {}
+}
 export function hasToken() { return getToken() !== null; }
 
 function authHeader() {
